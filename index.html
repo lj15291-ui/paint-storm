@@ -87,6 +87,17 @@ body.low #vig{animation:pulse .8s infinite alternate}
 #grade{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 46%,transparent 58%,rgba(8,10,20,.36) 100%)}
 #bre{right:36px;bottom:176px;width:64px;height:64px}
 #bg{right:130px;bottom:116px;width:56px;height:56px}
+body.tbedit #menu,body.tbedit #set{display:none!important}
+body.tbedit #hud>*:not(.tb){display:none!important}
+body.tbedit #bpa{display:none!important}
+body.tbedit .tb{opacity:1!important}
+.tb.sel{outline:3px solid #ffd23f;outline-offset:4px}
+.set .tonly{display:none}.touch .set .tonly{display:grid}
+#tbBar span{white-space:nowrap}#tbBar{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:80;display:none;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:94vw;padding:8px 12px;border-radius:14px;background:rgba(10,14,24,.88);border:1px solid rgba(255,255,255,.25);color:#fff;font-size:12px}
+body.tbedit #tbBar{display:flex}
+#tbBar button{white-space:nowrap;flex:none;padding:7px 12px;border-radius:9px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;font-weight:700;font-size:12px}
+#tbBar #tbOk{background:#2fbf71;border-color:#2fbf71}
+#tbBar input{width:96px}
 #bpa{left:50%;top:max(88px,calc(env(safe-area-inset-top,0px) + 84px));transform:translateX(-50%);width:auto;border-radius:10px;padding:2px 12px;background:var(--pan);border-width:1px}
 .touch #br{right:auto;left:50%;transform:translateX(-50%)}
 .touch #tip{bottom:120px}
@@ -462,6 +473,7 @@ body.tutm #top,body.tutm #rinfo,body.tutm #sup,body.tutm #nade,body.tutm #obj{di
   <div class="nrow"><button id="netCreate"></button></div>
   <div class="nrow"><input id="netCode" maxlength="4" autocomplete="off" style="text-transform:uppercase;width:90px;text-align:center"><button id="netJoin"></button></div>
   <div id="netVsRow" class="nrow" style="display:none"><button data-vs="0" class="on"></button><button data-vs="1"></button></div>
+  <div id="netRules" style="display:none"><div class="nrow" style="margin-bottom:4px"><button id="netDuel"></button></div><div class="dim" id="nrT1" style="font-size:12px;margin:6px 0 3px"></div><div class="nrow" id="netWrRow"><button data-wr="2"></button><button data-wr="3"></button><button data-wr="4" class="on"></button></div><div class="dim" id="nrT2" style="font-size:12px;margin:6px 0 3px"></div><div class="nrow" id="netRtRow"><button data-rt="60"></button><button data-rt="90"></button><button data-rt="120" class="on"></button></div></div>
   <div id="netInfo"></div><div id="netMsg" class="nerr"></div>
   <div class="nrow"><button id="netLeave" style="display:none"></button><button id="netDone"></button></div>
  </div></div>
@@ -493,6 +505,7 @@ body.tutm #top,body.tutm #rinfo,body.tutm #sup,body.tutm #nade,body.tutm #obj{di
  <button id="resume" class="big" data-i="resume">繼續</button>
  <button id="pset" class="ghost" data-i="settings">設定</button>
  <button id="quit" class="ghost" data-i="quit">回主選單</button></div></div>
+<div id="tbBar"><span id="tbHint"></span><label style="display:flex;align-items:center;gap:6px"><span id="tbSzL"></span><input type="range" id="tbSz" min="0.6" max="1.6" step="0.05" disabled></label><button id="tbMir"></button><button id="tbRst"></button><button id="tbOk"></button></div>
 <div id="set" class="ov sub" hidden><div class="card"><div class="kick" data-i="settings">設定</div>
  <div class="set">
   <label><span data-i="nick">暱稱</span><input type="text" id="s_nick" maxlength="12" autocomplete="off" spellcheck="false" style="flex:1;min-width:0;text-align:right"><output></output></label>
@@ -506,6 +519,10 @@ body.tutm #top,body.tutm #rinfo,body.tutm #sup,body.tutm #nade,body.tutm #obj{di
   <label><span data-i="invert">反轉上下</span><input type="checkbox" id="s_inv"><output></output></label>
   <label><span data-i="shake">畫面震動</span><input type="checkbox" id="s_shake"><output></output></label>
   <label><span data-i="assist">自動瞄準</span><input type="checkbox" id="s_assist"><output></output></label>
+  <div class="lr tonly"><span id="tl_ads"></span><div class="seg" id="s_adsm"><button data-v="0" id="tl_adsh"></button><button data-v="1" id="tl_adst"></button></div></div>
+  <label class="tonly"><span id="tl_sz"></span><input type="range" id="s_tbs" min="0.7" max="1.5" step="0.05"><output id="o_tbs"></output></label>
+  <label class="tonly"><span id="tl_op"></span><input type="range" id="s_tbo" min="0.3" max="1" step="0.05"><output id="o_tbo"></output></label>
+  <div class="lr tonly"><span id="tl_ed"></span><div class="seg"><button id="s_tbed"></button></div></div>
   <div class="lr"><span data-i="afire">自動開火</span><div class="seg" id="s_af"><button data-a="0" data-i="af0">關</button><button data-a="1" data-i="af1">瞄準時</button><button data-a="2" data-i="af2">一直</button></div></div>
   <div class="lr"><span data-i="fs">全螢幕</span><div class="seg"><button id="s_fs"><span class="ic" data-ic="fs"></span></button></div></div>
   <div class="lr"><span data-i="lang">語言</span><div class="seg" id="s_lang"><button data-l="zh">中文</button><button data-l="en">English</button></div></div>
@@ -594,7 +611,7 @@ const GUNS={
  heavy:{id:'heavy',rof:1.2,spr:1.25,mag:78,spd:0.88,vel:1,price:500,look:{bl:1,hs:1.35}}
 };
 const GUN_IDS=['std','rapid','prec','light','heavy'];
-const BALL_V=85,RELOAD_T=2.4,FIRE_CD=1/10.2,ROUND_T=120;let WIN_ROUNDS=4,MAX_ROUNDS=7;
+const BALL_V=85,RELOAD_T=2.4,FIRE_CD=1/10.2;let ROUND_T=120,WIN_ROUNDS=4,MAX_ROUNDS=7;
 let mode='official';
 const DIFFS=[
  {react:.85,aim:.10,turn:2.6,spd:3.6,fire:.5,dmg:14,lead:0,nc:0},
@@ -603,7 +620,7 @@ const DIFFS=[
 let diff=1;
 const touch=matchMedia('(pointer:coarse)').matches;
 if(touch)document.body.classList.add('touch');
-const DEF={exp:1,sens:1,fov:78,sfx:.8,music:.5,q:touch?1:2,inv:false,shake:true,lang:null,assist:touch,af:touch?1:0,recoil:1.6,nick:''};
+const DEF={exp:1,sens:1,fov:78,sfx:.8,music:.5,q:touch?1:2,inv:false,shake:true,lang:null,assist:touch,af:touch?1:0,recoil:1.6,nick:'',adsm:touch?1:0,tbs:1,tbo:1,lefty:false,tbl:{}};
 
 const ICO=(()=>{const L=b=>'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">'+b+'</svg>',C=b=>'<svg viewBox="0 0 48 48" stroke="#1b1b22" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">'+b+'</svg>';
  return{
@@ -623,7 +640,7 @@ const ICO=(()=>{const L=b=>'<svg viewBox="0 0 48 48" fill="none" stroke="current
  ch_crown:C('<path d="M6 38V16l10 10 8-14 8 14 10-10v22z" fill="#ffc83a"/><path d="M6 38h36" stroke-width="3.5"/><circle cx="6" cy="14" r="3" fill="#ff5c93"/><circle cx="24" cy="10" r="3" fill="#5cc8ff"/><circle cx="42" cy="14" r="3" fill="#ff5c93"/>')
  };})();
 function icoFill(root){(root||document).querySelectorAll('[data-ic]').forEach(e=>{if(ICO[e.dataset.ic])e.innerHTML=ICO[e.dataset.ic];});}
-const VER='1.0.0',BUILD='2026-12-07';
+const VER='1.1.1',BUILD='2026-12-11';
 const S=Object.assign({},DEF);
 try{Object.assign(S,JSON.parse(localStorage.getItem('pb_set')||'{}'));}catch(e){}
 if(S.lang==='zh'||S.lang==='en')lang=S.lang;
@@ -2378,16 +2395,32 @@ function drawJersey(c,team,acc,num){
 const camoCache={};
 function camoTex(team,dark){
  const key=team+'_'+dark;if(camoCache[key])return camoCache[key];
- const pal=team?['#42607f','#2a4260','#7497bd','#17263a']:['#74483a','#4c2d23','#a57256','#2a1812'];
- const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
- g.fillStyle=pal[dark?1:0];g.fillRect(0,0,256,256);
- const cols=dark?[pal[0],pal[3],pal[1]]:[pal[1],pal[2],pal[3]];
- for(let i=0;i<70;i++){
-  g.fillStyle=cols[i%3];g.beginPath();
-  const x=rnd(0,256),y=rnd(0,256),r=rnd(10,30);
-  g.ellipse(x,y,r*rnd(.8,1.8),r*rnd(.5,1),rnd(0,3),0,7);g.fill();
-  if(x<30)g.ellipse(x+256,y,r,r*.7,0,0,7),g.fill();
- }
+ const pal=team?['#4a6a88','#2b4560','#86a6c4','#142234']:['#7c4d3d','#4a2b20','#b07c60','#26150f'];
+ const S=512,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d');
+ g.fillStyle=pal[dark?1:0];g.fillRect(0,0,S,S);
+ /* hard-edged irregular woodland shapes in three passes (big / medium / small), wrapped so the seam is invisible */
+ const blob=(x,y,r,col)=>{
+  const n=9+((Math.random()*6)|0),rot=rnd(0,6.283),sx=rnd(1,2.2),sy=rnd(.45,1),pts=[];
+  for(let k=0;k<n;k++){const a=k/n*6.2832,rr=r*rnd(.55,1.3),px=Math.cos(a)*rr*sx,py=Math.sin(a)*rr*sy;pts.push([px*Math.cos(rot)-py*Math.sin(rot),px*Math.sin(rot)+py*Math.cos(rot)]);}
+  g.fillStyle=col;
+  for(const ox of [0,-S,S])for(const oy of [0,-S,S]){
+   if((ox<0&&x<S*.7)||(ox>0&&x>S*.3)||(oy<0&&y<S*.7)||(oy>0&&y>S*.3))continue;
+   g.beginPath();pts.forEach((p,k)=>k?g.lineTo(x+ox+p[0],y+oy+p[1]):g.moveTo(x+ox+p[0],y+oy+p[1]));g.closePath();g.fill();
+  }
+ };
+ const L=dark?[pal[0],pal[3],pal[2]]:[pal[1],pal[2],pal[3]];
+ for(let i=0;i<34;i++)blob(rnd(0,S),rnd(0,S),rnd(26,52),L[0]);
+ for(let i=0;i<40;i++)blob(rnd(0,S),rnd(0,S),rnd(16,34),L[1]);
+ for(let i=0;i<46;i++)blob(rnd(0,S),rnd(0,S),rnd(7,18),L[2]);
+ /* woven cloth: fine warp/weft lines plus per-pixel grain, so close-up it reads as fabric, not a flat paint */
+ try{
+  g.globalAlpha=.07;g.fillStyle='#000';
+  for(let i=0;i<S;i+=2){g.fillRect(i,0,1,S);g.fillRect(0,i,S,1);}
+  g.globalAlpha=1;
+  const im=g.getImageData(0,0,S,S),d=im.data;
+  for(let i=0;i<d.length;i+=4){const n=(Math.random()-.5)*26;d[i]+=n;d[i+1]+=n;d[i+2]+=n;}
+  g.putImageData(im,0,0);
+ }catch(e){}
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;camoCache[key]=t;return t;
 }
 const camoMat=(team,dark)=>new THREE.MeshStandardMaterial({color:0xffffff,map:camoTex(team,dark),roughness:.92,metalness:0,side:THREE.DoubleSide});
@@ -3345,7 +3378,7 @@ if(touch){
   for(const t of e.changedTouches){
    const b=t.target.closest&&t.target.closest('.tb');
    if(b){if((b.id==='bf'||b.id==='bads')&&look.id===null){look.id=t.identifier;look.x=t.clientX;look.y=t.clientY;}continue;}
-   if(t.clientX<innerWidth*.45&&stick.id===null){stick.id=t.identifier;stick.ox=t.clientX;stick.oy=t.clientY;}
+   if((S.lefty?t.clientX>innerWidth*.55:t.clientX<innerWidth*.45)&&stick.id===null){stick.id=t.identifier;stick.ox=t.clientX;stick.oy=t.clientY;}
    else if(look.id===null){look.id=t.identifier;look.x=t.clientX;look.y=t.clientY;}
   }
   e.preventDefault();
@@ -3367,7 +3400,7 @@ if(touch){
  };
  bind('bf',()=>{touchFire=true;},()=>{touchFire=false;});
  bind('bj',()=>{touchJump=true;},()=>{touchJump=false;});
- bind('bads',()=>{adsOn=true;$('bads').classList.add('on');},()=>{adsOn=false;$('bads').classList.remove('on');});
+ bind('bads',()=>{if(S.adsm)adsOn=!adsOn;else adsOn=true;$('bads').classList.toggle('on',adsOn);},()=>{if(!S.adsm){adsOn=false;$('bads').classList.remove('on');}});
  bind('bsw',()=>{swapShoulder();});
  bind('bre',()=>{if(live)startReload(P);});
  bind('bg',()=>{if(live)throwNadeP();});
@@ -3511,6 +3544,7 @@ function updPlayer(dt){
  const l=Math.hypot(mx,mz);if(l>1){mx/=l;mz/=l;}
  slideCD=Math.max(0,slideCD-dt);if(slideT>0)slideT=Math.max(0,slideT-dt);
  f.crT=(keys.KeyC||keys.ControlLeft||touchCrouch||slideT>0)?1:0;f.cr+=(f.crT-f.cr)*Math.min(1,10*dt);
+ if(touch&&adsOn&&(!f.alive||!live)){adsOn=false;$('bads').classList.remove('on');}
  adsK+=((adsOn&&f.alive&&live?1:0)-adsK)*Math.min(1,12*dt);
  sprinting=slideT>0;
  const spd=6*f.g.spd*(f.ar?f.ar.spd:1)*(1-.45*f.cr)*(1-.3*adsK)*(f.giant?.8:1);
@@ -3991,9 +4025,11 @@ function ctfReset(){
 }
 function ctfSay(txt,col,sound){say(txt,col);if(sound)sound();}
 function ctfDrop(f){
+ if(NETG())return;
  const fl=f.flag;if(!fl)return;
  f.flag=null;fl.carrier=null;fl.x=clamp(f.x,-HX+1.2,HX-1.2);fl.z=clamp(f.z,-HZ+1.2,HZ-1.2);fl.dropT=20;fl.atHome=false;
  feedAdd('<span class="c'+(f.team?'b':'r')+'">'+tr('c_drop',{n:nameOf(f)})+'</span>');
+ if(NETH())netToGuests({t:'cm',k:'drop',i:F.indexOf(f)});
  if(f.team===P.team)ctfSay(tr('c_ourdrop'),'#ffb347');else ctfSay(tr('c_enemydrop'),'#3dff9a');
 }
 function updCTF(dt){
@@ -4009,6 +4045,7 @@ function updCTF(dt){
      if(f.team!==fl.team){
       f.flag=fl;fl.carrier=f;fl.atHome=false;CTF.lastSeen[1-f.team]={x:fl.x,z:fl.z,t:gt};
       feedAdd('<span class="c'+(f.team?'b':'r')+'">'+tr('c_pick',{n:nameOf(f)})+'</span>');
+      if(NETH())netToGuests({t:'cm',k:'pick',i:F.indexOf(f)});
       if(f.isPlayer)ctfSay(tr('c_you'),'#ffd23f',sfx.bonus);
       else if(f.team===P.team)ctfSay(tr('c_mate'),'#3dff9a',sfx.bonus);
       else ctfSay(tr('c_stolen'),'#ff7b8e',sfx.out);
@@ -4016,6 +4053,7 @@ function updCTF(dt){
      }else if(!fl.atHome){
       fl.x=fl.home.x;fl.z=fl.home.z;fl.atHome=true;
       feedAdd('<span class="c'+(f.team?'b':'r')+'">'+tr('c_ret',{n:nameOf(f)})+'</span>');
+      if(NETH())netToGuests({t:'cm',k:'ret',i:F.indexOf(f)});
       if(f.team===P.team)sfx.bonus();
       break;
      }
@@ -4040,7 +4078,9 @@ function updCTF(dt){
    }
   }
  }
- /* visuals */
+ ctfVis();
+}
+function ctfVis(){
  for(const fl of CTF.flags){
   const c=fl.carrier,m=fl.mesh;
   if(c){m.position.set(c.x+Math.sin(c.yaw)*.32,c.y+(.55-.35*c.cr),c.z+Math.cos(c.yaw)*.32);m.scale.setScalar(.5);m.rotation.y=c.yaw;m.visible=!c.isPlayer&&c.alive;fl.beam.visible=!c.isPlayer;}
@@ -5144,7 +5184,7 @@ function applyLang(){
  $('sub').textContent=GMODE?tr('sub_gnt'):mode==='official'?(ctf?tr('sub_ctf',{n:CTF_WIN}):tr('sub_off',{n:WIN_ROUNDS})):tr('sub_arc',{t:MATCH_T/60,n:WIN_SCORE});
  if($('go').textContent===I18N.zh.again||$('go').textContent===I18N.en.again)$('go').textContent=tr('again');
 }
-const sliders=[['sens','s_sens','o_sens',v=>v.toFixed(2)+'x'],['fov','s_fov','o_fov',v=>Math.round(v)+'°'],['exp','s_exp','o_exp',v=>v.toFixed(2)],['sfx','s_sfx','o_sfx',v=>Math.round(v*100)+'%'],['music','s_music','o_music',v=>Math.round(v*100)+'%'],['recoil','s_rec','o_rec',v=>v.toFixed(1)+'x']];
+const sliders=[['sens','s_sens','o_sens',v=>v.toFixed(2)+'x'],['fov','s_fov','o_fov',v=>Math.round(v)+'°'],['exp','s_exp','o_exp',v=>v.toFixed(2)],['sfx','s_sfx','o_sfx',v=>Math.round(v*100)+'%'],['music','s_music','o_music',v=>Math.round(v*100)+'%'],['recoil','s_rec','o_rec',v=>v.toFixed(1)+'x'],['tbs','s_tbs','o_tbs',v=>v.toFixed(2)+'x'],['tbo','s_tbo','o_tbo',v=>Math.round(v*100)+'%']];
 function syncSet(){
  for(const [k,id,oid,fm] of sliders){$(id).value=S[k];$(oid).textContent=fm(+S[k]);}
  $('s_nick').value=S.nick||'';$('s_inv').checked=!!S.inv;$('s_shake').checked=!!S.shake;$('s_assist').checked=!!S.assist;
@@ -5156,12 +5196,19 @@ function syncSet(){
  [...$('mode').children].forEach(b=>b.classList.toggle('on',b.dataset.m===(GMODE?'giant':ctf&&mode==='official'?'ctf':mode)));
  {const on=$('mode').querySelector('button.on');if(on){const c=$('modeCur');c.dataset.m=on.dataset.m;c.innerHTML=on.innerHTML+'<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';}}
  $('mpT').textContent=nt('選擇模式','Select mode');
+ $('tl_ads').textContent=nt('瞄準方式','Aim mode');$('tl_adsh').textContent=nt('按住','Hold');$('tl_adst').textContent=nt('點一下切換','Toggle');
+ [...$('s_adsm').children].forEach(b=>b.classList.toggle('on',+b.dataset.v===(S.adsm|0)));
+ $('tl_sz').textContent=nt('按鍵大小','Button size');$('tl_op').textContent=nt('按鍵透明度','Button opacity');
+ $('tl_ed').textContent=nt('按鍵位置','Layout');$('s_tbed').textContent=nt('調整','Edit');
+ $('tbHint').textContent=nt('拖曳按鍵移動,點選後可調大小','Drag buttons to move; tap one to resize');
+ $('tbSzL').textContent=nt('大小','Size');$('tbMir').textContent=nt('左右對調','Mirror');$('tbRst').textContent=nt('重設','Reset');$('tbOk').textContent=nt('完成','Done');
 }
 for(const [k,id,oid,fm] of sliders){
  $(id).addEventListener('input',()=>{
   S[k]=+$(id).value;$(oid).textContent=fm(S[k]);saveS();
   if(k==='fov'){camera.fov=S.fov;camera.updateProjectionMatrix();}
   if(k==='exp')renderer.toneMappingExposure=S.exp;
+  if(k==='tbs'||k==='tbo')applyTB();
   if(k==='sfx'||k==='music'){ac();applyVol();if(k==='sfx'){clearTimeout(syncSet.t);syncSet.t=setTimeout(()=>sfx.hit(),120);}}
  });
 }
@@ -5173,6 +5220,51 @@ $('s_fs').addEventListener('click',()=>{try{const d=document.documentElement;if(
 $('s_q').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.q=+b.dataset.q;saveS();applyQuality();syncSet();});
 $('s_lang').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;lang=b.dataset.l;S.lang=lang;saveS();applyLang();syncSet();});
 $('openset').addEventListener('click',()=>{syncSet();$('set').hidden=false;});
+/* ---------- touch layout: aim mode, button size / opacity, drag-to-place editor ---------- */
+const TBIDS=['bf','bj','bads','bsw','bre','bg','bcr','bsu','bsl'];
+function applyTB(){
+ const g=+S.tbs||1,op=S.tbo==null?1:+S.tbo;
+ for(const id of TBIDS){
+  const el=$(id);if(!el)continue;
+  const c=S.tbl&&S.tbl[id],sc=g*((c&&c.s)||1);
+  if(c&&c.x!=null){el.style.left=(c.x*100)+'%';el.style.top=(c.y*100)+'%';el.style.right='auto';el.style.bottom='auto';el.style.transform='translate(-50%,-50%) scale('+sc+')';}
+  else{el.style.left=el.style.top=el.style.right=el.style.bottom='';el.style.transform=sc!==1?'scale('+sc+')':'';}
+  el.style.opacity=op;
+ }
+}
+$('s_adsm').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.adsm=+b.dataset.v;adsOn=false;$('bads').classList.remove('on');saveS();syncSet();});
+let tbSel=null,tbDrag=null;
+function tbSelect(id){tbSel=id;for(const i of TBIDS)$(i).classList.toggle('sel',i===id);const c=id&&S.tbl&&S.tbl[id];$('tbSz').disabled=!id;$('tbSz').value=(c&&c.s)||1;}
+function tbEdit(on){
+ document.body.classList.toggle('tbedit',on);$('hud').hidden=!on;
+ if(on){syncSet();tbSelect(null);}else{tbDrag=null;tbSelect(null);saveS();}
+ applyTB();
+}
+$('s_tbed').addEventListener('click',()=>tbEdit(true));
+$('tbOk').addEventListener('click',()=>tbEdit(false));
+$('tbRst').addEventListener('click',()=>{S.tbl={};S.lefty=false;S.tbs=1;S.tbo=1;saveS();syncSet();tbSelect(null);applyTB();});
+$('tbSz').addEventListener('input',()=>{if(!tbSel)return;S.tbl=S.tbl||{};S.tbl[tbSel]=Object.assign(S.tbl[tbSel]||{},{s:+$('tbSz').value});applyTB();});
+$('tbMir').addEventListener('click',()=>{
+ S.tbl=S.tbl||{};
+ for(const id of TBIDS){const r=$(id).getBoundingClientRect();S.tbl[id]=Object.assign(S.tbl[id]||{},{x:1-(r.left+r.width/2)/innerWidth,y:(r.top+r.height/2)/innerHeight});}
+ S.lefty=!S.lefty;saveS();applyTB();
+});
+if(touch){
+ addEventListener('touchstart',e=>{
+  if(!document.body.classList.contains('tbedit'))return;
+  const t=e.changedTouches[0],el=t.target.closest?t.target.closest('.tb'):null;
+  if(el&&TBIDS.includes(el.id)){tbSelect(el.id);tbDrag=t.identifier;e.preventDefault();e.stopPropagation();}
+ },{passive:false,capture:true});
+ addEventListener('touchmove',e=>{
+  if(tbDrag===null||!tbSel)return;
+  for(const t of e.changedTouches)if(t.identifier===tbDrag){
+   S.tbl=S.tbl||{};S.tbl[tbSel]=Object.assign(S.tbl[tbSel]||{},{x:clamp(t.clientX/innerWidth,.05,.95),y:clamp(t.clientY/innerHeight,.06,.94)});applyTB();e.preventDefault();
+  }
+ },{passive:false});
+ addEventListener('touchend',()=>{if(tbDrag!==null){tbDrag=null;saveS();}});
+ addEventListener('resize',applyTB);
+ applyTB();
+}
 $('pset').addEventListener('click',()=>{syncSet();$('set').hidden=false;});
 $('setdone').addEventListener('click',()=>{$('set').hidden=true;refreshCoins();});
 $('s_nick').addEventListener('input',e=>{S.nick=e.target.value.trim().slice(0,12);saveS();});
@@ -5374,7 +5466,14 @@ function beginRound(){
 }
 function startMatch(){
  if(NETG()){netToast(nt('等房主開戰','Waiting for the host to start'));return;}
- if(NETH()){ctf=false;mode='official';netToGuests({t:'pre'});}
+ if(NETH()){
+  const duel=NET.duel;
+  if(duel&&NET.peers.length!==2){netToast(nt('單挑只能 2 個人(你和 1 位朋友)。目前房裡有 '+NET.peers.length+' 人。','Duel needs exactly 2 people (you and one friend). The room has '+NET.peers.length+'.'));return;}
+  ctf=!duel&&S.mode==='ctf';mode='official';WIN_ROUNDS=NET.wr;MAX_ROUNDS=NET.wr*2-1;ROUND_T=NET.rt;
+  NET.vs=duel?true:NET.vs;NET.offs=duel?[1,2,3,4,6,7,8,9]:null;
+  netToGuests({t:'pre'});
+  if(duel){ac();applyVol();launchMatch();return;}
+ }
  ac();applyVol();
  if(mode==='official'){tacOpen(launchMatch);return;}
  launchMatch();
@@ -5383,6 +5482,8 @@ function launchMatch(){
  ac();applyVol();resetArena();
  for(const f of F){f.k=f.d=f.shots=f.hits=0;}
  if(!NET.on&&P!==F[0])netRestoreP();
+ for(let i=0;i<10;i++)F[i].off=!!(NET.on&&NET.offs&&NET.offs.includes(i));
+ if(!NET.on){ROUND_T=120;if(STORY.cur===null&&mode==='official'&&!ctf){WIN_ROUNDS=4;MAX_ROUNDS=7;}}
  giantSetup(GMODE&&mode==='arcade'&&!NET.on);
  {const G=F[10];if(G.mesh)G.mesh.scale.setScalar(G.sc||1);if(GIANT)G.pname=nt('巨人','GIANT');}
  if(GIANT&&S.gside==='giant'){const old=F[0],nf=F[10];old.isPlayer=false;if(!old.mesh){old.mesh=makeBody2(old.team,old.nk);scene.add(old.mesh);}nf.isPlayer=true;if(nf.mesh){scene.remove(nf.mesh);nf.mesh=null;}P=nf;}
@@ -5655,7 +5756,7 @@ const _al0=applyLang;applyLang=function(){_al0.apply(this,arguments);$('lbStoryT
 $('lbStoryT').textContent=lang==='zh'?'故事':'Story';
 
 /* ---------- online play with friends: the host's browser runs the match, the small server only relays messages ---------- */
-const NET={on:false,role:null,id:-1,ws:null,code:'',peers:[],vs:false,slot:0,gs:{},loads:{},snap:null,tickAt:0,sendAt:0,first:false,url:'',name:'',busy:false};
+const NET={on:false,role:null,id:-1,ws:null,code:'',peers:[],vs:false,slot:0,gs:{},loads:{},snap:null,tickAt:0,sendAt:0,first:false,url:'',name:'',busy:false,wr:4,rt:120,duel:false,offs:null};
 const NETG=()=>NET.on&&NET.role==='guest',NETH=()=>NET.on&&NET.role==='host';
 const nt=(zh,en)=>lang==='zh'?zh:en;
 const r2=v=>Math.round(v*100)/100;
@@ -5667,9 +5768,13 @@ function netInfo(){
  if(!NET.on){el.innerHTML='<span class="dim">'+nt('尚未連線。朋友要用同一個伺服器網址。','Not connected. Friends must use the same server address.')+'</span>';}
  else{
   el.innerHTML='<div class="nc">'+nt('房間碼','Room')+' <b>'+NET.code+'</b></div><div>'+nt('玩家','Players')+': '+NET.peers.map(i=>i===0?nt('房主','Host'):nt('朋友 ','Friend ')+i).join(' · ')+'</div>'
-   +'<div class="dim">'+(NET.role==='host'?nt('把房間碼給朋友,等大家加入後按「開戰」。只支援淘汰賽。','Share the room code, then press PLAY when everyone is in. Elimination mode only.'):nt('等房主開戰。','Waiting for the host to start.'))+'</div>';
+   +'<div class="dim">'+(NET.role==='host'?nt('把房間碼給朋友,等大家加入後按「開戰」。主頁選「淘汰賽」或「奪旗賽」就是這場的模式(其他模式暫不支援連線)。','Share the room code, then press PLAY when everyone is in. The mode picked on the main page (Elimination or Capture the Flag) is used; other modes are not online yet.'):nt('等房主開戰。','Waiting for the host to start.'))+'</div>';
  }
  $('netVsRow').style.display=NET.on&&NET.role==='host'?'flex':'none';
+ $('netRules').style.display=NET.on&&NET.role==='host'?'block':'none';
+ $('netDuel').classList.toggle('on',NET.duel);$('netVsRow').style.opacity=NET.duel?.4:1;
+ [...$('netWrRow').children].forEach(b=>b.classList.toggle('on',+b.dataset.wr===NET.wr));
+ [...$('netRtRow').children].forEach(b=>b.classList.toggle('on',+b.dataset.rt===NET.rt));
  [...$('netVsRow').children].forEach(b=>b.classList.toggle('on',(+b.dataset.vs===1)===NET.vs));
  $('netLeave').style.display=NET.on?'':'none';
  $('opennet').classList.toggle('live',NET.on);
@@ -5740,6 +5845,10 @@ function netRecv(from,d){
   if(a===P){a.hits++;hitmark(!!d.h,true);}
   eliminate(v,a,!!d.h,d.how||undefined);
  }
+ else if(d.t==='cm'){const f=F[d.i];if(!f||state!=='play')return;const c='c'+(f.team?'b':'r');
+  if(d.k==='pick'){feedAdd('<span class="'+c+'">'+tr('c_pick',{n:nameOf(f)})+'</span>');if(f.isPlayer)ctfSay(tr('c_you'),'#ffd23f',sfx.bonus);else if(f.team===P.team)ctfSay(tr('c_mate'),'#3dff9a',sfx.bonus);else ctfSay(tr('c_stolen'),'#ff7b8e',sfx.out);}
+  else if(d.k==='ret'){feedAdd('<span class="'+c+'">'+tr('c_ret',{n:nameOf(f)})+'</span>');if(f.team===P.team)sfx.bonus();}
+  else if(d.k==='drop'){feedAdd('<span class="'+c+'">'+tr('c_drop',{n:nameOf(f)})+'</span>');if(f.team===P.team)ctfSay(tr('c_ourdrop'),'#ffb347');else ctfSay(tr('c_enemydrop'),'#3dff9a');}}
  else if(d.t==='begin'){if(state==='play'){round++;beginRound();}}
  else if(d.t==='end'){if(state==='play'&&rEnd<=0)endRound(d.a0,d.a1,d.wo,!!d.cap);}
  else if(d.t==='over'){if(state==='play')endMatch();}
@@ -5757,10 +5866,10 @@ function netHostStart(){
   f.slot=slot;
  });
  const loads=F.map((f,s)=>({gun:f.g.id,arm:Math.max(0,ARMORS.indexOf(f.ar)),cfg:s===0?cfgOf(f.g.id,true):(f.net>=0?(NET.loads[f.net]||{}).cfg:null)||{gun:f.g.id},name:f.pname||null}));
- ids.forEach((id,k)=>netSend({t:'start',slot:NET.vs?5+k:1+k,loads,vs:NET.vs},id));
+ ids.forEach((id,k)=>netSend({t:'start',slot:NET.vs?5+k:1+k,loads,vs:NET.vs,ctf:ctf?1:0,wr:WIN_ROUNDS,rt:ROUND_T,offs:NET.offs},id));
 }
 function netGuestStart(d){
- NET.vs=!!d.vs;mode='official';ctf=false;
+ NET.vs=!!d.vs;NET.offs=d.offs||null;mode='official';ctf=!!d.ctf;if(d.wr){WIN_ROUNDS=d.wr;MAX_ROUNDS=d.wr*2-1;}if(d.rt)ROUND_T=d.rt;
  const nf=F[d.slot];if(!nf)return;
  if(P!==nf){
   const old=P;old.isPlayer=false;old.net=-1;
@@ -5796,7 +5905,8 @@ function netDrive(f,dt){
 function netTick(dt){
  NET.tickAt+=dt;if(NET.tickAt<.05)return;NET.tickAt=0;
  const fs=F.map(f=>[r2(f.x),r2(f.y),r2(f.z),Math.round(f.yaw*1000)/1000,r2(f.pitch),r2(f.cr||0),r2(f.vx),r2(f.vz),f.alive?1:0,f.ammo,(f.isPlayer?slideT>0:f.ai.sl>0)?1:0,f.outDone?1:0,f.tp?1:0]);
- netToGuests({t:'snap',f:fs,lv:live?1:0,ct:r2(countT),rt:Math.round(roundT*10)/10,w:[WIND.base,WIND.ang,WIND.t]});
+ const cf=ctf?CTF.flags.map(fl=>[fl.carrier?F.indexOf(fl.carrier):-1,r2(fl.x),r2(fl.z),fl.atHome?1:0]):null;
+ netToGuests({t:'snap',f:fs,cf,lv:live?1:0,ct:r2(countT),rt:Math.round(roundT*10)/10,w:[WIND.base,WIND.ang,WIND.t]});
 }
 /* guest: no simulation of its own except walking and shooting; everything else follows the host */
 function netApplySnap(dt,force){
@@ -5820,9 +5930,11 @@ function netGuestStep(dt){
   if(!live){countT=s.ct;const n=Math.ceil(countT);if(n!==lastN&&n>0&&n<=3){lastN=n;say(String(n),'#fff');sfx.beep(660);}}
  }
  netApplySnap(dt,!live||rEnd>0||!P.alive);
+ if(ctf&&s&&s.cf){for(const f of F)f.flag=null;s.cf.forEach((a,i)=>{const fl=CTF.flags[i];if(!fl)return;fl.carrier=a[0]>=0?F[a[0]]:null;if(fl.carrier)fl.carrier.flag=fl;fl.x=a[1];fl.z=a[2];fl.atHome=!!a[3];});ctfVis();}
  if(!live){poseAll(dt);return;}
  if(rEnd>0){rEnd-=dt;poseAll(dt);updBalls(dt);return;}
  for(const f of F){
+  if(f.off)continue;
   f.inv-=dt;f.lastHit+=dt;f.cd-=dt*f.g.rof;if(f.flash>0)f.flash-=dt;
   if(!f.alive){f.deadT+=dt;f.rt-=dt;}
   else if(f===P)updPlayer(dt);
@@ -5846,6 +5958,9 @@ function netGuestStep(dt){
   $('netNameL').textContent=nt('你的名字','Your name');
   $('netCreate').textContent=nt('建立房間','Create room');$('netJoin').textContent=nt('加入','Join');$('netCode').placeholder=nt('房間碼','Room code');
   $('netLeave').textContent=nt('離開房間','Leave room');$('netDone').textContent=nt('完成','Done');
+  $('netDuel').textContent=nt('單挑 1 對 1(只有你和 1 位朋友)','Duel 1v1 (you and one friend only)');
+  $('nrT1').textContent=nt('贏幾局獲勝(淘汰賽)','Rounds to win (Elimination)');$('nrT2').textContent=nt('每局時間(淘汰賽)','Round time (Elimination)');
+  [...$('netWrRow').children].forEach(b=>b.textContent=nt('先贏 '+b.dataset.wr+' 局','First to '+b.dataset.wr));[...$('netRtRow').children].forEach(b=>b.textContent=nt(b.dataset.rt+' 秒',b.dataset.rt+' s'));
   [...$('netVsRow').children][0].textContent=nt('合作:朋友在紅隊','Co-op: friends on Red');[...$('netVsRow').children][1].textContent=nt('對戰:朋友在藍隊','Versus: friends on Blue');
   netInfo();$('net').hidden=false;
   const hu=urlDef();
@@ -5871,6 +5986,9 @@ function netGuestStep(dt){
  $('netCreate').addEventListener('click',()=>connect({t:'create'}));
  $('netJoin').addEventListener('click',()=>{const c=$('netCode').value.trim().toUpperCase();if(c.length!==4){netMsgText(nt('請輸入 4 個字的房間碼','Enter the 4-letter room code'));return;}connect({t:'join',code:c});});
  $('netLeave').addEventListener('click',()=>{netLeave(false);netMsgText('');});
+ $('netDuel').addEventListener('click',()=>{if(!NETH())return;NET.duel=!NET.duel;netInfo();});
+ $('netWrRow').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!NETH())return;NET.wr=+b.dataset.wr;netInfo();});
+ $('netRtRow').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!NETH())return;NET.rt=+b.dataset.rt;netInfo();});
  $('netVsRow').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!NETH())return;NET.vs=+b.dataset.vs===1;netToGuests({t:'cfg',vs:NET.vs});netInfo();});
 }
 

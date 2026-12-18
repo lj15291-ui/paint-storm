@@ -51,6 +51,7 @@ function leave(sock){
 }
 function handle(sock,txt){
  let m;try{m=JSON.parse(txt);}catch(e){return;}
+ if(m.t==='ping'){send(sock,{t:'pong'});return;}
  if(m.t==='create'){
   leave(sock);const c=code(),r={code:c,peers:new Map()};rooms.set(c,r);
   sock.room=r;sock.pid=0;r.peers.set(0,sock);send(sock,{t:'created',code:c,id:0});return;
