@@ -1,1 +1,1 @@
-{"name":"paint-storm-online","version":"1.0.0","scripts":{"start":"node server.js"},"engines":{"node":">=18"}}
+{"name":"paint-storm","version":"2.0.0","description":"Paint Storm - 3D paintball browser game with online rooms","scripts":{"start":"node server.js"},"engines":{"node":">=18"}}

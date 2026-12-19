@@ -1,0 +1,125 @@
+/* Paint Storm, new engine: start-up, quality settings, render loop */
+import * as THREE from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {loadAll,streamDetail,loadModel} from './assets.js';
+import {buildWorld,W as __W} from './world.js';
+import {initPaint} from './paint.js';
+import {initGame,step,G,startMatch,clearField} from './game.js';
+import {initLobby,showLobby,hideLobby,lobbyStep,showPause,hidePause,showResult,setShowGun,setShowArmor,setStandItem,setShopping,toast} from './lobby.js';
+import {SAVE,persist,addCoins,gear,matchReward} from './meta.js';
+import {initShop,openShop,offerDaily} from './shop.js';
+import {initStory,openStory,startChapter,storyOver} from './story.js';
+import {initTutorial,leaveTutorial} from './tutorial.js';
+import {initSettings} from './settings.js';
+import {initTouch} from './touch.js';
+import {initNet,hostPrepare,hostStarted,matchDone,netGuestWaiting,netHosting,sendLoad} from './net.js';
+import {initInput,lock,mouse} from './input.js';
+import {audioOn} from './sound.js';
+import {initSoldierTex,setFpTilt} from './soldier.js';
+import * as PAINT from './paint.js';
+import * as INPUT from './input.js';
+import * as WORLD from './world.js';
+
+const $=id=>document.getElementById(id);
+/* a dropped connection gets a plain message and a reload button; after the game has started, a failed download of extra
+   detail (sharper textures, finer meshes) is only noted in the console: the game plays on without it */
+let started=false;
+const netErr=e=>/Failed to fetch|NetworkError|Load failed|network connection/i.test(String(e&&e.message||e));
+const showErr=e=>{const b=$('err');b.hidden=false;
+ if(netErr(e)){b.textContent='網路連線中斷，遊戲檔案沒有載完（已自動重試幾次）。';const k=document.createElement('button');k.textContent='重新載入';k.style.cssText='margin-left:12px;padding:6px 14px;font:inherit;font-weight:800;border:0;border-radius:6px;background:#f2b705;color:#111;cursor:pointer';k.onclick=()=>location.reload();b.appendChild(k);return;}
+ b.textContent='出錯了：'+(e&&e.stack||e);};
+addEventListener('error',e=>showErr(e.error||e.message));
+addEventListener('unhandledrejection',e=>{if(started&&netErr(e.reason)){console.warn('detail download failed',e.reason);return;}showErr(e.reason);});
+
+/* quality: low for phones / weak machines, remembered per browser */
+/* pr = the sharpest pixel ratio allowed; the game lowers it by itself while the frame rate is too low (dynamic resolution) */
+const QUAL={low:{pr:1,shadows:false,shadowSize:1024,aa:false,grass:0,bloom:false},mid:{pr:1.5,shadows:true,shadowSize:2048,aa:true,grass:120000,bloom:true},high:{pr:2,shadows:true,shadowSize:4096,aa:true,grass:220000,bloom:true}};
+const mobile=matchMedia('(pointer:coarse)').matches;
+let qname=mobile?'low':'high';try{qname=localStorage.getItem('ps2_q2')||qname;}catch(e){}
+const Q=QUAL[qname]||QUAL.mid;
+
+const canvas=$('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:Q.aa,powerPreference:'high-performance'});
+const PRMAX=Math.min(devicePixelRatio||1,Q.pr);let PR=PRMAX;renderer.setPixelRatio(PR);
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;
+renderer.shadowMap.enabled=Q.shadows;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(75,1,.03,200);cam.rotation.order='YXZ';scene.add(cam);
+{const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;pm.dispose();}
+/* post: render with MSAA into a target, bloom on the bright parts (light panels, neon strips, LED boards), then tone map */
+let composer=null,bloom=null;
+if(Q.bloom){const rt=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,samples:Q.aa?4:0});composer=new EffectComposer(renderer,rt);composer.addPass(new RenderPass(scene,cam));
+ bloom=new UnrealBloomPass(new THREE.Vector2(1,1),.28,.22,1.0);composer.addPass(bloom);composer.addPass(new OutputPass());}
+function resize(){const w=innerWidth,h=innerHeight;renderer.setPixelRatio(PR);renderer.setSize(w,h,false);if(composer){composer.setPixelRatio(PR);composer.setSize(w,h);}cam.aspect=w/h;cam.updateProjectionMatrix();}
+addEventListener('resize',resize);resize();
+
+
+const t0=performance.now();
+const ANISO=Math.min(16,renderer.capabilities.getMaxAnisotropy());
+loadAll((g,t)=>{$('lbar').style.width=(100*g/t).toFixed(1)+'%';$('ltxt').textContent=`載入中… ${(g/1e6).toFixed(1)} / ${(t/1e6).toFixed(1)} MB`;},{low:qname==='low',aniso:ANISO})
+.then(()=>initSoldierTex(ANISO)).then(()=>{
+ started=true;buildWorld(scene,Q);initPaint(scene);initGame(scene,cam);
+ initInput(canvas,pause);
+ /* compile shaders before the first frame of play */
+ renderer.compile(scene,cam);
+ initSettings({renderer,qname,onQuality:q=>{try{localStorage.setItem('ps2_q2',q);}catch(e){}location.reload();}});
+ initTouch(()=>pause());
+ initLobby(scene,{onPlay:()=>netHosting()?startNet():netGuestWaiting()?toast('等房主按開戰'):start(),onResume:resume,onLobby:toLobby,qname,onQuality:q=>{try{localStorage.setItem('ps2_q2',q);}catch(e){}location.reload();}});
+ /* after a match: coins, and for a story chapter its stars and the closing talk */
+ G.onOver=r=>{try{document.exitPointerLock();}catch(e){}const coins=matchReward(r);
+  if(G.story)storyOver(r,info=>showResult(r,{coins,story:info}));else showResult(r,{coins});};
+ initShop({toast,show:g=>setShowGun(g||gear().gun),showArm:a=>setShowArmor((a||gear().arm).model),stand:setStandItem,shopping:setShopping,equip:applyGear});
+ initStory({play:start});
+ initTutorial(scene,{onMode:m=>{G.mode=m;try{localStorage.setItem('ps2_mode',m);}catch(e){}start();},onAgain:()=>{G.mode='tut';start();},onLobby:toLobby,
+  onDone:()=>{if(SAVE.tut)return 0;SAVE.tut=1;persist();addCoins(100);return 100;}});
+ $('navShop').onclick=openShop;$('coinBtn').onclick=openShop;$('navStory').onclick=openStory;
+ $('navTut').onclick=()=>{G.mode='tut';start();};
+ $('resNext').onclick=()=>{const i=G.story?G.story.i+1:0;$('result').hidden=true;toLobby();startChapter(i);};
+ initNet({toast,toLobby,startUI:()=>{uiPlay();toast('點一下畫面開始');}});
+ applyGear();
+ $('load').hidden=true;toLobby();setTimeout(()=>{if(G.state==='lobby')offerDaily();},700);
+ /* the LED boards behind the lobby soldier: muted video may start without a click */
+ try{const v=__W.video;if(v){v.autoplay=true;const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});}}catch(e){}
+ window.__ready=true;
+ /* sharper normal maps and the near meshes download in the background; play does not wait for them */
+ setTimeout(()=>streamDetail(qname,[gear().gun.model]).then(()=>{window.__detail=true;}),400);
+}).catch(showErr);
+
+/* 開戰 / 再來一局: a fresh match of the chosen mode */
+function start(){audioOn();try{const v=__W.video;if(v){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});}}catch(e){}
+ G.gear=gear();startMatch();uiPlay();}
+/* into the match: lobby and menus away, HUD on */
+function uiPlay(){audioOn();for(const id of ['result','daily','net','shop','story','pick','settings'])if($(id))$(id).hidden=true;hideLobby();hidePause();if(cam.view&&cam.view.enabled){cam.clearViewOffset();cam.updateProjectionMatrix();}$('hud').hidden=false;G.state='play';lock();}
+/* hosting a room: everyone's gear loaded, the match built, friends put in bots' places, then they get the roster */
+async function startNet(){if(!(await hostPrepare()))return;G.story=null;G.winAt=null;G.gear=gear();startMatch();hostStarted();uiPlay();}
+function pause(){if(G.state!=='play')return;G.state='pause';showPause();}
+function resume(){hidePause();G.state='play';lock();}
+function toLobby(){try{document.exitPointerLock();}catch(e){}if(G.net)matchDone();leaveTutorial();clearField();showLobby();$('tutNew').hidden=!!SAVE.tut;}
+/* the shop's choices: stats into the game; the marker model into your hands and the lobby soldier's (loaded on first use) */
+function applyGear(){const g=gear();G.gear=g;sendLoad();setShowArmor(g.arm.model);
+ loadModel(g.gun.model).then(()=>{if(gear().gun.id!==g.gun.id)return;if(G.player&&G.player.arms)G.player.arms.setGun(g.gun.model,g.gun.gripL);setShowGun(g.gun);}).catch(e=>console.warn('gun',e));}
+canvas.addEventListener('mousedown',()=>{if(G.state==='play'&&!mouse.locked&&!mouse.noLock)lock();});
+
+/* dynamic resolution: keep ~55+ fps by trading sharpness, never above the quality's limit */
+let fAcc=0,fN=0,fBad=0;
+/* computers never go below 75% of the screen's own sharpness (1.5x on a Retina Mac); only a few phones may go lower.
+   Lower it only when the frame rate stays under 42 for two 3-second windows in a row; raise it again above 56 */
+const PRMIN=mobile?.75:Math.min(PRMAX,Math.max(1,(devicePixelRatio||1)*.75));
+function adapt(dt){if(G.state!=='play'||dt<=0)return;if(dt>.2){fAcc=0;fN=0;return;}fAcc+=dt;fN++;if(fAcc<3)return;const fps=fN/fAcc;fAcc=0;fN=0;
+ let np=PR;if(fps<42){fBad++;if(fBad>=2){np=Math.max(PRMIN,PR-.25);fBad=0;}}else{fBad=0;if(fps>56&&PR<PRMAX)np=Math.min(PRMAX,PR+.25);}
+ if(np!==PR){PR=np;resize();}}
+let last=performance.now();
+function frame(now){
+ const raw=(now-last)/1000,dt=Math.max(0,Math.min(.05,raw));last=now;
+ try{if(G.state==='lobby')lobbyStep(dt,cam);else step(dt);}catch(e){showErr(e);G.state='error';}
+ draw();
+ adapt(raw);
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+function draw(){if(composer)composer.render();else renderer.render(scene,cam);}
+window.__mods={PAINT,INPUT,WORLD,THREE,setFpTilt,ASSETS:{loadModel}};window.__render=draw;window.__G=G;window.__scene=scene;window.__cam=cam;window.__renderer=renderer;

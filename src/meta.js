@@ -1,0 +1,42 @@
+/* progress kept in this browser: coins, what you own and wear, the daily reward streak, story stars, the training range.
+   Also the shop's goods: the four markers (the user's own models) and the vests. */
+const KEY='ps2_save',DAILY=[50,60,70,80,100,120,200];
+export const GUNS=[
+ {id:'std',model:'mk_std',name:'標準款',price:0,rof:1,spr:1,mag:75,spd:1,desc:'比賽標準槍，各項均衡，新手最好上手。'},
+ {id:'rapid',model:'mk_rapid',name:'霓虹速射',price:600,rof:1.35,spr:1.12,mag:90,spd:1,desc:'電子扳機加大彈斗：射速 +35%、彈匣 90 發，但準度 -12%。'},
+ {id:'tact',model:'mk_tact',name:'戰術長槍',price:800,gripL:[0,-.16,-.30],rof:.85,spr:.6,mag:66,spd:.93,desc:'長槍管加槍托：準度 +40%，射速 -15%、移動 -7%、彈匣 66 發。'},
+ {id:'heavy',model:'mk_heavy',name:'重裝雙瓶',price:500,gripL:[0,-.15,-.265],rof:1.2,spr:1.25,mag:100,spd:.88,desc:'雙氣瓶加大彈斗：100 發、射速 +20%，但準度 -25%、移動 -12%。'}];
+export const ARMORS=[
+ {id:'std',model:'ar_std',plates:0,name:'標準戰術背心',price:0,dmg:1,spd:1,desc:'比賽用的基本背心，各項均衡。'},
+ {id:'lite',model:'ar_lite',plates:0,name:'輕便胸帶',price:400,dmg:1.15,spd:1.12,desc:'只有背帶和彈管袋：移動 +12%，但被打中時多受 15% 傷害。適合跑位繞側翼。'},
+ {id:'plate',model:'ar_plate',plates:1,name:'複合護板背心',price:600,dmg:.85,spd:.94,desc:'前胸裝護板：受到的傷害 -15%，移動 -6%。比賽規則（淘汰賽、奪旗賽）：護板可擋 1 發。'},
+ {id:'heavy',model:'ar_heavy',plates:2,name:'重裝突擊護甲',price:900,dmg:.72,spd:.85,desc:'全身護板加肩甲：受到的傷害 -28%，但移動 -15%。比賽規則（淘汰賽、奪旗賽）：護板可擋 2 發。'}];
+const def=()=>({v:1,coins:300,own:{gun:['std'],arm:['std']},eq:{gun:'std',arm:'std'},login:{last:'',streak:0},story:{c:0,s:[0,0,0]},tut:0,st:{m:0,w:0,k:0}});
+export let SAVE=def();
+try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.v===1){const d=def();SAVE=Object.assign(d,j);SAVE.own=Object.assign(d.own,j.own);SAVE.eq=Object.assign(def().eq,j.eq);SAVE.login=Object.assign(def().login,j.login);SAVE.story=Object.assign(def().story,j.story);SAVE.st=Object.assign(def().st,j.st);}}catch(e){SAVE=def();}
+if(!GUNS.some(g=>g.id===SAVE.eq.gun))SAVE.eq.gun='std';if(!ARMORS.some(a=>a.id===SAVE.eq.arm))SAVE.eq.arm='std';
+export function persist(){try{localStorage.setItem(KEY,JSON.stringify(SAVE));}catch(e){}}
+const coinListeners=[];export function onCoins(fn){coinListeners.push(fn);fn(SAVE.coins);}
+export function addCoins(n){SAVE.coins=Math.max(0,Math.round(SAVE.coins+n));persist();for(const fn of coinListeners)fn(SAVE.coins);}
+export const gunOf=id=>GUNS.find(g=>g.id===id)||GUNS[0],armOf=id=>ARMORS.find(a=>a.id===id)||ARMORS[0];
+export function gear(){return {gun:gunOf(SAVE.eq.gun),arm:armOf(SAVE.eq.arm)};}
+
+/* the daily reward: one claim per calendar day; a missed day starts the 7-day ladder again */
+const dayStr=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+export function dailyInfo(){
+ const now=new Date(),today=dayStr(now),y=dayStr(new Date(now.getTime()-864e5)),last=SAVE.login.last;
+ const can=last!==today,streak=can?(last===y?SAVE.login.streak+1:1):SAVE.login.streak;
+ return {can,streak,day:(streak-1)%7,amt:DAILY[(streak-1)%7],list:DAILY,today};
+}
+export function claimDaily(){const d=dailyInfo();if(!d.can)return 0;SAVE.login={last:d.today,streak:d.streak};addCoins(d.amt);return d.amt;}
+
+/* coins after a match: taking part, the result, eliminations, flags */
+export function matchReward(r){
+ const rows=[['參賽',20]];
+ if(r.win>0)rows.push(['勝利',40]);else if(r.win===0)rows.push(['平手',15]);
+ if(r.stats.elims)rows.push([`淘汰 ${r.stats.elims} 人`,r.stats.elims*5]);
+ if(r.stats.caps)rows.push([`奪旗 ${r.stats.caps} 次`,r.stats.caps*10]);
+ const total=rows.reduce((a,b)=>a+b[1],0);
+ SAVE.st.m++;if(r.win>0)SAVE.st.w++;SAVE.st.k+=r.stats.elims;addCoins(total);
+ return {rows,total};
+}

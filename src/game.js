@@ -1,0 +1,522 @@
+/* match: four modes (elimination rounds, capture the flag, arcade, giant 10v1), the player (first person) and the computer players */
+import * as THREE from 'three';
+import {HX,HZ} from './world.js';
+import {OBS} from './layout.js';
+import {Body,FPArms,MUZZLE} from './soldier.js';
+import {collide,blocked} from './physics.js';
+import {fire,updatePaint,paintMat,TEAM_COL,resetPaint} from './paint.js';
+import {keys,mouse,takeMouse,tapped,stick} from './input.js';
+import {DETAIL} from './assets.js';
+import {sfx} from './sound.js';
+import {RL,ammoAt,ballsOut,podCount} from './reload.js';
+
+const EYE=1.62,SPEED=6,MAG=75,ROF=11,GIANT=1.6,RESPAWN=4,LIVES=15;
+const $=id=>document.getElementById(id);
+
+export const MODES={
+ elim:{name:'淘汰賽',tag:'5v5 · 回合制',art:'official',info:'不會重生。把對方整隊淘汰就贏下一回合，先贏 3 回合的隊伍獲勝。'},
+ ctf:{name:'奪旗賽',tag:'5v5 · 搶旗',art:'ctf',info:'搶到對方的旗子、跑回自己的旗台，就贏下這回合（把對方整隊淘汰也算）。不會重生，先贏 3 回合獲勝。'},
+ arcade:{name:'街機',tag:'5v5 · 即時重生',art:'arcade',info:'3 分鐘內不停重生，淘汰對手比較多的隊伍獲勝。'},
+ giant:{name:'巨人 10v1',tag:'10v1 · 巨人戰',art:'giant',info:'10 個人對抗 1 個巨人。打倒巨人就贏；隊友的重生次數用完，或時間到，巨人就贏。巨人很耐打，要大家一起集火。'}
+};
+/* computer players: aim spread, reaction time, rest between bursts, turn speed */
+export const DIFFS=[{name:'新手',err:2.2,think:.6,rest:2.3,turn:3.2,react:.9},{name:'標準',err:1,think:.3,rest:1,turn:6,react:.45},{name:'地獄',err:.5,think:.15,rest:.55,turn:9,react:.22}];
+const TIME={elim:120,ctf:150,arcade:180,giant:180};
+/* match rules (the round modes play like real paintball): one hit and you're out; armour plates stop a hit or two.
+   Arcade and Giant keep health. Reloading is endless everywhere (a pods: n entry here would limit it again). */
+const RULES={elim:{oneHit:1},ctf:{oneHit:1}};
+export const ruleOf=m=>RULES[m]||{};
+const WIN_AT={elim:3,ctf:3};
+
+/* extra modes (training range) plug in here: setup(list), step(dt), hit(f,head,att,ball), bot(f,dt), line() */
+const CUSTOM={};export function registerMode(name,impl){CUSTOM[name]=impl;}
+/* online play (net.js) listens here: shots, hits, outs, the feed and the round flow; it also drives friends' fighters */
+export const HOOK={};
+export const G={state:'menu',mode:'arcade',diff:1,side:'team',score:[0,0],time:180,fighters:[],player:null,sens:1,
+ round:1,inter:0,over:null,flags:null,stats:{elims:0,hits:0,caps:0},onOver:null,winAt:null,gear:null};
+const winAt=()=>G.winAt||WIN_AT[G.mode];
+/* the player's gear from the shop: marker (rate, spread, magazine, speed) and armour (damage taken, speed) */
+const GG=()=>G.gear||{gun:{rof:1,spr:1,mag:MAG,spd:1},arm:{dmg:1,spd:1}};const PMAG=()=>GG().gun.mag;
+
+/* ---------------- player ---------------- */
+function makePlayer(scene){
+ const p={id:0,team:0,isPlayer:true,name:'你',x:0,z:HZ-3,y:0,vy:0,vx:0,vz:0,yaw:0,pitch:0,hp:100,maxHp:100,alive:true,ammo:MAG,reload:0,cd:0,cr:0,slide:0,slideCD:0,rt:0,bob:0,ads:0,kick:0,scale:1};
+ /* first person: the soldier's own arms and hands on the marker */
+ p.arms=new FPArms(scene);p.vmPos=new THREE.Vector3();
+ return p;
+}
+
+/* ---------------- computer players (made when a mode first needs them, then kept) ---------------- */
+const NAMES=[['小紅','阿朱','火焰','楓葉','櫻桃','番茄','珊瑚','烈日','赤狐','紅豆'],['雷霆','藍鯨','閃電','海浪','冰山','藍莓','深海','天空','寒冰','藍鷹']];
+const POOL=[[],[]];let GIANT_BOT=null;
+function makeBot(team,name,giant){
+ const s=new Body(team,G.scene,giant?1.8*GIANT:1.8);G.scene.add(s.root);s.setVisible(false);s.setArmor('ar_std');/* everyone on the field wears the standard vest */
+ return {id:0,team,isPlayer:false,name,s,giant:!!giant,scale:giant?GIANT:1,x:0,z:0,y:0,vx:0,vz:0,yaw:0,pitch:0,hp:100,maxHp:100,alive:true,ammo:9999,cd:0,cr:0,rt:0,
+  ai:{goal:null,wait:0,think:0,tgt:null,burst:0,stuck:0,det:0,role:'def'},splats:[]};
+}
+function bot(team,k){while(POOL[team].length<=k)POOL[team].push(makeBot(team,NAMES[team][POOL[team].length]));return POOL[team][k];}
+function giantBot(){if(!GIANT_BOT)GIANT_BOT=makeBot(1,'巨人',true);return GIANT_BOT;}
+
+/* cover spots: just behind each bunker as seen from the enemy end, for each team */
+let COVER=[[],[]];
+function buildCover(){
+ COVER=[[],[]];
+ for(const o of OBS){for(let t=0;t<2;t++){const dir=t===0?1:-1;/* team 0 (red) comes from +z, hides on the +z side */
+  for(const ox of [-.6,.6]){const x=o.x+ox*o.w*.5,z=o.z+dir*(o.d/2+.75);if(Math.abs(x)<HX-1&&Math.abs(z)<HZ-1)COVER[t].push({x,z,o});}}}
+}
+
+export function initGame(scene,cam){
+ buildCover();
+ G.scene=scene;G.cam=cam;
+ G.player=makePlayer(scene);
+ /* the 5v5 roster up front, so the first match starts without a hitch */
+ for(let k=0;k<5;k++){bot(0,k);bot(1,k);}
+ makeFlags(scene);
+}
+
+/* ---------------- capture the flag: one flag stand at each end ---------------- */
+const FLAG_HOME=[new THREE.Vector3(0,0,HZ-1.2),new THREE.Vector3(0,0,-(HZ-1.2))];/* in each team's start zone */
+function makeFlags(scene){
+ G.flags=[0,1].map(t=>{
+  const g=new THREE.Group(),col=TEAM_COL[t];
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,2.3,8),new THREE.MeshStandardMaterial({color:0xdfe3ea,metalness:.6,roughness:.35}));pole.position.y=1.15;g.add(pole);
+  const cg=new THREE.PlaneGeometry(.95,.62,12,4);cg.translate(.475,0,0);
+  const cloth=new THREE.Mesh(cg,new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:.25,side:THREE.DoubleSide,roughness:.6}));cloth.position.y=1.95;g.add(cloth);
+  scene.add(g);g.visible=false;
+  /* the stand: a glowing ring on the turf */
+  const ring=new THREE.Mesh(new THREE.RingGeometry(2.5,2.8,48),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.85,side:THREE.DoubleSide,toneMapped:false}));
+  ring.rotation.x=-Math.PI/2;ring.position.copy(FLAG_HOME[t]).setY(.02);scene.add(ring);ring.visible=false;
+  return {team:t,g,cloth,cg,base:cg.attributes.position.array.slice(),ring,pos:FLAG_HOME[t].clone(),state:'home',carrier:null,dropT:0};
+ });
+}
+function flagHome(F){F.state='home';F.carrier=null;F.pos.copy(FLAG_HOME[F.team]);}
+
+/* ---------------- a match ---------------- */
+export function startMatch(){tapped('ShiftLeft');tapped('ShiftRight');
+ resetPaint();
+ const P=G.player,M=G.mode;
+ for(const b of [...POOL[0],...POOL[1],GIANT_BOT])if(b){b.inMatch=false;b.s.setVisible(false);}
+ P.team=0;P.giant=false;P.scale=1;
+ const list=[P];
+ const C=CUSTOM[M];
+ if(C){C.setup(list,bot);}
+ else if(M==='giant'){
+  if(G.side==='giant'){P.team=1;P.giant=true;P.scale=GIANT;for(let k=0;k<10;k++)list.push(bot(0,k));}
+  else{for(let k=0;k<9;k++)list.push(bot(0,k));list.push(giantBot());}
+ }else if(G.duel){list.push(bot(1,0));}/* online 1v1: just you and one friend */
+ else{for(let k=0;k<4;k++)list.push(bot(0,k));for(let k=0;k<5;k++)list.push(bot(1,k));}
+ list.forEach((f,i)=>{f.id=i;f.inMatch=true;});
+ /* places on the start line, and the computer players' jobs in capture the flag (two runners per team) */
+ for(const t of [0,1]){const tm=list.filter(f=>f.team===t&&!f.giant);let na=0;tm.forEach((f,k)=>{f.slot=k;f.nTeam=tm.length;if(f.ai){f.ai.role=M==='ctf'&&na<2?'att':'def';if(f.ai.role==='att')na++;}});}
+ G.fighters=list;
+ G.score=[0,0];G.round=1;G.inter=0;G.over=null;G.stats={elims:0,hits:0,caps:0};G.lives=LIVES;
+ for(const F of G.flags){flagHome(F);F.g.visible=M==='ctf';F.ring.visible=M==='ctf';}
+ if(C){G.time=0;C.start&&C.start();return;}
+ newRound();
+ feed(MODES[M].name+' 開始！','#ffd23f');
+}
+function newRound(){
+ G.time=TIME[G.mode];G.inter=0;
+ for(const f of G.fighters)spawn(f,true);
+ for(const F of G.flags)flagHome(F);
+ if(rounds())msg('第 '+G.round+' 回合','#ffd23f',1.6);
+ else msg('');
+ HOOK.round&&HOOK.round(G.round);
+}
+function spawn(f,fresh){
+ if(G.mode==='giant'&&!fresh&&!f.giant)G.lives=Math.max(0,G.lives-1);
+ const sg=f.team===0?1:-1;
+ if(f.giant){f.x=(Math.random()-.5)*4;f.z=sg*(HZ-3.2);}
+ else{const n=f.nTeam||5,gap=Math.min(4.2,38/Math.max(1,n-1));f.x=(f.slot-(n-1)/2)*gap+(Math.random()-.5)*.6;f.z=sg*(HZ-2.2);}
+ f.yaw=f.team===0?0:Math.PI;f.pitch=0;
+ f.maxHp=f.giant?1500:100;f.hp=f.maxHp;f.alive=true;f.vx=f.vz=0;f.cr=0;f.rt=0;f.ammo=f.isPlayer?PMAG():9999;f.inv=1.5;f.carry=null;
+ f.reload=0;f.shots=0;
+ {const R=ruleOf(G.mode);f.pods=R.pods!=null?R.pods:Infinity;f.dry=false;f.plates=R.oneHit?(f.isPlayer&&G.gear?G.gear.arm.plates||0:f.plates0||0):0;f.platesMax=f.plates;}
+ if(f.isPlayer){f.slide=0;f.vy=0;f.y=0;f.spec=null;}
+ if(f.s){for(const m of f.splats){m.parent&&m.parent.remove(m);m.geometry.dispose();}f.splats=[];f.s.revive();f.ai.goal=null;f.ai.wait=.3+Math.random()*1.2;f.ai.tgt=null;f.ai.burst=0;}
+}
+/* who comes back: everyone in arcade; in giant 10v1 the team, while its shared lives last */
+const respawns=f=>G.mode==='arcade'||(G.mode==='giant'&&f&&!f.giant&&G.lives>0);
+const rounds=()=>G.mode==='elim'||G.mode==='ctf';
+const alive=t=>G.fighters.filter(f=>f.team===t&&f.alive).length;
+const tname=t=>t===0?'紅隊':'藍隊';
+
+/* ---------------- per-frame ---------------- */
+const _v=new THREE.Vector3(),_d=new THREE.Vector3(),_o=new THREE.Vector3();
+export function step(dt){
+ if(G.state!=='play'&&!(G.state==='pause'&&G.net))return;
+ if(G.net&&G.net.guest){HOOK.guest(dt);return;}
+ const C=CUSTOM[G.mode];
+ if(C){stepPlayer(G.player,dt);for(const f of G.fighters)if(!f.isPlayer)C.bot(f,dt);C.step(dt);
+  updatePaint(dt,G.fighters.map(bodyOf),onHit);
+  for(const f of G.fighters)if(f.s){const vis=f.alive||f.rt<2.5;f.s.setVisible(vis);if(vis)f.s.update(dt,f,G.cam);}
+  hud(dt);return;}
+ if(G.inter>0){/* between rounds, or the last seconds before the result */
+  G.inter-=dt;
+  if(G.inter<=0){if(G.over){finish();return;}G.round++;newRound();}
+ }else{
+  G.time-=dt;
+  if(G.time<=0){G.time=0;timeUp();}
+ }
+ stepPlayer(G.player,dt);
+ for(const f of G.fighters)if(!f.isPlayer)stepBot(f,dt);
+ if(G.mode==='ctf')stepFlags(dt);
+ const bodies=G.fighters.map(bodyOf);
+ updatePaint(dt,bodies,onHit);
+ for(const f of G.fighters)if(f.s){const vis=f.alive||f.rt<2.5;f.s.setVisible(vis);if(vis)f.s.update(dt,f,G.cam);}/* the body places itself at f.x, f.z facing f.yaw */
+ hud(dt);
+ HOOK.tick&&HOOK.tick(dt);
+}
+
+/* the reload's sounds, each when its step comes round: lid, cap, the balls rattling in, the lid shut */
+function reloadSfx(t0,t1){const at=x=>t0<x&&t1>=x;
+ if(at(RL.lidOpen[0]+.03))sfx.lid(1);if(at(RL.cap[0]+.02))sfx.cap();if(at(RL.toss))sfx.toss();if(at(RL.lidClose[0]+.04))sfx.lid(0);
+ const n=podCount(G.player.rlFrac),n0=ballsOut(t0,n),n1=ballsOut(t1,n);if(n1>n0&&(n1%2||n<8))sfx.ball();}
+/* ---------------- how a match is won ---------------- */
+function timeUp(){
+ const M=G.mode;
+ if(rounds()){const a=alive(0),b=alive(1);roundOver(a>b?0:b>a?1:-1);}
+ else if(M==='giant')endMatch(1,'時間到，巨人撐下來了');
+ else endMatch(G.score[0]>G.score[1]?0:G.score[1]>G.score[0]?1:-1,'時間到');
+}
+function checkWipe(){
+ if(G.inter>0)return;
+ const M=G.mode;
+ if(rounds()){if(!alive(0))roundOver(1);else if(!alive(1))roundOver(0);}
+ else if(M==='giant'){const gt=G.fighters.find(f=>f.giant);if(gt&&!gt.alive)endMatch(1-gt.team,'巨人倒下了');else if(!alive(gt?1-gt.team:0)&&G.lives<=0)endMatch(gt?gt.team:1,'隊友的重生次數用完了');}
+}
+function roundOver(w){
+ if(w>=0)G.score[w]++;
+ const done=w>=0&&G.score[w]>=winAt();
+ msg(w<0?'這回合平手':tname(w)+' 贏下第 '+G.round+' 回合',w<0?'#fff':w===0?'#ff6b7a':'#5cc0ff',2.6);
+ HOOK.rend&&HOOK.rend(w);
+ if(done)endMatch(w,tname(w)+' 先贏 '+winAt()+' 回合');else G.inter=3;
+}
+function endMatch(w,why){
+ if(G.over)return;
+ HOOK.over&&HOOK.over(w,why);
+ const P=G.player,win=w<0?0:(w===P.team?1:-1);
+ G.over={w,why,win,mode:G.mode,score:G.score.slice(),stats:{...G.stats}};
+ msg(win>0?'勝利！':win<0?'落敗':'平手',win>0?'#ffd23f':win<0?'#ff6b7a':'#fff',2.2);
+ G.inter=2.2;/* a moment on the field, then the result */
+}
+function finish(){G.state='over';G.onOver&&G.onOver(G.over);}
+
+/* ---------------- capture the flag ---------------- */
+function stepFlags(dt){
+ const t=performance.now()/1000;
+ for(const F of G.flags){
+  if(G.net&&G.net.guest){flagDraw(F,t);continue;}/* a friend's browser only shows the host's flags */
+  const home=FLAG_HOME[F.team];
+  if(F.state==='carried'){const c=F.carrier;
+   if(!c||!c.alive){F.state='dropped';F.dropT=15;F.pos.set(c?c.x:F.pos.x,0,c?c.z:F.pos.z);if(c)c.carry=null;F.carrier=null;feed(tname(F.team)+'的旗子掉在地上','#ddd');}
+   else{F.pos.set(c.x,0,c.z);
+    /* scored: the carrier reaches its own stand */
+    const own=FLAG_HOME[c.team];if(G.inter<=0&&Math.hypot(c.x-own.x,c.z-own.z)<2.8){c.carry=null;flagHome(F);if(c.isPlayer)G.stats.caps++;
+     feed(`<b style="color:${css(c.team)}">${c.name}</b> 奪旗達陣！`,'#ffd23f');sfx.hit();roundOver(c.team);}}
+  }
+   if(F.state==='dropped'){F.dropT-=dt;if(F.dropT<=0){flagHome(F);feed(tname(F.team)+'的旗子回到旗座','#ddd');}}
+  if(F.state!=='carried'){
+   for(const f of G.fighters){if(!f.alive||f.carry)continue;const d=Math.hypot(f.x-F.pos.x,f.z-F.pos.z);if(d>1.3)continue;
+    if(f.team===F.team){if(F.state==='dropped'){flagHome(F);feed(`<b style="color:${css(f.team)}">${f.name}</b> 奪回了旗子`,'#ddd');}}
+    else{F.state='carried';F.carrier=f;f.carry=F;feed(`<b style="color:${css(f.team)}">${f.name}</b> 搶到${tname(F.team)}的旗子！`,'#ffd23f');if(f.isPlayer)msg('拿到旗子了！帶回自己的旗座','#ffd23f',2.4);break;}}
+  }
+  flagDraw(F,t);
+ }
+}
+function flagDraw(F,t){
+  /* the flag itself: on its stand, on the floor, or above the carrier's back */
+  const c=F.carrier;
+  if(F.state==='carried'&&c){F.g.position.set(c.x,(c.scale||1)*.55,c.z);F.g.rotation.y=c.yaw+Math.PI/2;F.g.visible=!(c.isPlayer);}
+  else{F.g.position.copy(F.pos);F.g.rotation.y=Math.sin(t*.4)*.3;F.g.visible=true;}
+  /* a little wind in the cloth */
+  const a=F.cg.attributes.position,b=F.base;for(let i=0;i<a.count;i++){const x=b[i*3];a.array[i*3+2]=Math.sin(t*5+x*6)*.06*x;}a.needsUpdate=true;
+}
+
+/* ---------------- hits ---------------- */
+const _bodies=new Map();
+function bodyOf(f){
+ let b=_bodies.get(f);if(!b){b={f,a:new THREE.Vector3(),b:new THREE.Vector3(),head:new THREE.Vector3(),r:.27,hr:.15};_bodies.set(f,b);}
+ const s=f.scale||1;b.id=f.id;b.team=f.team;b.r=.27*s;b.hr=.15*s;
+ b.alive=f.alive&&!(f.inv>0);
+ const top=(1.45-.45*f.cr)*s;b.a.set(f.x,.25*s,f.z);b.b.set(f.x,top,f.z);
+ if(f.s)f.s.headPos(b.head);else b.head.set(f.x,(1.72-.45*f.cr)*s,f.z);
+ return b;
+}
+function onHit(ball,body,head,P){
+ const f=body.f,att=G.fighters[ball.owner];
+ if(!f.alive||!f.inMatch&&!f.isPlayer)return;
+ if(CUSTOM[G.mode]){if(f.s){const sp=f.s.paintAt(P,ball.v.clone().normalize(),paintMat(ball.team),head?.13:.18);if(sp)f.splats.push(sp);}
+  if(att&&att.isPlayer){sfx.hit();hitMarker();}CUSTOM[G.mode].hit(f,head,att,ball);return;}
+ const R=ruleOf(G.mode);
+ if(R.oneHit&&!f.giant){/* match rules: a plate stops a body hit (it breaks), any other hit is out */
+  if(!head&&f.plates>0){f.plates--;if(f.isPlayer){sfx.hurt();flashDmg();msg('護板擋下一發！剩 '+f.plates+' 片','#ffd23f',1.4);}
+   if(f.s){const sp=f.s.paintAt(P,ball.v.clone().normalize(),paintMat(ball.team),.18);if(sp)f.splats.push(sp);}
+   if(att&&att.isPlayer){sfx.hit();hitMarker();G.stats.hits++;}HOOK.hit&&HOOK.hit(f,att,P,ball,head,true);alarmed(f,att);return;}
+  f.hp=0;}
+ else{const dmg=f.giant?(head?20:10):(head?100:(att&&att.giant?50:34));/* the giant soaks up paint: the whole team has to focus it */
+ f.hp-=dmg*(f.isPlayer&&G.gear?G.gear.arm.dmg:(f.dmgK||1));}/* a friend's own armour on the host */
+ if(f.s){/* paint stays on the suit, skinned to its bones */const sp=f.s.paintAt(P,ball.v.clone().normalize(),paintMat(ball.team),(head?.13:.18)*(f.scale||1));if(sp)f.splats.push(sp);}
+ if(f.isPlayer){sfx.hurt();flashDmg();}
+ if(att&&att.isPlayer){sfx.hit();hitMarker();G.stats.hits++;}
+ HOOK.hit&&HOOK.hit(f,att,P,ball,head,false);alarmed(f,att);
+ if(f.hp<=0){f.alive=false;f.rt=0;HOOK.elim&&HOOK.elim(f,att,head);
+  if(G.mode==='arcade')G.score[att?att.team:1-f.team]++;
+  if(att&&att.isPlayer)G.stats.elims++;
+  feed(`<b style="color:${css(att?att.team:1-f.team)}">${att?att.name:'?'}</b> ${head?'爆頭':'擊中'} <b style="color:${css(f.team)}">${f.name}</b>`);
+  if(f.isPlayer)msg(respawns(f)?'你被淘汰了':'你被淘汰了，觀戰中','#ff6b7a',2.4);
+  checkWipe();
+ }
+}
+const css=t=>t===0?'#ff6b7a':'#5cc0ff';
+export {spawn,msg,feed,bodyOf,MAG,newRound,stepPlayer,stepFlags,hud,bot,flashDmg,hitMarker,respawns,endMatch,finish,css,tname,FLAG_HOME,TIME,flagHome};
+
+/* ---------------- the player ---------------- */
+function stepPlayer(p,dt){
+ const cam=G.cam,S=p.scale||1;
+ if(!p.alive){
+  p.rt+=dt;p.vx=p.vz=0;p.arms.setVisible(false);takeMouse();{const f0=(G.S&&G.S.fov)||75;if(cam.fov!==f0){cam.fov=f0;cam.updateProjectionMatrix();}}
+  if(respawns(p)){if((G.net&&G.net.guest?HOOK.back(p):p.rt>RESPAWN)&&!G.over){spawn(p);msg('');}else if(!G.over)msg('你被淘汰了 · '+Math.ceil(RESPAWN-p.rt)+' 秒後重生','#ff6b7a');
+   cam.position.set(p.x,.6+Math.max(0,1-p.rt)*1,p.z);return;}
+  /* no respawn: after a moment, watch a teammate still in play */
+  if(p.rt<1.5){cam.position.set(p.x,.6+Math.max(0,1-p.rt)*1,p.z);return;}
+  if(!p.spec||!p.spec.alive)p.spec=G.fighters.find(f=>f.team===p.team&&f.alive&&!f.isPlayer)||null;
+  const m=p.spec;if(m){const s=m.scale||1,fx=-Math.sin(m.yaw),fz=-Math.cos(m.yaw);
+   _v.set(m.x-fx*3.2*s,2.3*s,m.z-fz*3.2*s);cam.position.lerp(_v,Math.min(1,dt*4));cam.lookAt(m.x+fx*4,1.1*s,m.z+fz*4);
+   if(!G.over&&G.inter<=0)msg('觀戰中：'+m.name,'#cfd6e4');}
+  return;
+ }
+ p.inv=Math.max(0,(p.inv||0)-dt);
+ const ST=G.S||{},m=takeMouse();
+ /* aim assist: the crosshair slows down over an opponent and drifts onto them a little (while aiming or shooting) */
+ const tg=(ST.assist||ST.af)?onCross(p):null,help=ST.assist&&tg&&(p.ads>.3||mouse.fire)&&tg.ang<.075;
+ const k=.0022*G.sens*(1-.4*p.ads)*(help?.55:1);
+ if(G.inter>0&&!G.over){m.dx=m.dy=0;}
+ p.yaw-=m.dx*k;p.pitch=THREE.MathUtils.clamp(p.pitch-m.dy*k*(ST.inv?-1:1),-1.45,1.45);
+ if(help){const q=Math.min(1,2.2*dt);let dy=tg.yaw-p.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));p.yaw+=dy*q;p.pitch+=(tg.pitch-p.pitch)*q;}
+ /* move (not between rounds) */
+ const live=G.state==='play';
+ let mx=0,mz=0;if(G.inter<=0&&live){if(keys.KeyW||keys.ArrowUp)mz-=1;if(keys.KeyS||keys.ArrowDown)mz+=1;if(keys.KeyA)mx-=1;if(keys.KeyD)mx+=1;
+  if(stick.on){mx+=stick.x;mz+=stick.z;}}/* phone joystick: a gentle push walks slowly */
+ const l=Math.max(1,Math.hypot(mx,mz));mx/=l;mz/=l;
+ if(keys.ArrowLeft)p.yaw+=2.2*dt;if(keys.ArrowRight)p.yaw-=2.2*dt;
+ p.slideCD=Math.max(0,p.slideCD-dt);
+ /* one Shift press = one slide (holding it, or a Shift stuck by the system, never slides again) */
+ const slideTap=tapped('ShiftLeft')|tapped('ShiftRight');
+ if(slideTap&&p.slide<=0&&p.slideCD<=0&&mz<0&&p.y<=0&&!p.giant){p.slide=.75;p.slideCD=1.2;const s=Math.sin(p.yaw),c=Math.cos(p.yaw);p.sdx=mx*c+mz*s;p.sdz=-mx*s+mz*c;sfx.slide();}
+ p.cr+=(((keys.KeyC||keys.ControlLeft||p.slide>0)?1:0)-p.cr)*Math.min(1,10*dt);
+ p.ads+=((mouse.ads?1:0)-p.ads)*Math.min(1,12*dt);
+ const spd=SPEED*(p.giant?.8:GG().gun.spd*GG().arm.spd)*(1-.45*p.cr)*(1-.3*p.ads)*(p.carry?.9:1),s=Math.sin(p.yaw),c=Math.cos(p.yaw),kk=Math.min(1,14*dt);
+ if(p.slide>0){p.slide-=dt;const q=p.slide/.75,v=2.5+8*q*q;p.vx=p.sdx*v;p.vz=p.sdz*v;}
+ else{p.vx+=((mx*c+mz*s)*spd-p.vx)*kk;p.vz+=((-mx*s+mz*c)*spd-p.vz)*kk;}
+ _o.set(p.x+p.vx*dt,0,p.z+p.vz*dt);collide(_o,.4*S);p.x=_o.x;p.z=_o.z;
+ if(keys.Space&&p.y<=0&&p.cr<.4)p.vy=6.2;
+ p.vy-=18*dt;p.y=Math.max(0,p.y+p.vy*dt);if(p.y===0&&p.vy<0)p.vy=0;
+ /* camera */
+ const sp=Math.hypot(p.vx,p.vz);p.bob+=sp*dt*1.7;
+ const bob=p.y>0?0:Math.sin(p.bob*2)*.03*Math.min(1,sp/6)*(1-p.ads);
+ cam.position.set(p.x,p.y+(EYE-.55*p.cr)*S-(p.slide>0?.15:0)+bob,p.z);
+ p.kick=Math.max(0,p.kick-dt*6);
+ /* screen shake when hit (settings can turn it off) */
+ p.shake=Math.max(0,(p.shake||0)-dt*2.2);const sh=ST.shake===false?0:p.shake*p.shake;
+ cam.rotation.set(p.pitch+p.kick*.03+(Math.random()-.5)*sh*.05,p.yaw+(Math.random()-.5)*sh*.05,(p.slide>0?Math.sin(p.slide/.75*Math.PI)*.08:0)+(Math.random()-.5)*sh*.04,'YXZ');
+ const fov0=ST.fov||75;cam.fov=fov0-fov0*.27*p.ads;cam.updateProjectionMatrix();
+ /* first-person marker spot (camera space): hip, or raised toward the eye line when aiming; a little bob and kick */
+ const a=p.ads;p.vmPos.set(.22-.16*a+Math.sin(p.bob*.5)*.004*(1-a),-.31+.06*a+Math.sin(p.bob)*.006*(1-a),-.62+.07*a+p.kick*.03);
+ if(window.__vm)p.vmPos.fromArray(window.__vm);/* test hook */
+ cam.updateMatrixWorld(true);p.arms.setVisible(true);p.arms.update(dt,p,cam,p.vmPos);
+ /* shooting */
+ p.cd-=dt;
+ if(p.reload>0){const t0=1-p.reload/RL.T;p.reload-=dt;const t1=Math.min(1,1-p.reload/RL.T);reloadSfx(t0,t1);
+  if(p.reload<=0)p.ammo=PMAG();else p.ammo=Math.max(p.ammo,ammoAt(t1,p.rlFrom||0,PMAG()));}
+ if(live&&keys.KeyR&&p.reload<=0&&p.ammo<PMAG()){if(p.pods>0){p.pods--;p.reload=RL.T;p.rlFrom=p.ammo;p.rlFrac=p.ammo/PMAG();}else if(!p.noPodMsg){p.noPodMsg=1;msg('沒有彈管了！省著打','#ff6b7a',1.6);}}
+ if(!keys.KeyR)p.noPodMsg=0;
+ /* auto-fire: shoots by itself when the crosshair is on an opponent (always, or only while aiming) */
+ const autoF=ST.af&&tg&&tg.on&&(ST.af===2||p.ads>.5);
+ if(live&&(mouse.fire||autoF)&&p.cd<=0&&p.reload<=0&&p.ammo>0&&G.inter<=0){/* firing works while sliding too */
+  p.cd=1/(p.giant?14:ROF*GG().gun.rof);p.ammo--;p.kick=ST.recoil==null?1:ST.recoil;sfx.shoot(1);
+  cam.updateMatrixWorld(true);
+  _d.set(0,0,-1).applyQuaternion(cam.quaternion);
+  const spread=(.012+sp*.002)*(1-.55*a)*(p.giant?1:GG().gun.spr);_d.x+=(Math.random()-.5)*spread*2;_d.y+=(Math.random()-.5)*spread*2+.004;_d.z+=(Math.random()-.5)*spread*2;_d.normalize();
+  /* from the muzzle, aimed so it crosses the crosshair at ~15 m */
+  _v.copy(MUZZLE).applyMatrix4(p.arms.gun.matrixWorld);
+  const aim=cam.position.clone().addScaledVector(_d,15);const dir=aim.sub(_v).normalize();
+  fire(p.team,p.id,_v,dir);HOOK.fire&&HOOK.fire(p,_v,dir);heard(p);
+  if(p.ammo===0){if(p.pods>0){p.pods--;p.reload=RL.T;p.rlFrom=0;p.rlFrac=0;}else msg('彈藥用完了！','#ff6b7a',2);}
+ }
+}
+
+/* ---------------- computer players: run between cover spots, peek and shoot; flag jobs in capture the flag ---------------- */
+function flagGoal(f){
+ f.ai.adv=null;
+ if(G.mode!=='ctf')return null;
+ const own=G.flags[f.team],foe=G.flags[1-f.team];
+ if(f.carry){/* bring it home: bunker to bunker, a dash for the last stretch */const H=FLAG_HOME[f.team];if(Math.hypot(H.x-f.x,H.z-f.z)<13)return H;f.ai.adv=H;return null;}
+ if(own.state==='carried'){/* chase the thief: the two nearest */const th=own.carrier;if(th){const mates=G.fighters.filter(m=>m.team===f.team&&m.alive&&!m.isPlayer).sort((a,b)=>Math.hypot(a.x-th.x,a.z-th.z)-Math.hypot(b.x-th.x,b.z-th.z));if(mates.indexOf(f)<2)return own.pos;}}
+ if(own.state==='dropped'&&Math.hypot(own.pos.x-f.x,own.pos.z-f.z)<26)return own.pos;/* pick our flag back up */
+ if(f.ai.role==='att'){if(foe.state==='carried'&&foe.carrier){const c=foe.carrier;return _o.set(c.x+(f.slot%2?2:-2),0,c.z+(f.team===0?-2:2)).clone();}/* escort */
+  /* close enough: dash for it; farther out: hop from bunker to bunker toward it */
+  if(Math.hypot(foe.pos.x-f.x,foe.pos.z-f.z)<12)return foe.pos;f.ai.adv=foe.pos;}
+ return null;
+}
+/* can f see e right now, and how quickly would it notice them (0 = not at all) */
+function seeing(f,e){
+ const dx=e.x-f.x,dz=e.z-f.z,d=Math.hypot(dx,dz);
+ if(d>(f.giant?55:40))return 0;
+ const eh=f.giant?2.4:1.3,ey=(1.3-.45*(e.cr||0))*(e.scale||1);
+ if(blocked(f.x,f.z,e.x,e.z,Math.min(eh,ey)))return 0;
+ if(d<2.5)return 4;/* right next to it */
+ let a=Math.atan2(-dx,-dz)-f.yaw;a=Math.abs(Math.atan2(Math.sin(a),Math.cos(a)));
+ let v=a<.6?1:a<1.1?.55:(a<1.8&&d<10)?.3:0;/* sharp ahead, softer to the sides, the far sides only up close, nothing behind */
+ if(!v)return 0;
+ v/=1+d/22;
+ if((e.cr||0)>.5)v*=.6;
+ if(Math.hypot(e.vx||0,e.vz||0)>3.5)v*=1.35;
+ const sh=(e.shotAt||-99)-G.time;if(sh>=0&&sh<.5)v*=1.7;
+ if(e.giant)v*=3;
+ return v;
+}
+/* a shot is heard by the other side nearby: they learn roughly where, not exactly, and look that way */
+function heard(src){
+ src.shotAt=G.time;
+ for(const b of G.fighters){if(b.isPlayer||b.team===src.team||!b.alive||!b.ai||b.ai.tgt)continue;
+  const d=Math.hypot(b.x-src.x,b.z-src.z);if(d>16)continue;
+  const n=d*.18;b.ai.mem={x:src.x+(Math.random()-.5)*n,z:src.z+(Math.random()-.5)*n,t:1.8+Math.random()};}
+}
+/* hit by someone: look toward them and be quicker to spot them */
+function alarmed(f,att){
+ if(f.isPlayer||!f.ai||!att||f.ai.tgt)return;
+ f.ai.mem={x:att.x+(Math.random()-.5)*2,z:att.z+(Math.random()-.5)*2,t:3};
+ const sp=f.ai.spot||(f.ai.spot={});sp[att.id]=(sp[att.id]||0)+.5*(DIFFS[G.diff]||DIFFS[1]).react;
+}
+/* the opponent nearest the crosshair that can be seen: its angle off the crosshair, the aim that would hit its chest,
+   and whether the crosshair is on its body now */
+function onCross(p){
+ const ey=p.y+(EYE-.55*p.cr)*(p.scale||1),cp=Math.cos(p.pitch),fx=-Math.sin(p.yaw)*cp,fy=Math.sin(p.pitch),fz=-Math.cos(p.yaw)*cp;
+ let best=null;
+ for(const e of G.fighters){if(e.team===p.team||!e.alive)continue;
+  const s=e.scale||1,dx=e.x-p.x,dz=e.z-p.z,d=Math.hypot(dx,dz);if(d>40||d<.5)continue;
+  const cy=(1.15-.45*(e.cr||0))*s-ey,l=Math.hypot(d,cy),ang=Math.acos(Math.max(-1,Math.min(1,(fx*dx+fy*cy+fz*dz)/l)));
+  if(ang>.2||best&&ang>=best.ang)continue;
+  if(blocked(p.x,p.z,e.x,e.z,Math.min(ey,(1.3-.45*(e.cr||0))*s)))continue;
+  /* on the body: the crosshair line passes beside its middle by less than a shoulder, between knee and head height */
+  const yw=Math.atan2(-dx,-dz);let lat=yw-p.yaw;lat=Math.atan2(Math.sin(lat),Math.cos(lat));const ay=ey+Math.tan(p.pitch)*d;
+  best={e,ang,d,yaw:yw,pitch:Math.atan2(cy,d),on:Math.abs(lat)*d<.3*s&&ay>.35*s&&ay<(1.78-.5*(e.cr||0))*s};}
+ return best;
+}
+function stepBot(f,dt){
+ const ai=f.ai,D=DIFFS[G.diff]||DIFFS[1];
+ if(!f.alive){f.rt+=dt;f.vx=f.vz=0;if(respawns(f)&&f.rt>RESPAWN&&!G.over)spawn(f);return;}
+ f.inv=Math.max(0,(f.inv||0)-dt);
+ if(f.net!=null&&HOOK.drive){HOOK.drive(f,dt);return;}
+ if(G.inter>0){f.vx*=.8;f.vz*=.8;f.aiming=false;return;}
+ ai.think-=dt;ai.tt=(ai.tt||0)+dt;
+ /* the target slips behind a bunker: stop at once and remember where it was (no tracking through cover) */
+ ai.los=(ai.los||0)-dt;
+ if(ai.tgt&&ai.los<=0){ai.los=.1;const t=ai.tgt;if(!t.alive||!seeing(f,t)){if(t.alive)ai.mem={x:t.x,z:t.z,t:2+Math.random()*1.5};ai.tgt=null;}}
+ if(ai.think<=0){const el=ai.tt;ai.tt=0;ai.think=D.think*(.8+Math.random()*.5);
+  /* spotting takes a moment: faster for someone straight ahead, close, running or shooting; slower at the edge of
+     view, far away or crouched; nothing behind (the giant sees farther) */
+  const sp=ai.spot||(ai.spot={});let best=ai.tgt&&ai.tgt.alive?ai.tgt:null,bd=best?-1:1e9;
+  for(const e of G.fighters){if(e.team===f.team||!e.alive){sp[e.id]=0;continue;}
+   if(e===best)continue;
+   const v=seeing(f,e);
+   if(!v){sp[e.id]=Math.max(0,(sp[e.id]||0)-el*.5);continue;}
+   sp[e.id]=(sp[e.id]||0)+el*v;
+   const d=Math.hypot(e.x-f.x,e.z-f.z);if(sp[e.id]>=D.react&&d<bd){bd=d;best=e;}}
+  if(best!==ai.tgt){ai.tgt=best;if(best)ai.mem=null;}
+ }
+ if(ai.mem){ai.mem.t-=dt;if(ai.mem.t<=0)ai.mem=null;}
+ /* where to go: a flag job, the giant's push, or the next cover spot */
+ const job=flagGoal(f);
+ if(job){ai.goal={x:job.x,z:job.z,job:true};ai.wait=0;}
+ else if(f.giant){if(!ai.goal||ai.goal.job||ai.wait<=0){const tg=G.fighters.filter(e=>e.team!==f.team&&e.alive);const e=tg[Math.random()*tg.length|0];
+   ai.goal=e?{x:THREE.MathUtils.clamp(e.x+(Math.random()-.5)*6,-HX+2,HX-2),z:THREE.MathUtils.clamp(e.z+(f.team===0?4:-4),-HZ+2,HZ-2)}:{x:0,z:0};ai.wait=2.5+Math.random()*2;}}
+ else if(!ai.goal||ai.goal.job||(ai.wait<=0&&(ai.adv||Math.random()<dt*.5))){
+  const list=COVER[f.team],sg=f.team===0?1:-1;let cand;
+  if(ai.adv){/* flag runner: the next bunkers on the way to the flag */const T=ai.adv,dn=Math.hypot(T.x-f.x,T.z-f.z),dT=c=>Math.hypot(T.x-c.x,T.z-c.z);
+   cand=list.filter(c=>dT(c)<dn-2.5&&Math.hypot(c.x-f.x,c.z-f.z)<15).sort((a,b)=>dT(a)-dT(b)).slice(0,3);
+   if(!cand.length)cand=[{x:T.x,z:T.z}];}
+  else{/* push forward a bit each time; defenders in capture the flag stay on their own half */
+   const deep=G.mode==='ctf'&&ai.role==='def'?4:-4;
+   cand=list.filter(c=>sg*c.z>sg*f.z-14&&sg*c.z<sg*f.z+2&&sg*c.z>deep);if(!cand.length)cand=list;}
+  const pick=cand[Math.random()*cand.length|0];
+  ai.goal={x:pick.x,z:pick.z};ai.wait=ai.adv?(f.carry?.25+Math.random()*.4:.5+Math.random()*1.1):2+Math.random()*3;
+ }
+ /* a short sidestep when a bunker is in the way of a straight run */
+ let gx=ai.goal.x-f.x,gz=ai.goal.z-f.z;
+ if(ai.det>0){ai.det-=dt;gx=ai.dx;gz=ai.dz;}
+ const gd=Math.hypot(gx,gz);
+ let vx=0,vz=0;
+ const runV=f.giant?3.6:ai.goal.job||ai.adv?5.6:ai.tgt?4.2:5.2;
+ if(gd>.4){vx=gx/gd*runV;vz=gz/gd*runV;f.cr+=(0-f.cr)*Math.min(1,8*dt);}
+ else{ai.wait-=dt;f.cr+=(((f.giant||ai.goal.job||(ai.tgt&&ai.burst<=0))?0:1)-f.cr)*Math.min(1,6*dt);}
+ const k=Math.min(1,8*dt);f.vx+=(vx-f.vx)*k;f.vz+=(vz-f.vz)*k;
+ _o.set(f.x+f.vx*dt,0,f.z+f.vz*dt);collide(_o,.38*(f.scale||1));
+ if(Math.hypot(_o.x-f.x-f.vx*dt,_o.z-f.z-f.vz*dt)>.02&&gd>.4)ai.stuck=(ai.stuck||0)+dt;else ai.stuck=0;
+ if(ai.stuck>.5){ai.stuck=0;if(ai.goal.job||f.giant){/* step around the bunker */const sx=-gz/gd,sz=gx/gd,sd=Math.random()<.5?1:-1;ai.dx=sx*sd*3+gx/gd;ai.dz=sz*sd*3+gz/gd;ai.det=.7;}else ai.goal=null;}
+ f.x=_o.x;f.z=_o.z;
+ if(!ai.goal){f.aiming=false;return;}
+ /* face: target if any, else where we run */
+ let want=f.yaw;
+ if(ai.tgt){const t=ai.tgt;want=Math.atan2(-(t.x-f.x),-(t.z-f.z));const dy=(1.3-.45*t.cr)*(t.scale||1)-1.35*(f.scale||1),dist=Math.hypot(t.x-f.x,t.z-f.z);f.pitch+=(Math.atan2(dy,dist)-f.pitch)*Math.min(1,6*dt);}
+ else if(ai.mem){want=Math.atan2(-(ai.mem.x-f.x),-(ai.mem.z-f.z));f.pitch*=1-Math.min(1,4*dt);}/* watch where it last saw or heard someone */
+ else if(gd>.4){want=Math.atan2(-gx,-gz);f.pitch*=1-Math.min(1,4*dt);}
+ else{want=f.team===0?0:Math.PI;want+=Math.sin(G.time*.6+f.id*1.7)*.7;}/* in cover: look out toward the other side, scanning a little */
+ let da=((want-f.yaw)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;if(!isFinite(da))da=0;f.yaw+=THREE.MathUtils.clamp(da,-D.turn*dt,D.turn*dt);
+ f.aiming=!!(ai.tgt&&Math.abs(da)<.6);/* marker up to the eye while a target is in front */
+ /* shoot in bursts when facing the target */
+ f.cd-=dt;ai.burst-=dt;
+ /* a reload now and then (the pod pour is animated): no shots meanwhile */
+ if(f.reload>0){f.reload-=dt;if(f.reload<=0)f.reload=0;return;}
+ if(ai.tgt&&Math.abs(da)<.25&&!f.dry){
+  if(ai.burst<=-(1.2+Math.random()*1.5)*D.rest*(f.giant?.5:1))ai.burst=(f.giant?1.1:.5)+Math.random()*.6;
+  if(ai.burst>0&&f.cd<=0){f.cd=f.giant?1/12:1/8;
+   const t=ai.tgt,dist=Math.hypot(t.x-f.x,t.z-f.z),ts=t.scale||1;
+   f.s.muzzle(_v);
+   const err=(.035+dist*.0025)*D.err;
+   _d.set(t.x+(Math.random()-.5)*err*dist,(1.25-.45*t.cr)*ts+dist*dist*.0006+(Math.random()-.5)*err*dist,t.z+(Math.random()-.5)*err*dist).sub(_v).normalize();
+   fire(f.team,f.id,_v,_d);HOOK.fire&&HOOK.fire(f,_v,_d);heard(f);
+   const pd=Math.hypot(G.player.x-f.x,G.player.z-f.z);if(pd<40)sfx.shoot(.5*(1-pd/40));
+   f.shots=(f.shots||0)+1;if(!f.giant&&f.shots>=34+Math.random()*22){f.rlFrac=Math.max(0,1-f.shots/MAG);f.shots=0;ai.burst=-1;
+    /* under match rules a bot also has only its pods; out of them it holds fire */
+    if(f.pods>0){f.pods--;f.reload=RL.T;}else f.dry=true;}
+  }
+ }
+}
+
+/* ---------------- HUD ---------------- */
+let fpsAcc=0,fpsN=0,infoT=0;
+function hud(dt){
+ const p=G.player,M=G.mode;
+ $('sr').textContent=M==='giant'?alive(0):G.score[0];$('sb').textContent=M==='giant'?Math.max(0,Math.ceil(100*(G.fighters.find(f=>f.giant)||{hp:0}).hp/1500))+'%':G.score[1];
+ const t=Math.max(0,G.time);$('clock').textContent=`${t/60|0}:${String(t%60|0).padStart(2,'0')}`;
+ $('am').textContent=p.reload>0&&1-p.reload/RL.T<RL.pour[0]+RL.fall?'換彈':p.ammo;$('amx').textContent=PMAG();
+ {/* match rules: no health bar, the rule and any armour plates left; the pods left by the ammo */
+  const R=ruleOf(G.mode),hd=$('hp');hd.classList.toggle('oh',!!R.oneHit);
+  if(R.oneHit){const k=p.plates+'/'+p.platesMax;if(hd.dataset.k!==k){hd.dataset.k=k;$('hpl').innerHTML='<b>一擊出局</b>'+(p.platesMax?Array.from({length:p.platesMax},(_,i)=>`<i class="pl${i<p.plates?'':' x'}"></i>`).join('')+'<small>護板</small>':'');}}
+  const pk=isFinite(p.pods)?p.pods:-1,pe=$('pods');if(pe.dataset.k!=pk){pe.dataset.k=pk;pe.hidden=pk<0;pe.innerHTML=pk<0?'':Array.from({length:3},(_,i)=>`<i class="${i<pk?'':'x'}"></i>`).join('')+'<small>彈管</small>';}}
+ const hp=100*Math.max(0,p.hp)/(p.maxHp||100);$('hpbar').style.width=hp+'%';$('hpbar').style.background=hp>60?'#52e05a':hp>30?'#ffb347':'#ff4d5e';
+ infoT-=dt;if(infoT<=0){infoT=.2;$('minfo').innerHTML=modeLine();}
+ fpsAcc+=dt;fpsN++;if(fpsAcc>.5){const D=DETAIL;$('fps').textContent=(fpsN/fpsAcc).toFixed(0)+' fps'+(D.total&&D.done<D.total?`\n精細模型 ${D.done}/${D.total}`:D.failed?`\n精細模型 ${D.failed} 個沒載到`:'');fpsAcc=0;fpsN=0;}
+}
+function modeLine(){
+ const M=G.mode;
+ if(M==='elim')return `淘汰賽 · 第 ${G.round} 回合 · 存活 <b class="r">${alive(0)}</b> 對 <b class="b">${alive(1)}</b> · 先贏 ${winAt()} 回合`;
+ if(M==='ctf'){const st=F=>F.state==='home'?'在旗台':F.state==='dropped'?'掉在地上':(F.carrier===G.player?'在你手上':'被'+F.carrier.name+'拿走');
+  return `奪旗賽 · 第 ${G.round} 回合 · 存活 <b class="r">${alive(0)}</b> 對 <b class="b">${alive(1)}</b> · <b class="r">紅旗</b>${st(G.flags[0])} · <b class="b">藍旗</b>${st(G.flags[1])}`;}
+ if(CUSTOM[M])return CUSTOM[M].line();
+ if(M==='giant')return `巨人 10v1 · 隊友重生剩 <b>${G.lives}</b> 次 · 巨人血量 <b class="b">${$('sb').textContent}</b>`;
+ return '街機 · 淘汰數多的隊伍獲勝';
+}
+function feed(html,col,remote){if(!remote&&HOOK.feed)HOOK.feed(html,col);const d=document.createElement('div');d.innerHTML=html;if(col)d.style.color=col;const fd=$('feed');fd.prepend(d);while(fd.children.length>5)fd.lastChild.remove();setTimeout(()=>d.remove(),6000);}
+let msgT=0;function msg(t,col,sec){const m=$('msg');m.textContent=t;m.style.color=col||'#fff';clearTimeout(msgT);if(sec)msgT=setTimeout(()=>{if(m.textContent===t)m.textContent='';},sec*1000);}
+let hmT=0;function hitMarker(){const h=$('hitm');h.classList.add('on');clearTimeout(hmT);hmT=setTimeout(()=>h.classList.remove('on'),60);}
+function flashDmg(){if(G.player)G.player.shake=Math.max(G.player.shake||0,.8);const d=$('dmg');d.style.boxShadow='inset 0 0 160px rgba(255,40,60,.55)';setTimeout(()=>d.style.boxShadow='inset 0 0 160px rgba(255,40,60,0)',120);}
+/* the lobby: hide every computer player and the flags */
+export function clearField(){
+ for(const b of [...POOL[0],...POOL[1],GIANT_BOT])if(b)b.s.setVisible(false);
+ if(G.player)G.player.arms.setVisible(false);
+ for(const F of G.flags||[]){F.g.visible=false;F.ring.visible=false;}
+ resetPaint();$('msg').textContent='';$('feed').innerHTML='';
+}

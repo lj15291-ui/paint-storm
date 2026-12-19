@@ -1,0 +1,258 @@
+/* online play with friends. The host's browser runs the match (bots, hits, rounds, flags); the small server only passes
+   messages. Each friend takes over a bot's place: their browser moves their own player and sends where they are and the
+   shots they fire; the host fires those shots for real, decides every hit, and sends everyone the state 20 times a second
+   with the shots, hits, outs and round events since the last one. */
+import * as THREE from 'three';
+import {G,HOOK,MODES,spawn,msg,feed,bodyOf,newRound,stepPlayer,stepFlags,hud,bot,flashDmg,hitMarker,finish,css} from './game.js';
+import {fire,updatePaint,paintMat,resetPaint} from './paint.js';
+import {sfx} from './sound.js';
+import {RL} from './reload.js';
+import {loadModel} from './assets.js';
+import {gear,ARMORS} from './meta.js';
+import {S,saveSettings} from './settings.js';
+
+const $=id=>document.getElementById(id);
+const OK_MODES=['elim','ctf','arcade'];
+export const NET={names:{},on:false,role:null,id:-1,ws:null,code:'',peers:[],loads:{},name:'',team:'coop',gs:{},fx:[],ev:[],tickAt:0,sendAt:0,busy:false,snap:null,shots:[],me:-1,inMatch:false};
+const host=()=>NET.on&&NET.role==='host',guest=()=>NET.on&&NET.role==='guest';
+const r2=v=>Math.round(v*100)/100,r3=v=>Math.round(v*1000)/1000;
+let UI={};
+
+/* ---------- connection ---------- */
+/* the game page and the room server share one address (the Render site); a preview page cannot reach it */
+const onServer=()=>!!location.host&&!/claude|anthropic|usercontent|localhost:87/i.test(location.host);
+const wsURL=()=>(location.protocol==='https:'?'wss://':'ws://')+location.host;
+function send(d,to){if(NET.ws&&NET.ws.readyState===1)NET.ws.send(JSON.stringify({t:'msg',to:to===undefined?'all':to,d}));}
+function open(url){
+ return new Promise((res,rej)=>{
+  let ws;try{ws=new WebSocket(url);}catch(e){rej(e);return;}
+  const to=setTimeout(()=>{try{ws.close();}catch(e){}rej(new Error('timeout'));},75000);/* a sleeping free server takes up to a minute to wake */
+  ws.onopen=()=>{clearTimeout(to);NET.ws=ws;ws.onmessage=onMsg;ws.onclose=()=>{if(NET.ws===ws)leave(true);};
+   clearInterval(NET.ka);NET.ka=setInterval(()=>{try{if(ws.readyState===1)ws.send('{"t":"ping"}');}catch(e){}},15000);res(ws);};
+  ws.onerror=()=>{clearTimeout(to);rej(new Error('connect'));};
+ });
+}
+export function leave(remote){
+ const was=NET.on,playing=NET.inMatch;
+ clearInterval(NET.ka);
+ try{if(NET.ws){const w=NET.ws;NET.ws=null;w.onclose=null;w.close();}}catch(e){}
+ Object.assign(NET,{on:false,role:null,id:-1,code:'',peers:[],loads:{},gs:{},snap:null,me:-1,names:{}});
+ matchDone();
+ if(was&&remote){UI.toast&&UI.toast('連線中斷了');if(playing&&(G.state==='play'||G.state==='pause'))UI.toLobby&&UI.toLobby();}
+ info();
+}
+function onMsg(e){
+ let m;try{m=JSON.parse(e.data);}catch(x){return;}
+ if(m.t==='created'){Object.assign(NET,{on:true,role:'host',id:0,code:m.code,peers:[0]});note('');info();}
+ else if(m.t==='joined'){Object.assign(NET,{on:true,role:'guest',id:m.id,code:m.code,peers:m.peers});note('');info();sendLoad();}
+ else if(m.t==='peer+'){if(!NET.peers.includes(m.id))NET.peers.push(m.id);info();shareCfg();}
+ else if(m.t==='peer-'){NET.peers=NET.peers.filter(i=>i!==m.id);delete NET.loads[m.id];info();shareCfg();
+  if(host()){const f=G.fighters.find(x=>x.net===m.id);if(f){f.net=null;feed(`<b style="color:${css(f.team)}">${f.name}</b> 離線了，由電腦接手`,'#ddd');}}}
+ else if(m.t==='closed')leave(true);
+ else if(m.t==='error')note(m.m==='no_room'?'找不到這個房間碼：請確認房主還開著遊戲，4 個字母沒打錯':m.m==='full'?'房間滿了（最多 10 人）':'出錯了：'+m.m);
+ else if(m.t==='msg')recv(m.from,m.d);
+}
+/* what I look like: marker and armour, so everyone sees the right ones */
+function sendLoad(){if(!guest())return;const g=gear();send({t:'load',name:NET.name||'',gun:g.gun.model,gripL:g.gun.gripL||null,arm:g.arm.model,plates:g.arm.plates||0,dmg:g.arm.dmg||1},'host');}
+function recv(from,d){
+ if(host()){
+  if(d.t==='load'){NET.loads[from]=d;loadModel(d.gun).catch(()=>{});loadModel(d.arm).catch(()=>{});info();shareCfg();}
+  else if(d.t==='st'){NET.gs[from]=d;if(d.fx)for(const s of d.fx)shotFrom(from,s);}
+  return;
+ }
+ if(d.t==='cfg'){NET.team=d.team;NET.names=d.names||{};info();}
+ else if(d.t==='start')guestStart(d);
+ else if(d.t==='s')onSnap(d);
+ else if(d.t==='lobby'){if(NET.inMatch){matchDone();UI.toLobby&&UI.toLobby();}}
+}
+
+/* ---------- host ---------- */
+/* the room's settings and everyone's names, to every friend */
+function shareCfg(){if(!host())return;const names={0:NET.name||'房主'};for(const id of NET.peers)if(id)names[id]=(NET.loads[id]||{}).name||'朋友 '+id;NET.names=names;send({t:'cfg',team:NET.team,names});info();}
+/* before 開戰: everyone's marker and armour loaded */
+export async function hostPrepare(){
+ if(!OK_MODES.includes(G.mode)){UI.toast&&UI.toast('連線目前支援：淘汰賽、奪旗賽、街機');return false;}
+ if(NET.team==='duel'&&NET.peers.length!==2){UI.toast&&UI.toast('單挑要剛好你和 1 位朋友');return false;}
+ const ps=[];for(const L of Object.values(NET.loads)){ps.push(loadModel(L.gun).catch(()=>{}),loadModel(L.arm).catch(()=>{}));}
+ await Promise.all(ps);G.duel=NET.team==='duel';G.net={host:true};return true;
+}
+/* after the match is built: each friend takes a bot's place, then everyone gets the roster */
+export function hostStarted(){
+ const L=G.fighters,ids=NET.peers.filter(i=>i!==0).sort((a,b)=>a-b);
+ const order=NET.team==='duel'?[1]:NET.team==='vs'?[5,6,7,8,9,1,2,3,4]:[1,2,3,4,5,6,7,8,9];
+ G.player.name=NET.name||'房主';
+ ids.forEach((id,k)=>{const f=L[order[k]];if(!f)return;const d=NET.loads[id]||{};
+  f.net=id;f.name0=f.name0||f.name;f.name=d.name||('朋友 '+id);f.plates0=d.plates||0;f.dmgK=d.dmg||1;
+  if(d.gun)f.s.setGun(d.gun,d.gripL);if(d.arm)f.s.setArmor(d.arm);spawn(f,true);});
+ const g=G.gear||gear();
+ const roster=L.map(f=>f.isPlayer?{team:f.team,slot:f.slot,n:f.nTeam,name:f.name,gun:g.gun.model,gripL:g.gun.gripL||null,arm:g.arm.model,net:0}
+  :{team:f.team,slot:f.slot,n:f.nTeam,name:f.name,gun:f.net!=null?(NET.loads[f.net]||{}).gun:null,gripL:f.net!=null?(NET.loads[f.net]||{}).gripL:null,arm:f.net!=null?(NET.loads[f.net]||{}).arm:null,net:f.net==null?-1:f.net});
+ for(const id of ids){const me=L.findIndex(f=>f.net===id);if(me>=0)send({t:'start',mode:G.mode,duel:G.duel,diff:G.diff,roster,me},id);}
+ NET.fx=[];NET.ev=[];NET.inMatch=true;installHost();
+}
+function installHost(){
+ HOOK.fire=(f,o,d)=>{NET.fx.push([f.id,r3(o.x),r3(o.y),r3(o.z),r3(d.x),r3(d.y),r3(d.z)]);};
+ HOOK.hit=(f,a,P,ball,head,plate)=>{const v=ball.v.clone().normalize();NET.ev.push({k:'h',v:f.id,a:a?a.id:-1,p:[r3(P.x),r3(P.y),r3(P.z)],d:[r3(v.x),r3(v.y),r3(v.z)],tm:ball.team,h:head?1:0,pl:plate?1:0,hp:Math.round(f.hp),n:f.plates||0});};
+ HOOK.elim=(f,a,head)=>{NET.ev.push({k:'e',v:f.id,a:a?a.id:-1,h:head?1:0});};
+ HOOK.feed=(html,col)=>{NET.ev.push({k:'f',html,col:col||null});};
+ HOOK.round=n=>{NET.ev.push({k:'r',n});};
+ HOOK.rend=w=>{NET.ev.push({k:'re',w});};
+ HOOK.over=(w,why)=>{NET.ev.push({k:'o',w,why});};
+ HOOK.drive=drive;HOOK.tick=tick;
+}
+/* a friend's fighter on the host follows what their own browser reports */
+function drive(f,dt){
+ const g=NET.gs[f.net];if(!g)return;
+ const hard=Math.hypot(g.x-f.x,g.z-f.z)>3,k=hard?1:Math.min(1,20*dt);
+ f.x+=(g.x-f.x)*k;f.z+=(g.z-f.z)*k;f.y=Math.max(0,g.y||0);
+ let da=((g.yaw-f.yaw)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;f.yaw+=da*Math.min(1,25*dt);
+ f.pitch=g.pitch;f.cr=g.cr;f.vx=g.vx;f.vz=g.vz;f.aiming=!!g.ad;f.slide=g.sl?.5:0;
+ if(g.rl>0&&!(f.reload>0)){f.reload=g.rl;f.rlFrac=g.rf||0;}else if(!(g.rl>0))f.reload=0;else f.reload=Math.max(0,f.reload-dt);
+}
+/* a shot a friend fired: the host makes the real ball (so it decides the hit) */
+function shotFrom(id,s){
+ const f=G.fighters.find(x=>x.net===id);if(!f||!f.alive||G.state==='over'||G.inter>0||!NET.inMatch)return;
+ const o=new THREE.Vector3(s[0],s[1],s[2]),d=new THREE.Vector3(s[3],s[4],s[5]).normalize();
+ fire(f.team,f.id,o,d);NET.fx.push([f.id,s[0],s[1],s[2],s[3],s[4],s[5]]);
+ const pd=Math.hypot(G.player.x-f.x,G.player.z-f.z);if(pd<40)sfx.shoot(.5*(1-pd/40));
+}
+/* 20 times a second: where everyone is, the flags, the clock and score, and what happened since the last one */
+function tick(dt){
+ if(!host()||!NET.inMatch)return;
+ NET.tickAt+=dt;if(NET.tickAt<.05)return;NET.tickAt=0;
+ const f=G.fighters.map(f=>[r2(f.x),r2(f.y||0),r2(f.z),r3(f.yaw),r2(f.pitch),r2(f.cr||0),r2(f.vx||0),r2(f.vz||0),f.alive?1:0,f.aiming||f.ads>.5?1:0,r2(f.reload||0),r2(f.rlFrac||0),f.slide>0?1:0]);
+ const fl=G.mode==='ctf'?G.flags.map(F=>[F.state==='home'?0:F.state==='carried'?1:2,F.carrier?F.carrier.id:-1,r2(F.pos.x),r2(F.pos.z)]):null;
+ send({t:'s',f,fl,tm:r2(G.time),sc:G.score,rd:G.round,it:r2(G.inter),fx:NET.fx,ev:NET.ev});
+ NET.fx=[];NET.ev=[];
+}
+
+/* ---------- friend (guest) ---------- */
+async function guestStart(d){
+ note('房主開戰了，載入中…');
+ const ps=[];for(const R of d.roster){if(R.gun)ps.push(loadModel(R.gun).catch(()=>{}));if(R.arm)ps.push(loadModel(R.arm).catch(()=>{}));}
+ await Promise.all(ps);
+ resetPaint();
+ G.mode=d.mode;G.duel=!!d.duel;G.diff=d.diff;G.net={guest:true};G.gear=gear();
+ /* my own fighter is where the host put me; everyone else is a body that follows the host */
+ const P=G.player,list=[],cnt=[0,0];
+ d.roster.forEach((R,i)=>{
+  let f;if(i===d.me){f=P;P.giant=false;P.scale=1;}
+  else{f=bot(R.team,cnt[R.team]++);f.net=null;f.name0=f.name0||f.name;
+   if(R.gun)f.s.setGun(R.gun,R.gripL);else f.s.setGun('mk_std',null);f.s.setArmor(R.arm||'ar_std');}
+  f.team=R.team;f.slot=R.slot;f.nTeam=R.n;f.name=R.name;f.id=i;f.inMatch=true;list.push(f);
+ });
+ P.name=NET.name||'你';
+ G.fighters=list;G.score=[0,0];G.round=1;G.inter=0;G.over=null;G.stats={elims:0,hits:0,caps:0};G.lives=15;
+ for(const F of G.flags){F.state='home';F.carrier=null;F.g.visible=G.mode==='ctf';F.ring.visible=G.mode==='ctf';}
+ NET.me=d.me;NET.snap=null;NET.shots=[];NET.inMatch=true;NET.overT=0;
+ installGuest();newRound();
+ feed(MODES[G.mode].name+' 開始！','#ffd23f',true);note('');
+ UI.startUI&&UI.startUI();
+}
+function installGuest(){
+ for(const k of Object.keys(HOOK))delete HOOK[k];
+ HOOK.guest=guestStep;
+ HOOK.fire=(f,o,d)=>{if(f===G.player)NET.shots.push([r3(o.x),r3(o.y),r3(o.z),r3(d.x),r3(d.y),r3(d.z)]);};
+ HOOK.back=p=>!!(NET.snap&&NET.snap.f[NET.me]&&NET.snap.f[NET.me][8]);/* come back when the host has brought me back */
+}
+/* the host's news, in order */
+function onSnap(s){
+ if(!NET.inMatch)return;
+ NET.snap=s;
+ G.time=s.tm;G.score=s.sc;G.inter=s.it;
+ for(const e of s.ev)event(e);
+ for(const x of s.fx){if(x[0]===NET.me)continue;const f=G.fighters[x[0]];if(!f)continue;
+  fire(f.team,f.id,new THREE.Vector3(x[1],x[2],x[3]),new THREE.Vector3(x[4],x[5],x[6]));
+  const pd=Math.hypot(G.player.x-x[1],G.player.z-x[3]);if(pd<40)sfx.shoot(.5*(1-pd/40));}
+ if(s.fl)s.fl.forEach((a,i)=>{const F=G.flags[i];if(!F)return;F.state=a[0]===0?'home':a[0]===1?'carried':'dropped';F.carrier=a[1]>=0?G.fighters[a[1]]:null;F.pos.set(a[2],0,a[3]);});
+ for(const f of G.fighters)f.carry=null;for(const F of G.flags)if(F.state==='carried'&&F.carrier)F.carrier.carry=F;
+}
+function event(e){
+ const P=G.player,V=G.fighters[e.v],A=G.fighters[e.a];
+ if(e.k==='h'){if(!V)return;
+  if(V===P){sfx.hurt();flashDmg();P.hp=e.hp;P.plates=e.n;if(e.pl)msg('護板擋下一發！剩 '+e.n+' 片','#ffd23f',1.4);}
+  else if(V.s){V.hp=e.hp;const sp=V.s.paintAt(new THREE.Vector3(...e.p),new THREE.Vector3(...e.d),paintMat(e.tm),(e.h?.13:.18)*(V.scale||1));if(sp)V.splats.push(sp);}
+  if(A===P){sfx.hit();hitMarker();G.stats.hits++;}}
+ else if(e.k==='e'){if(!V)return;V.alive=false;V.rt=0;V.hp=0;
+  if(A===P)G.stats.elims++;
+  if(V===P)msg(G.mode==='arcade'?'你被淘汰了':'你被淘汰了，觀戰中','#ff6b7a',2.4);}
+ else if(e.k==='f')feed(e.html,e.col||undefined,true);
+ else if(e.k==='r'){G.round=e.n;if(e.n>1)newRound();}
+ else if(e.k==='re'){const w=e.w,tn=w===0?'紅隊':'藍隊';msg(w<0?'這回合平手':tn+' 贏下第 '+G.round+' 回合',w<0?'#fff':w===0?'#ff6b7a':'#5cc0ff',2.6);}
+ else if(e.k==='o'){const w=e.w,win=w<0?0:(w===P.team?1:-1);
+  G.over={w,why:e.why,win,mode:G.mode,score:G.score.slice(),stats:{...G.stats}};
+  msg(win>0?'勝利！':win<0?'落敗':'平手',win>0?'#ffd23f':win<0?'#ff6b7a':'#fff',2.2);NET.overT=2.2;}
+}
+/* each frame on a friend's browser: my own player moves and shoots; everyone else glides to where the host says */
+function guestStep(dt){
+ const s=NET.snap,P=G.player;
+ if(G.over){NET.overT-=dt;if(NET.overT<=0){NET.inMatch=false;finish();return;}}
+ if(s){for(let i=0;i<G.fighters.length;i++){const f=G.fighters[i],a=s.f[i];if(!a||f===P)continue;
+  const hard=Math.hypot(a[0]-f.x,a[2]-f.z)>4||!f.alive&&a[8],k=hard?1:Math.min(1,14*dt);
+  if(!f.alive&&a[8]){spawn(f,true);}/* back in play (respawn, next round) */
+  f.x+=(a[0]-f.x)*k;f.z+=(a[2]-f.z)*k;f.y=a[1];
+  let da=((a[3]-f.yaw)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;f.yaw+=da*(hard?1:Math.min(1,18*dt));
+  f.pitch=a[4];f.cr=a[5];f.vx=a[6];f.vz=a[7];f.aiming=!!a[9];f.reload=a[10];f.rlFrac=a[11];f.slide=a[12]?.5:0;
+  if(!a[8]&&f.alive){f.alive=false;f.rt=0;}
+  if(!f.alive)f.rt+=dt;}
+  /* my own place only when the host moved me (round start, respawn) */
+  const me=s.f[NET.me];if(me&&P.alive&&Math.hypot(me[0]-P.x,me[2]-P.z)>6&&G.inter>0){P.x=me[0];P.z=me[2];}}
+ stepPlayer(P,dt);
+ if(G.mode==='ctf')stepFlags(dt);
+ updatePaint(dt,G.fighters.map(bodyOf),()=>{});/* the host decides hits; here a ball that meets a body just ends */
+ for(const f of G.fighters)if(f.s){const vis=f.alive||f.rt<2.5;f.s.setVisible(vis);if(vis)f.s.update(dt,f,G.cam);}
+ hud(dt);
+ NET.sendAt+=dt;
+ if(NET.sendAt>=1/30){NET.sendAt=0;
+  send({t:'st',x:r2(P.x),y:r2(P.y),z:r2(P.z),yaw:r3(P.yaw),pitch:r2(P.pitch),cr:r2(P.cr||0),vx:r2(P.vx),vz:r2(P.vz),ad:P.ads>.5?1:0,sl:P.slide>0?1:0,rl:r2(P.reload>0?P.reload:0),rf:r2(P.rlFrac||0),fx:NET.shots},'host');
+  NET.shots=[];}
+}
+
+/* after a match (or leaving): bots get their own names, markers and vests back */
+export function matchDone(){
+ if(host()&&NET.inMatch)send({t:'lobby'});
+ NET.inMatch=false;
+ for(const k of Object.keys(HOOK))delete HOOK[k];
+ for(const f of G.fighters){if(f.isPlayer)continue;if(f.name0){f.name=f.name0;}if(f.net!=null||G.net&&G.net.guest){f.s.setGun('mk_std',null);f.s.setArmor('ar_std');}f.net=null;f.plates0=0;f.dmgK=1;}
+ if(G.player)G.player.name='你';
+ G.net=null;G.duel=false;
+}
+export const netGuestWaiting=()=>guest();
+export const netHosting=()=>host();
+
+/* ---------- the 連線 panel ---------- */
+function note(t){const e=$('netMsg');if(e)e.textContent=t||'';}
+function info(){
+ const el=$('netInfo');if(!el)return;
+ const name=id=>NET.names[id]||(id===0?'房主':'朋友 '+id);
+ if(!NET.on)el.innerHTML='<p class="dim">建立房間，把 4 個字母的房間碼給同學；或輸入同學的房間碼加入。</p>';
+ else el.innerHTML=`<div class="nc">房間碼 <b>${NET.code}</b></div><div class="np">${NET.peers.map(i=>`<span>${i===NET.id?'★ ':''}${name(i)}</span>`).join('')}</div>`
+  +`<p class="dim">${host()?'等大家進來後按「開戰」。模式用大廳選的（淘汰賽、奪旗賽、街機），空位由電腦補上。':'等房主按開戰。'}</p>`;
+ $('netTeam').hidden=!host();
+ for(const b of $('netTeam').querySelectorAll('button'))b.classList.toggle('on',b.dataset.t===NET.team);
+ $('netLeave').hidden=!NET.on;$('netCreate').hidden=$('netJoinRow').hidden=NET.on;
+ $('navNet').classList.toggle('live',NET.on);
+ const pb=$('play');if(pb){pb.disabled=guest();pb.classList.toggle('wait',guest());const sp=pb.lastChild;if(sp&&sp.nodeType===3)sp.textContent=guest()?'等房主開戰':'開戰';}
+}
+export function initNet(ui){
+ UI=ui;
+ NET.name=S.nick||'';
+ const connect=async first=>{
+  if(NET.busy)return;
+  if(!onServer()){note('連線要在遊戲網站上玩（paint-storm.onrender.com），這個預覽頁連不出去。');return;}
+  NET.name=$('netName').value.trim().slice(0,12);S.nick=NET.name;saveSettings();
+  NET.busy=true;note('連線中…免費主機睡著時要 30～60 秒才會醒來，請稍等');
+  try{if(NET.on)leave(false);await open(wsURL());NET.ws.send(JSON.stringify(first));setTimeout(shareCfg,300);}
+  catch(e){note('連不上伺服器，再按一次試試（主機可能剛醒來）');}
+  NET.busy=false;
+ };
+ $('navNet').onclick=()=>{NET.name=S.nick||NET.name;$('netName').value=NET.name;info();if(!onServer())note('連線要在遊戲網站上玩（paint-storm.onrender.com），這個預覽頁連不出去。');$('net').hidden=false;sendLoad();};
+ $('netDone').onclick=()=>{$('net').hidden=true;};
+ $('netCreate').onclick=()=>connect({t:'create'});
+ $('netJoin').onclick=()=>{const c=$('netCode').value.trim().toUpperCase();if(c.length!==4){note('請輸入 4 個字母的房間碼');return;}connect({t:'join',code:c});};
+ $('netCode').addEventListener('keydown',e=>{if(e.key==='Enter')$('netJoin').click();});
+ $('netLeave').onclick=()=>{leave(false);note('');};
+ $('netTeam').onclick=e=>{const b=e.target.closest('button');if(!b||!host())return;NET.team=b.dataset.t;shareCfg();info();};
+ info();
+}
+export {sendLoad};

@@ -1,17 +1,29 @@
-/* Paint Storm - friends room server. Zero dependencies (Node 18+).
-   - serves paintball.html from the same folder (so the page and the websocket share one address)
-   - WebSocket relay with rooms: one host (id 0) + up to 4 friends. The host's browser runs the match; this server only relays messages.
+/* Paint Storm - game site + friends room server. Zero dependencies (Node 18+).
+   - serves the game (index.html, style.css, src/, assets/) from the same folder, so the page and the rooms share one address
+   - WebSocket relay with rooms: one host (id 0) + up to 9 friends. The host's browser runs the match; this server only passes messages.
    Run:  node server.js        (PORT env var is honoured, default 8080) */
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
-const PORT=+process.env.PORT||8080,MAX=5;
+const PORT=+process.env.PORT||8080,MAX=10,ROOT=__dirname;
 const rooms=new Map();   // code -> {code, peers: Map(id -> sock)}
+const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
+ '.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.mp4':'video/mp4','.mp3':'audio/mpeg','.wav':'audio/wav',
+ '.svg':'image/svg+xml','.ico':'image/x-icon','.glb':'model/gltf-binary','.bin':'application/octet-stream','.txt':'text/plain; charset=utf-8'};
+const PRIVATE=/^(server\.js|package(-lock)?\.json|node_modules|\.git)/;
 
 const server=http.createServer((req,res)=>{
- if(req.url==='/health'){res.writeHead(200,{'content-type':'text/plain'});return res.end('ok '+rooms.size+' rooms');}
- const f=path.join(__dirname,require('fs').existsSync(path.join(__dirname,'index.html'))?'index.html':'paintball.html');
- fs.readFile(f,(e,d)=>{
-  if(e){res.writeHead(404);return res.end('paintball.html not found next to server.js');}
-  res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-cache'});res.end(d);
+ let u;try{u=decodeURIComponent(new URL(req.url,'http://x').pathname);}catch(e){res.writeHead(400);return res.end();}
+ if(u==='/health'){res.writeHead(200,{'content-type':'text/plain'});return res.end('ok '+rooms.size+' rooms');}
+ if(u.endsWith('/'))u+='index.html';
+ const rel=path.normalize(u).replace(/^([/\\])+/,'');
+ const f=path.join(ROOT,rel);
+ if(!f.startsWith(ROOT+path.sep)||PRIVATE.test(rel)){res.writeHead(404);return res.end('not found');}
+ fs.stat(f,(e,st)=>{
+  if(e||!st.isFile()){res.writeHead(404);return res.end('not found');}
+  const ext=path.extname(f).toLowerCase(),html=ext==='.html';
+  /* the page itself is always fresh; code and models may be cached briefly, so a new version shows up within minutes */
+  res.writeHead(200,{'content-type':TYPES[ext]||'application/octet-stream','content-length':st.size,'cache-control':html?'no-cache':(rel.startsWith('assets')?'public, max-age=3600':'public, max-age=300')});
+  if(req.method==='HEAD')return res.end();
+  fs.createReadStream(f).pipe(res);
  });
 });
 

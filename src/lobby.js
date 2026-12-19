@@ -1,0 +1,182 @@
+/* the lobby: a soldier on show at the red end (drag to turn him), the mode card and 開戰; the mode picker, settings, pause and result screens */
+import * as THREE from 'three';
+import {Body} from './soldier.js';
+import {G,MODES,DIFFS} from './game.js';
+import {HZ} from './world.js';
+import {ARTS} from './arts.js';
+import {settingsOpen} from './settings.js';
+/* mode cards: wide scene art behind, gold emblem on the left, name and tag over the dark side */
+const MIMG={official:'elim',ctf:'ctf',arcade:'arcade',giant:'giant'};
+const EMB_SVG={/* stand-ins in the same gold-on-steel look until the drawn emblem for that mode is in */
+ ctf:'<path d="M7 4v17"/><path d="M7 5c2.5-1.2 4.5 1.2 7 0s4 0 5 .5L16.5 9.5 19 14c-1-.5-2.5-1.7-5-.5s-4.5-1.2-7 0"/>',
+ arcade:'<path d="M13 3 7 13h5l-1 8 6-10h-5z"/><circle cx="18.5" cy="17.5" r="1.2"/><circle cx="5.5" cy="7" r="1"/>',
+ giant:'<path d="M7 11a5 5 0 0 1 10 0v4H7z"/><path d="M7 13h10"/><path d="M9 15v3h6v-3"/>'};
+export function modeEmb(art){
+ if(art==='official')return '<img class="emb" src="assets/ui/emb_elim.webp" alt="">';
+ return `<svg class="emb" viewBox="0 0 32 36"><path class="sh" d="M16 1.5 29.5 6v11c0 9-6 14.5-13.5 17.5C8.5 31.5 2.5 26 2.5 17V6z"/><path class="sh2" d="M16 4.5 26.8 8.2V17c0 7.3-4.8 11.8-10.8 14.4C10 28.8 5.2 24.3 5.2 17V8.2z"/><g transform="translate(4 5.5)">${EMB_SVG[art]||''}</g></svg>`;}
+export function modeCard(m){return `<span class="mbg" style="background-image:url(assets/ui/mode_${MIMG[m.art]||'elim'}.webp)"></span>${modeEmb(m.art)}<span class="mt"><b>${m.name}</b><small>${m.tag}</small></span>`;}
+import {A,onHD} from './assets.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v;}catch(e){return d;}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
+let stand=null,standPivot=null,standItem=null,standKey='',shopOn=false,itemSpin=0,itemSpinV=0,standSpot=null;
+let show=null,shown={x:-.25,z:HZ-1.7,yaw:0,vx:0,vz:0,cr:0,pitch:0,alive:true,aiming:false,slide:0},spin=0,spinV=0,drag=null,T=0;
+
+export function initLobby(scene,{onPlay,onResume,onLobby,onQuality,qname}){
+ G.mode=store.get('ps2_mode','arcade');if(!MODES[G.mode])G.mode='arcade';
+ G.diff=+store.get('ps2_diff','1');if(!DIFFS[G.diff])G.diff=1;
+ G.side=store.get('ps2_side','team')==='giant'?'giant':'team';
+ show=new Body(0,scene);scene.add(show.root);show.setVisible(false);window.__show=show;
+ buildStand(scene);
+ /* mode list in the picker */
+ $('modes').innerHTML=Object.entries(MODES).map(([k,m])=>`<button data-m="${k}" class="mc mc-${m.art}">${modeCard(m)}</button>`).join('');
+ $('diff').innerHTML=DIFFS.map((d,i)=>`<button data-d="${i}">${d.name}</button>`).join('');
+ for(const b of $('modes').children)b.onclick=()=>{G.mode=b.dataset.m;store.set('ps2_mode',G.mode);paint();};
+ for(const b of $('diff').children)b.onclick=()=>{G.diff=+b.dataset.d;store.set('ps2_diff',G.diff);paint();};
+ for(const b of $('side').children)b.onclick=()=>{G.side=b.dataset.s;store.set('ps2_side',G.side);paint();};
+ $('modeCur').onclick=()=>{$('pick').hidden=false;};
+ $('pickDone').onclick=()=>{$('pick').hidden=true;};
+ $('play').onclick=()=>onPlay();
+ /* settings */
+ $('lbSet').onclick=()=>{settingsOpen();$('settings').hidden=false;};
+ /* from the pause menu: settings over it, back to the pause menu when done */
+ $('pauseSet').onclick=()=>{settingsOpen();$('pause').hidden=true;$('settings').hidden=false;};
+ $('setDone').onclick=()=>{$('settings').hidden=true;if(G.state==='pause')$('pause').hidden=false;};
+ /* not yet moved over from the old version */
+ for(const b of document.querySelectorAll('[data-soon]'))b.onclick=()=>toast(b.dataset.soon+'：下一步從舊版搬過來');
+ /* pause and result */
+ $('resume').onclick=()=>onResume();
+ $('pauseLobby').onclick=()=>onLobby();
+ $('again').onclick=()=>{$('result').hidden=true;onPlay();};
+ $('resLobby').onclick=()=>onLobby();
+ /* drag the soldier round */
+ const cv=$('c');
+ cv.addEventListener('pointerdown',e=>{if(G.state!=='lobby')return;drag={x:e.clientX,t:performance.now()};cv.setPointerCapture&&cv.setPointerCapture(e.pointerId);});
+ cv.addEventListener('pointermove',e=>{if(!drag||G.state!=='lobby')return;const dx=e.clientX-drag.x;drag.x=e.clientX;spin+=dx*.012;spinV=dx*.012/Math.max(.008,(performance.now()-drag.t)/1000);drag.t=performance.now();});
+ addEventListener('pointerup',()=>{drag=null;});
+ paint();
+}
+function paint(){
+ const m=MODES[G.mode];
+ for(const b of $('modes').children)b.classList.toggle('on',b.dataset.m===G.mode);
+ for(const b of $('diff').children)b.classList.toggle('on',+b.dataset.d===G.diff);
+ $('side').hidden=G.mode!=='giant';
+ for(const b of $('side').children)b.classList.toggle('on',b.dataset.s===G.side);
+ $('pinfo').textContent=m.info+(G.mode==='giant'?(G.side==='giant'?' 你當巨人。':' 你是 10 人隊的一員。'):'');
+ const c=$('modeCur');c.className='mcur mc-'+m.art;c.innerHTML=modeCard({...m,tag:m.tag+' · '+DIFFS[G.diff].name})+'<i class="chev">⌄</i>';
+}
+let toastT=0;
+export function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,2200);}
+
+export function showLobby(){
+ G.state='lobby';
+ /* a story chapter or the training range may have changed the rules: back to the player's own choice */
+ G.story=null;G.winAt=null;
+ G.mode=store.get('ps2_mode','arcade');if(!MODES[G.mode])G.mode='arcade';
+ G.diff=+store.get('ps2_diff','1');if(!DIFFS[G.diff])G.diff=1;
+ for(const id of ['hud','pause','result','pick','settings','story','tend'])$(id).hidden=true;
+ $('lobby').hidden=false;show.setVisible(true);spin=0;spinV=0;paint();
+}
+/* the lobby soldier's marker: the one being looked at in the shop, else the one equipped */
+export function setShowGun(g){if(g&&A[g.model])show.setGun(g.model,g.gripL);}
+export function setShowArmor(model){show.setArmor(model,'hi');}/* the one soldier you look at closely: always the finest armour mesh */
+/* ---------- the shop: the item looked at turns big in the panel's own view (a small second renderer), and the soldier
+   stands on the right under a ring light, holding that marker / wearing that armour ---------- */
+let ring=null;
+function buildStand(scene){
+ const g=new THREE.Group();g.position.set(shown.x,0,shown.z);
+ const glow=new THREE.MeshBasicMaterial({color:0xfff2d0,toneMapped:false});
+ const halo=new THREE.Mesh(new THREE.TorusGeometry(.5,.018,10,96),glow);halo.rotation.x=Math.PI/2;halo.position.y=2.22;
+ const rim=new THREE.Mesh(new THREE.TorusGeometry(.5,.032,10,96),new THREE.MeshStandardMaterial({color:0x111318,roughness:.4,metalness:.8}));rim.rotation.x=Math.PI/2;rim.position.y=2.25;
+ /* a soft pool of light on the floor */
+ const cv=document.createElement('canvas');cv.width=cv.height=128;const cx=cv.getContext('2d'),gr=cx.createRadialGradient(64,64,0,64,64,64);
+ gr.addColorStop(0,'rgba(255,240,205,.55)');gr.addColorStop(.6,'rgba(255,230,180,.18)');gr.addColorStop(1,'rgba(255,230,180,0)');cx.fillStyle=gr;cx.fillRect(0,0,128,128);
+ const pool=new THREE.Mesh(new THREE.CircleGeometry(.9,48),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthWrite:false,toneMapped:false}));pool.rotation.x=-Math.PI/2;pool.position.y=.012;
+ standSpot=new THREE.SpotLight(0xfff1d6,0,6,.42,.65,1.3);standSpot.position.set(0,2.22,-.15);standSpot.target.position.set(0,.9,0);
+ g.add(halo,rim,pool,standSpot,standSpot.target);g.visible=false;scene.add(g);stand=g;
+}
+/* the panel's view */
+let VR=null,VS=null,VC=null,VP=null,viewDrag=null;
+function initView(){
+ const cv=document.getElementById('shCv');if(!cv||VR)return;
+ VR=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});VR.setPixelRatio(Math.min(2,devicePixelRatio||1));
+ VR.outputColorSpace=THREE.SRGBColorSpace;VR.toneMapping=THREE.ACESFilmicToneMapping;VR.toneMappingExposure=1.05;
+ VS=new THREE.Scene();{const pm=new THREE.PMREMGenerator(VR);VS.environment=pm.fromScene(new RoomEnvironment(),.04).texture;pm.dispose();}
+ const key=new THREE.DirectionalLight(0xfff1dc,2.2);key.position.set(-2,3,2.5);const rimL=new THREE.DirectionalLight(0x9fc4ff,1.6);rimL.position.set(2.5,1.5,-2.5);
+ VS.add(key,rimL,new THREE.AmbientLight(0xffffff,.25));
+ VC=new THREE.PerspectiveCamera(28,1,.05,30);VP=new THREE.Group();VS.add(VP);
+ cv.addEventListener('pointerdown',e=>{viewDrag={x:e.clientX,t:performance.now()};cv.setPointerCapture(e.pointerId);});
+ cv.addEventListener('pointermove',e=>{if(!viewDrag)return;const dx=e.clientX-viewDrag.x;viewDrag.x=e.clientX;itemSpin+=dx*.012;itemSpinV=dx*.012/Math.max(.008,(performance.now()-viewDrag.t)/1000);viewDrag.t=performance.now();});
+ const up=()=>{viewDrag=null;};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+}
+/* the item in the view: kind 'gun' or 'arm', the model's name; its own copy, centred, the camera backed off to fit it */
+export function setStandItem(kind,model){
+ initView();if(!VS)return;
+ const key=kind+':'+model;if(key===standKey)return;standKey=key;
+ if(standItem){VP.remove(standItem);standItem=null;}
+ if(!model||!A[model])return;
+ const src=A[model].scene.children[0],m=src.clone(true);
+ const holder=new THREE.Group();holder.add(m);holder.updateMatrixWorld(true);
+ const bb=new THREE.Box3().setFromObject(m),c=bb.getCenter(new THREE.Vector3()),r=bb.getSize(new THREE.Vector3()).length()/2;
+ m.position.sub(c);
+ const tilt=new THREE.Group();tilt.add(holder);if(kind==='gun')tilt.rotation.z=-.1;
+ standItem=tilt;VP.add(tilt);itemSpin=kind==='gun'?.9:.5;itemSpinV=0;
+ VC.userData.r=r;VC.userData.kind=kind;
+ onHD(model,hd=>{if(standKey!==key)return;m.geometry=hd.geometry;m.position.sub(src.position).add(hd.position);m.scale.copy(hd.scale);});
+}
+function renderView(dt){
+ if(!VR||!standItem)return;
+ const cv=VR.domElement,w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;
+ if(cv.width!==Math.round(w*VR.getPixelRatio())||cv.height!==Math.round(h*VR.getPixelRatio()))VR.setSize(w,h,false);
+ if(!viewDrag){itemSpin+=(.45+itemSpinV)*dt;itemSpinV*=Math.exp(-dt*3);}
+ VP.rotation.y=itemSpin;VP.position.y=Math.sin(performance.now()/1000*1.6)*.01;
+ const r=VC.userData.r||.5;VC.aspect=w/h;const fv=VC.fov*Math.PI/360,fit=Math.min(1,VC.aspect);
+ const d=r/Math.sin(Math.atan(Math.tan(fv)*fit))*(VC.userData.kind==='gun'?.78:.86);
+ VC.position.set(0,d*.22,d);VC.lookAt(0,0,0);VC.updateProjectionMatrix();
+ VR.render(VS,VC);
+}
+export function setShopping(on){shopOn=on;if(stand){stand.visible=on;standSpot.intensity=on?15:0;}if(on)initView();if(!on){standKey='';if(standItem&&VP)VP.remove(standItem);standItem=null;}}
+export function hideLobby(){$('lobby').hidden=true;$('pick').hidden=true;$('settings').hidden=true;show.setVisible(false);}
+
+/* every frame in the lobby: the soldier idles, turned by the drag (it coasts a little after a flick); the camera sways */
+export function lobbyStep(dt,cam){
+ T+=dt;
+ if(!drag){spin+=spinV*dt;spinV*=Math.exp(-dt*3);}
+ shown.yaw=spin;
+ show.update(dt,shown,cam);
+ const s=Math.sin(T*.25)*.12;
+ cam.fov=48;
+ if(shopOn&&stand){
+  renderView(dt);
+  cam.position.set(shown.x+.15+s*.3,1.38,shown.z-3.2);cam.lookAt(shown.x+.05,1.05,shown.z);
+  /* centre the view on the free part of the screen: right of the shop panel (wide screens) or above it (tall ones) */
+  const cv=document.getElementById('c').getBoundingClientRect(),pr=document.querySelector('#shop .sh-p').getBoundingClientRect();
+  const W=cv.width,H=cv.height;let cx=W/2,cy=H/2;
+  if(pr.width<W*.75){cx=(Math.max(pr.right-cv.left,0)+W)/2;}else if(pr.top-cv.top>H*.25){cy=(pr.top-cv.top)/2;}
+  cam.setViewOffset(W,H,W/2-cx,H/2-cy,W,H);
+ }else if(cam.view&&cam.view.enabled)cam.clearViewOffset();
+ if(!shopOn){cam.position.set(shown.x+.55+s,1.32,shown.z-3.25);cam.lookAt(shown.x+.5+s*.5,1.0,shown.z);}
+ cam.updateProjectionMatrix();
+}
+
+export function showPause(){$('pause').hidden=false;}
+export function hidePause(){$('pause').hidden=true;}
+
+export function showResult(r,ex={}){
+ const m=MODES[r.mode];
+ $('resK').textContent=(ex.story?ex.story.title+' · ':'')+m.name+' · '+DIFFS[G.diff].name;
+ const t=$('resT');t.textContent=r.win>0?'勝利':r.win<0?'落敗':'平手';t.className=r.win>0?'win':r.win<0?'lose':'';
+ $('resWhy').textContent=r.why;
+ const sc=r.mode==='elim'||r.mode==='ctf'?`回合 ${r.score[0]} : ${r.score[1]}`:r.mode==='arcade'?`淘汰 ${r.score[0]} : ${r.score[1]}`:'';
+ $('resS').innerHTML=(sc?`<div class="res-sc"><b class="r">紅隊</b> ${sc} <b class="b">藍隊</b></div>`:'')+
+  `<div class="res-st"><span><b>${r.stats.elims}</b>淘汰</span><span><b>${r.stats.hits}</b>命中</span>${r.mode==='ctf'?`<span><b>${r.stats.caps}</b>奪旗</span>`:''}</div>`;
+ /* coins: the match, plus a story chapter's stars */
+ const rows=(ex.coins?ex.coins.rows:[]).slice();if(ex.story&&ex.story.gain)rows.push([`故事獎勵 ${'★'.repeat(ex.story.stars)}`,ex.story.gain]);
+ const tot=rows.reduce((a,b)=>a+b[1],0);
+ $('resC').innerHTML=rows.length?rows.map(([k,v])=>`<div class="row2"><span>${k}</span><span class="c">+${v}</span></div>`).join('')+`<div class="row2 tot"><span>這場獲得</span><span class="c">+${tot}</span></div>`:'';
+ const st=ex.story;$('resStory').hidden=!st;
+ if(st)$('resStory').innerHTML=r.win>0?`<div class="st">${'★'.repeat(st.stars)}${'☆'.repeat(2-st.stars)}</div>${st.stars<2?`淘汰 ${st.goal} 人以上可以拿第二顆星`:'兩顆星全拿！'}`:'再挑戰一次就能過關';
+ $('resNext').hidden=!(st&&st.next!=null);$('again').textContent=st?(r.win>0?'再挑戰':'再試一次'):'再來一局';
+ $('hud').hidden=true;$('result').hidden=false;
+}

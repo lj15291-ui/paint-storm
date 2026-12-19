@@ -1,0 +1,81 @@
+/* settings: one saved object the game reads (G.S), and the panel that edits it. Everything takes effect at once except
+   graphics quality, which reloads the page. */
+import {G} from './game.js';
+import {mouse} from './input.js';
+import {setVolume} from './sound.js';
+
+const KEY='ps2_set',VER='2.0',BUILD='2026-12-19';
+export const S={nick:'',sens:1,inv:false,adsm:0,assist:false,af:0,bright:1,fov:75,recoil:1,shake:true,sfx:.8,tbs:1,tbo:.85,tbl:{},touchInit:false};
+const $=id=>document.getElementById(id);
+function load(){
+ try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'));}catch(e){}
+ try{const old=localStorage.getItem('ps2_sens');if(old&&!localStorage.getItem(KEY))S.sens=+old||1;}catch(e){}
+ try{if(!S.nick)S.nick=localStorage.getItem('ps2_name')||'';}catch(e){}
+}
+export function saveSettings(){save();}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem('ps2_name',S.nick);}catch(e){}}
+let R=null;
+/* push the values to where they act */
+function apply(){
+ G.S=S;G.sens=S.sens;
+ mouse.adsToggle=S.adsm===1;if(!mouse.adsToggle)mouse.ads=false;
+ if(R)R.toneMappingExposure=S.bright;
+ setVolume(S.sfx);
+}
+
+/* the rows of the panel */
+const ROWS=[
+ {h:'玩家'},
+ {k:'nick',t:'暱稱',type:'text',ph:'連線時大家看到的名字',max:12},
+ {h:'操作'},
+ {k:'sens',t:'靈敏度',type:'range',min:.3,max:2.5,step:.05,fmt:v=>v.toFixed(2)+'x'},
+ {k:'inv',t:'反轉上下',type:'check'},
+ {k:'adsm',t:'瞄準方式',type:'seg',opts:[[0,'按住右鍵'],[1,'點一下切換']]},
+ {k:'assist',t:'自動瞄準',type:'check',note:'準星靠近對手時放慢、輕輕吸過去'},
+ {k:'af',t:'自動開火',type:'seg',opts:[[0,'關'],[1,'瞄準時'],[2,'一直']],note:'準星對到對手時自己開槍'},
+ {h:'觸控按鍵',touch:1},
+ {k:'tbs',t:'按鍵大小',type:'range',min:.6,max:1.6,step:.05,fmt:v=>Math.round(v*100)+'%',touch:1},
+ {k:'tbo',t:'按鍵透明度',type:'range',min:.25,max:1,step:.05,fmt:v=>Math.round(v*100)+'%',touch:1},
+ {k:'tbed',t:'按鍵位置',type:'tbed',touch:1},
+ {h:'畫面'},
+ {k:'q',t:'畫質',type:'qual'},
+ {k:'bright',t:'亮度',type:'range',min:.6,max:1.6,step:.05,fmt:v=>v.toFixed(2)},
+ {k:'fov',t:'視角',type:'range',min:60,max:100,step:1,fmt:v=>v+'°'},
+ {k:'recoil',t:'後座力',type:'range',min:0,max:2,step:.1,fmt:v=>v.toFixed(1)+'x',note:'開槍時畫面上跳的幅度'},
+ {k:'shake',t:'畫面震動',type:'check',note:'被打中時畫面晃動'},
+ {k:'fs',t:'全螢幕',type:'fs'},
+ {h:'聲音'},
+ {k:'sfx',t:'音效',type:'range',min:0,max:1,step:.05,fmt:v=>Math.round(v*100)+'%'},
+ {h:'關於'},
+ {type:'about'}
+];
+function row(r,qname){
+ const tc=r.touch?' t-only':'';
+ if(r.h)return `<div class="st-h${tc}">${r.h}</div>`;
+ if(r.type==='about')return `<div class="st-about"><b>漆彈風暴 Paint Storm</b> · v${VER} · ${BUILD}<br>3D 模型：作者購買授權與自製 · 3D 引擎：three.js（MIT 授權）<br>音效全部用程式即時合成。</div>`;
+ const n=r.note?`<small>${r.note}</small>`:'';
+ const lab=`<span class="st-l">${r.t}${n}</span>`;
+ if(r.type==='tbed')return `<div class="st-r${tc}">${lab}<button class="st-btn" id="s_tbed">調整</button></div>`;
+ if(r.type==='range')return `<label class="st-r${tc}">${lab}<input type="range" id="s_${r.k}" min="${r.min}" max="${r.max}" step="${r.step}"><output id="o_${r.k}"></output></label>`;
+ if(r.type==='check')return `<label class="st-r">${lab}<span class="st-sw"><input type="checkbox" id="s_${r.k}"><i></i></span></label>`;
+ if(r.type==='text')return `<label class="st-r">${lab}<input type="text" id="s_${r.k}" maxlength="${r.max}" placeholder="${r.ph}"></label>`;
+ if(r.type==='seg')return `<div class="st-r">${lab}<div class="st-seg" id="s_${r.k}">${r.opts.map(([v,t])=>`<button data-v="${v}">${t}</button>`).join('')}</div></div>`;
+ if(r.type==='qual')return `<div class="st-r">${lab}<div class="st-seg" id="s_q">${[['low','低'],['mid','中'],['high','高']].map(([v,t])=>`<button data-v="${v}" class="${v===qname?'on':''}">${t}</button>`).join('')}</div></div>`;
+ if(r.type==='fs')return `<div class="st-r">${lab}<button class="st-btn" id="s_fs">進入全螢幕</button></div>`;
+ return '';
+}
+export function initSettings({renderer,qname,onQuality}){
+ R=renderer;load();apply();
+ $('setBody').innerHTML=ROWS.map(r=>row(r,qname)).join('');
+ for(const r of ROWS){if(!r.k)continue;const el=$('s_'+r.k);if(!el)continue;
+  if(r.type==='range'){const out=$('o_'+r.k),show=()=>{out.textContent=r.fmt(+el.value);};el.value=S[r.k];show();el.oninput=()=>{S[r.k]=+el.value;show();apply();save();dispatchEvent(new Event('ps2set'));};}
+  else if(r.type==='tbed'){el.onclick=()=>{$('settings').hidden=true;dispatchEvent(new Event('ps2tbedit'));};}
+  else if(r.type==='check'){el.checked=!!S[r.k];el.onchange=()=>{S[r.k]=el.checked;apply();save();};}
+  else if(r.type==='text'){el.value=S[r.k]||'';el.oninput=()=>{S[r.k]=el.value.trim().slice(0,r.max);save();};}
+  else if(r.type==='seg'){const paint=()=>{for(const b of el.children)b.classList.toggle('on',+b.dataset.v===S[r.k]);};paint();el.onclick=e=>{const b=e.target.closest('button');if(!b)return;S[r.k]=+b.dataset.v;paint();apply();save();};}
+  else if(r.type==='qual'){el.onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.v!==qname)onQuality(b.dataset.v);};}
+  else if(r.type==='fs'){const lbl=()=>{el.textContent=document.fullscreenElement?'離開全螢幕':'進入全螢幕';};lbl();document.addEventListener('fullscreenchange',lbl);
+   el.onclick=()=>{try{if(document.fullscreenElement)document.exitFullscreen();else{const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(p&&p.catch)p.catch(()=>{el.textContent='這裡不能全螢幕';});}}catch(e){el.textContent='這裡不能全螢幕';}};}
+ }
+}
+export function settingsOpen(){const n=$('s_nick');if(n)n.value=S.nick||'';}
