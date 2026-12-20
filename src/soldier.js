@@ -259,7 +259,7 @@ function podBalls(pod,m,shift){const B=pod.userData.balls;B.count=m;_bs.set(1,1,
 /* The hopper lid. Each marker model is one solid piece, so the lid is cut out of it here: the triangles of the top skin
    inside the lid's outline become a separate part turning on a hinge at the lid's front edge. Underneath it a dark well
    (the hopper's inside, with the balls already in it) fills the opening. Outlines in the model's own space (x across, -z forward). */
-const LID={mk_std:{c:0,cx:0,cz:.08,hx:.035,hz:.026},mk_rapid:{c:1,cx:0,cz:.045,r:.055},mk_tact:{c:1,cx:0,cz:.045,r:.057},mk_heavy:{c:1,cx:0,cz:.047,r:.051},mk_snp:{c:1,cx:.101,cz:-.07,r:.05}};/* the sniper's hopper sits on its left side */
+const LID={mk_std:{c:0,cx:0,cz:.08,hx:.035,hz:.026},mk_rapid:{c:1,cx:0,cz:.045,r:.055},mk_tact:{c:1,cx:0,cz:.045,r:.057},mk_heavy:{c:1,cx:0,cz:.047,r:.051},mk_snp:{c:1,side:1,cx:-.045,cz:-.066,r:.054,dep:.022}};/* the sniper's hopper is a drum on its side: its lid is the drum's outer face (side:1 = facing +x; cx/cz are then -y/z of the face centre) */
 const LID_A=1.95;/* how far it swings open (rad) */
 function lidShape(L){const c=L.c,rx=c?L.r:L.hx,rz=c?L.r:L.hz;
  return {inside:(x,z,m=0)=>c?Math.hypot(x-L.cx,z-L.cz)<L.r+m:Math.abs(x-L.cx)<L.hx+m&&Math.abs(z-L.cz)<L.hz+m,
@@ -267,8 +267,9 @@ function lidShape(L){const c=L.c,rx=c?L.r:L.hx,rz=c?L.r:L.hz;
   edge:n=>{const o=[];for(let i=0;i<n;i++){const a=i/n*Math.PI*2,ca=Math.cos(a),sa=Math.sin(a);
    if(c)o.push([L.cx+ca*L.r,L.cz+sa*L.r]);else{const s=1/Math.max(Math.abs(ca)/rx,Math.abs(sa)/rz);o.push([L.cx+ca*s,L.cz+sa*s]);}}return o;}};}
 const _lidSplit=new WeakMap();
-function splitLidGeo(geo,M,L){
+function splitLidGeo(geo,M0,L){
  let s=_lidSplit.get(geo);if(s)return s;
+ const SR=L.side?new THREE.Matrix4().makeRotationZ(L.side*Math.PI/2):null,M=SR?SR.clone().multiply(M0):M0;
  const SH=lidShape(L),P=geo.attributes.position,ix=geo.index.array,nt=ix.length/3,v=new THREE.Vector3(),cs=.003,top=new Map();
  const cen=new Float32Array(nt*3),tv=new Float32Array(9);
  /* the top surface: every triangle near the lid rasterised (seen from above) into a height grid, the highest one kept per cell */
@@ -284,12 +285,14 @@ function splitLidGeo(geo,M,L){
  const topAt=(x,z)=>{let m=-1e9;const xi=Math.round(x/cs)+500,zi=Math.round(z/cs)+500;
   for(let r=1;r<6&&m<-1e8;r++)for(let a=-r;a<=r;a++)for(let b=-r;b<=r;b++){const o=top.get((xi+a)*1000+zi+b);if(o!==undefined&&o>m)m=o;}return m;};
  const A=[],Bd=[];
- for(let t=0;t<nt;t++){const x=cen[t*3],y=cen[t*3+1],z=cen[t*3+2];(SH.inside(x,z)&&y>topAt(x,z)-.007?A:Bd).push(ix[t*3],ix[t*3+1],ix[t*3+2]);}
+ for(let t=0;t<nt;t++){const x=cen[t*3],y=cen[t*3+1],z=cen[t*3+2];(SH.inside(x,z)&&y>topAt(x,z)-(L.dep||.007)?A:Bd).push(ix[t*3],ix[t*3+1],ix[t*3+2]);}
  const mk=arr=>{const g=new THREE.BufferGeometry();for(const k in geo.attributes)g.setAttribute(k,geo.attributes[k]);g.setIndex(new THREE.BufferAttribute(new ix.constructor(arr),1));return g;};
  const body=mk(Bd),lid=mk(A);body.userData.lidOf=geo;
  const L0=L.cx;
  s={body,lid,top:topAt,hinge:new THREE.Vector3(L0,topAt(L0,SH.hingeZ+.004),SH.hingeZ),rear:new THREE.Vector3(L0,topAt(L0,SH.rearZ-.004),SH.rearZ),
   mid:new THREE.Vector3(L0,topAt(L0,L.cz),L.cz),n:A.length/3};
+  s.ax=new THREE.Vector3(1,0,0);
+ if(SR){const B=SR.clone().invert();for(const k of ['hinge','rear','mid'])s[k].applyMatrix4(B);s.ax.transformDirection(B);s.side=1;}
  _lidSplit.set(geo,s);return s;
 }
 let _wellMat=null,_wellMatFP=null,_underMat=null,_underMatFP=null;
@@ -331,13 +334,13 @@ function prepLid(gun,ballMat){
   M.identity();for(let n=o;n&&n!==g;n=n.parent){n.updateMatrix();M.premultiply(n.matrix);}
   const s=splitLidGeo(o.geometry,M,L);o.geometry=s.body;
   const hl=s.hinge.clone().applyMatrix4(M.clone().invert());
-  const pv=new THREE.Group();pv.userData.isLidPivot=true;pv.position.copy(hl);
+  const pv=new THREE.Group();pv.userData.isLidPivot=true;pv.position.copy(hl);pv.userData.ax=s.ax.clone().transformDirection(M.clone().invert());
   const lm=new THREE.Mesh(s.lid,o.material);lm.userData.isLid=true;lm.position.copy(hl).negate();lm.castShadow=o.castShadow;lm.receiveShadow=true;
   const lu=new THREE.Mesh(s.lid,underMat(fp));lu.userData.isLid=true;lu.position.copy(lm.position);
   pv.add(lm,lu);o.add(pv);R.info=s;changed=true;
  }
  if(changed||!R.pivots.length){R.pivots=[];gun.userData.inner.traverse(o=>{if(o.userData.isLidPivot)R.pivots.push(o);});R.open=-1;}
- if(!R.well&&R.info){const w=wellGeo(model,R.info);R.W=w;
+ if(!R.well&&R.info&&!L.side){const w=wellGeo(model,R.info);R.W=w;
   R.well=new THREE.Group();const wm=new THREE.Mesh(w.g,wellMat(fp));
   R.bed=new THREE.InstancedMesh(ballGeo(),ballMat,40);R.bed.frustumCulled=false;R.bed.count=0;
   R.well.add(wm,R.bed);R.well.visible=false;g.add(R.well);}
@@ -347,7 +350,7 @@ function prepLid(gun,ballMat){
 /* open (0 shut .. 1 open) and how full the hopper is (0..1) */
 function setLid(R,open,fill){
  if(!R)return;
- if(Math.abs(open-R.open)>1e-4){R.open=open;for(const p of R.pivots)p.quaternion.setFromAxisAngle(_ux,-LID_A*open);if(R.well)R.well.visible=open>.01;}
+ if(Math.abs(open-R.open)>1e-4){R.open=open;for(const p of R.pivots)p.quaternion.setFromAxisAngle(p.userData.ax||_ux,-LID_A*open);if(R.well)R.well.visible=open>.01;}
  if(R.bed&&open>.01&&Math.abs(fill-R.fill)>1e-3){R.fill=fill;const w=R.W,y=w.bot+BALL_R*1.1+fill*(w.depth-.016),sc=.55+.45*(y-w.bot)/w.depth;let n=0;_bs.set(1.11,1.11,1.11);/* ball size in the model's own space (it is drawn x0.9) */
   for(const [x,z] of w.grid){if(n>=40)break;const dx=(x-LID[R.model].cx)/sc,dz=(z-LID[R.model].cz)/sc;
    if(!w.SH.inside(LID[R.model].cx+dx,LID[R.model].cz+dz,-.011))continue;_bp.set(x,y+((n*7)%5)*.0012,z);R.bed.setMatrixAt(n++,_bm4.compose(_bp,_bq0,_bs));}
@@ -355,7 +358,7 @@ function setLid(R,open,fill){
 }
 /* a point of the lid (model space) where it is at this opening, then in the marker's world */
 const _lp=new THREE.Vector3();
-function lidPoint(R,p,open,gun,out){_lp.copy(p).sub(R.info.hinge).applyAxisAngle(_ux,-LID_A*open).add(R.info.hinge);
+function lidPoint(R,p,open,gun,out){_lp.copy(p).sub(R.info.hinge).applyAxisAngle(R.info.ax||_ux,-LID_A*open).add(R.info.hinge);
  return gun.localToWorld(out.copy(_lp).sub(MKG_OFF).multiplyScalar(MKG_K));}
 /* armour fit: s = metres per model unit (the models are 1 tall, front +z; the chest rig's front is -z: back),
    top = strap tops above the top of the chest, dz = forward shift of the model's centre from the chest's centre, sx/sz = extra width/depth */
