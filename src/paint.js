@@ -33,7 +33,7 @@ const _ballGeo=new THREE.SphereGeometry(.034,10,8);
 export function fire(team,owner,o,d,inherit,bal){
  const m=new THREE.Mesh(_ballGeo,ballMesh[team]);m.position.copy(o);scene.add(m);
  const v=d.clone().multiplyScalar(BALL_V*(bal&&bal.v||1));if(inherit)v.add(inherit);
- balls.push({team,owner,p:o.clone(),v,m,t:0,g:bal&&bal.g||1});
+ balls.push({team,owner,p:o.clone(),v,m,t:0,g:bal&&bal.g||1,dmg:bal&&bal.dmg||1});
 }
 
 const _v1=new THREE.Vector3(),_v2=new THREE.Vector3(),_p0=new THREE.Vector3(),_d=new THREE.Vector3(),_ray=new THREE.Raycaster(),_box=new THREE.Box3(),_n=new THREE.Vector3(),_m3=new THREE.Matrix3(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),_look=new THREE.Matrix4(),_up=new THREE.Vector3(0,1,0);

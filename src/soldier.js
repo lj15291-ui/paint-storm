@@ -166,6 +166,12 @@ function ik2Arm(AB,a,b,c,T,pole){
      S.getWorldQuaternion(_clQ);_clQ.premultiply(new THREE.Quaternion().setFromAxisAngle(_clX,lift));setWorldQuat(S,_clQ);S.updateMatrixWorld(true);}}}}
  a.getWorldPosition(_A);b.getWorldPosition(_Bp);c.getWorldPosition(_Cp);
  const L1=_A.distanceTo(_Bp),L2=_Bp.distanceTo(_Cp);
+ /* long markers: when the grip is beyond the arm's reach the shoulder comes forward (the collarbone swings toward the target), as a real one does */
+ {const S=a.parent,need=_A.distanceTo(T)-(L1+L2)*.93;if(S&&S.isBone&&TUNE.protMax&&need>1e-3){S.getWorldPosition(_clP);_clO.subVectors(_A,_clP);const cl=_clO.length();
+   if(cl>1e-4){_clX.subVectors(T,_clP).normalize();const ax=new THREE.Vector3().crossVectors(_clO,_clX);if(ax.lengthSq()>1e-10){ax.normalize();
+     const ang=Math.min(TUNE.protMax*D2R,need/cl,_clO.angleTo(_clX));
+     S.getWorldQuaternion(_clQ);_clQ.premultiply(new THREE.Quaternion().setFromAxisAngle(ax,ang));setWorldQuat(S,_clQ);S.updateMatrixWorld(true);
+     a.getWorldPosition(_A);b.getWorldPosition(_Bp);c.getWorldPosition(_Cp);}}}}
  _U.subVectors(T,_A);let d=_U.length();_U.divideScalar(d||1);
  {const Lm=L1+L2,ds=Lm*.95;if(d>ds)d=ds+(Lm-ds)*(1-Math.exp(-(d-ds)/(Lm-ds)));}/* soft reach: the elbow straightens smoothly near full reach instead of snapping straight */
  d=Math.min(Math.max(d,Math.abs(L1-L2)+1e-3),L1+L2-1e-3);
@@ -193,15 +199,15 @@ function ik2Arm(AB,a,b,c,T,pole){
 const GRIP_R=[0,-.14,.082],GRIP_L=[0,-.12,-.14];/* left grip height is tuned below (TUNE.glY) *//* grip points on the marker, same as the game */
 const TANK_END=[0,-.22,.48];/* back of the air tank: this end sits against the chest */
 /* markers with a shoulder stock rest the stock's butt there instead (measured from the model: the very back, 1 cm in) */
-const REAR_END={mk_tact:[0,-.072,.537]};
-const PAD_K=.6,_pa=new THREE.Vector3(),_pq=new THREE.Quaternion();const rearEnd=g=>REAR_END[g.userData.model]||TANK_END;
+const REAR_END={mk_tact:[0,-.16,.377],mk_heavy:[0,-.22,.41],mk_snp:[0,-.245,.475]};/* tact / heavy: their foregrips are far forward, so the marker rides further back (stock deeper in the shoulder) for the left hand to reach them */
+const PAD_K=.6,_pa=new THREE.Vector3(),_pq=new THREE.Quaternion();window.__REAR=REAR_END;const rearEnd=g=>REAR_END[g.userData.model]||TANK_END;
 const BN=['Hips','Spine','Spine1','Spine2','Neck','Head','LeftUpLeg','LeftLeg','LeftFoot','RightUpLeg','RightLeg','RightFoot','LeftArm','LeftForeArm','LeftHand','RightArm','RightForeArm','RightHand'];
 const D2R=Math.PI/180;
 /* gun carry per action: muzzle down, muzzle toward the left, gun pulled toward the chest (m) */
 const CARRY={idle:{dn:25,inw:5,pull:0},walk:{dn:20,inw:5,pull:0},run:{dn:40,inw:20,pull:.05},crouch:{dn:10,inw:3,pull:0}};
 /* hold tuning (found by the clearance tests: no body part within reach of the gun, palms on the grips) */
 const SLKF=[[0.0,-19.8,-30,22.0,-70.4,-58.8,-11.7,-0.19,-0.951,0.243,-0.996,-0.088,0.0,-117.8,0,-20,-14,-28],[0.05,-19.9,-31,24.0,-62.0,-36.7,-48.1,-0.104,-0.965,0.243,-0.829,-0.56,0.0,-70.1,0,-20,-15,-30],[0.08,-21.2,-21,24.0,-55.0,-25.7,-31.5,0.392,-0.87,0.3,-0.568,-0.811,-0.1,-70.3,0,-18,-7,-27],[0.11,-19.3,-17,23.0,-48.0,-17.6,-30.0,0.764,-0.571,0.3,-0.339,-0.93,-0.1,-10.0,0,-15,-8,-20],[0.14,-15.9,-24,22.0,-42.0,-17.6,-31.0,0.892,-0.339,0.3,-0.103,-0.985,-0.1,-10.0,0,-12,1,-14],[0.17,-7.2,-22,21.0,-36.0,-4.0,-28.0,0.94,-0.161,0.3,0.103,-0.985,-0.1,-10.0,0,-8,5,-14],[0.2,13.1,-18,20.0,-31.0,-6.0,5.7,0.953,-0.049,0.3,0.306,-0.942,-0.1,-10.0,0,-4,15,-16],[0.23,22.0,-15,19.0,-27.0,-6.6,11.5,0.954,0.016,0.3,0.465,-0.874,-0.1,-10.0,0,0,23,3],[0.32,24.45,-12.0,32.45,-20.0,-6.85,14.25,0.946,0.121,0.3,0.662,-0.736,-0.1,-10.0,0,0.0,26.0,9.0],[0.41,26.9,-9,29.5,-13.0,-7.1,17.0,0.951,0.069,0.3,0.874,-0.465,-0.1,-10.0,-0.541,0,29,15],[0.47,29.0,-5,26.0,-5.0,-8.1,17.4,0.8,0.5,0.3,0.85,-0.5,-0.18,-5,-0.541,0,31,18],[0.5,30.6,-1,19.0,-5.0,-9.3,19.5,0.8,0.5,0.3,0.85,-0.5,-0.18,-5,-0.541,0,35,20],[0.53,30.4,3,18.2,-5.0,-8.6,19.9,0.8,0.5,0.3,0.85,-0.5,-0.18,-5,-0.541,0,31,20],[0.55,29.8,2,17.6,-5.0,-9.2,19.1,0.8,0.5,0.3,0.85,-0.5,-0.18,-5,-0.541,0,35,23],[0.57,29.4,0,17.2,-5.0,-9.4,19.2,0.8,0.5,0.3,0.85,-0.5,-0.18,-5,-0.541,0,36,22],[0.6,27.1,0,17.6,-5.0,-10.6,19.6,0.8,0.5,0.3,0.85,-0.5,-0.18,-5,-0.541,0,35,22],[0.63,25.5,0,19.1,-5.0,-9.9,18.4,0.8,0.5,0.3,0.85,-0.5,-0.18,-5,-0.541,0,36,22],[0.72,18.25,-4.5,30.5,-15.0,-4.95,13.65,0.901,0.24,0.361,0.644,-0.744,-0.178,-10.0,-0.942,0.0,30.0,16.0],[0.81,11.0,-9,41.9,-23.1,0.0,8.9,0.768,-0.512,0.384,0.2,-0.972,-0.12,-10.0,0,0,24,10],[0.9,-1.9,-22,71.1,-40.0,-9.0,-13.8,0.356,-0.896,0.265,-0.707,-0.707,-0.03,-10.0,0,-3,-5,-19],[0.97,-6.9,-27,58.5,-58.0,-32.7,-30.3,0.275,-0.93,0.243,-0.963,-0.268,0.0,-79.5,0,-5,-14,-28],[1.05,-17.7,-25,74.7,-63.0,-28.5,-30.6,0.091,-0.966,0.243,-0.964,-0.264,0.0,-82.7,0,-20,-20,-31]];/* slide breakdown, 20 frames: t, lean, head lean, front leg (bend, hip->ankle, thigh, toes), back thigh dir, back shin dir, back toes, back shin side, gun pitch */
-const TUNE={"AR":0.06,"AF":0.1,"AU":0.16,"blade":35,"glY":-0.15,"lfTilt":0.4,"lPole":2,"lDown":1,"runIn":-5,"runPull":0.05,"upRoll":10,"upOut":0.03,"overUp":0.34,"overFwd":0.05,"overPitch":15,"runDn":40,"lSide":1,"runOut":0,"runUp":0.08,"slHip":0.45,"slLean":38,"slUp":25,"slTuck":0.34,"slTF":0.24,"ftW":0.09,"ftB":0.06,"slTB":0.08,"slTY":0.13,"outUp":75,"outSide":0.04,"outHigh":0.08,"outFwd":0.25,"outTiltOut":0.15,"outPoleOut":0.15,"outPoleBack":1,"rPoleOut":4,"rPoleDown":0.5,"rfTilt":-0.2,"outDownY":0.05,"outDownF":0,"slRF":-0.05,"slRL":0.05,"grY":-0.18,"grZ":0.082,"slRY":0.09,"slTh":38,"slSh":68,"slRK":0.4,"slRX":0.06,"slLK":0.99,"slLY":0.12,"slGunDn":0.05,"slGunF":-0.03,"cwDn":15,"cwLeft":70,"cwRoll":5,"crDn":22,"crLeft":75,"crRoll":5,"cF":0.13,"cD":0.12,"cR":0.0,"carryTol":0,"bladeC":20,"runSq":0.7,"flTh":0.056,"flMax":0.12,"hRun":0.55,"hSlUp":-4,"hRate":10,"hLvl":0.85,"hRunPt":-13,"slUpP":1,"slDrag":0.1,"slTrT":0.5,"slKnT":0.45,"slFtD":0.3,"slGunT":0.4,"slKU":1,"slRK2":0.58,"slRX2":0.05,"slRY2":0.07,"slKO":1,"slKV":-0.7,"slKF":0,"slTD":0.15,"slKD":0.06,"slKW":0.14,"slLD":0.09,"slLW":0.16,"slUpD":0.1,"slTlD":0,"slTlW":0.3,"slFtR":0.3,"slBW":0.3,"slMin":0,"slRef":1,"slYaw":0,"slTw":1,"slCurve":1,"slHunch":22,"slShF":25,"slShD":0,"slFace":0,"slFaceOn":0,"slWin":0.05,"slWout":0.14,"slFyaw":30,"slHipF":0.6,"slSpd":0.65,"gunBack":0.6,"slFtDn":0.25,"slTuckFoot":0,"flUp":30,"flDn":9,"palmOpen":[0.35,0.45,0.3],"clvK":0.4,"clv0":-10,"clvMax":30,"twMax":85,"twSoft":0.15};
+const TUNE={"protMax":28,"AR":0.06,"AF":0.1,"AU":0.16,"blade":35,"glY":-0.15,"lfTilt":0.4,"lPole":2,"lDown":1,"runIn":-5,"runPull":0.05,"upRoll":10,"upOut":0.03,"overUp":0.34,"overFwd":0.05,"overPitch":15,"runDn":40,"lSide":1,"runOut":0,"runUp":0.08,"slHip":0.45,"slLean":38,"slUp":25,"slTuck":0.34,"slTF":0.24,"ftW":0.09,"ftB":0.06,"slTB":0.08,"slTY":0.13,"outUp":75,"outSide":0.04,"outHigh":0.08,"outFwd":0.25,"outTiltOut":0.15,"outPoleOut":0.15,"outPoleBack":1,"rPoleOut":4,"rPoleDown":0.5,"rfTilt":-0.2,"outDownY":0.05,"outDownF":0,"slRF":-0.05,"slRL":0.05,"grY":-0.18,"grZ":0.082,"slRY":0.09,"slTh":38,"slSh":68,"slRK":0.4,"slRX":0.06,"slLK":0.99,"slLY":0.12,"slGunDn":0.05,"slGunF":-0.03,"cwDn":15,"cwLeft":70,"cwRoll":5,"crDn":22,"crLeft":75,"crRoll":5,"cF":0.13,"cD":0.12,"cR":0.0,"carryTol":0,"bladeC":20,"runSq":0.7,"flTh":0.056,"flMax":0.12,"hRun":0.55,"hSlUp":-4,"hRate":10,"hLvl":0.85,"hRunPt":-13,"slUpP":1,"slDrag":0.1,"slTrT":0.5,"slKnT":0.45,"slFtD":0.3,"slGunT":0.4,"slKU":1,"slRK2":0.58,"slRX2":0.05,"slRY2":0.07,"slKO":1,"slKV":-0.7,"slKF":0,"slTD":0.15,"slKD":0.06,"slKW":0.14,"slLD":0.09,"slLW":0.16,"slUpD":0.1,"slTlD":0,"slTlW":0.3,"slFtR":0.3,"slBW":0.3,"slMin":0,"slRef":1,"slYaw":0,"slTw":1,"slCurve":1,"slHunch":22,"slShF":25,"slShD":0,"slFace":0,"slFaceOn":0,"slWin":0.05,"slWout":0.14,"slFyaw":30,"slHipF":0.6,"slSpd":0.65,"gunBack":0.6,"slFtDn":0.25,"slTuckFoot":0,"flUp":30,"flDn":9,"palmOpen":[0.35,0.45,0.3],"clvK":0.4,"clv0":-10,"clvMax":30,"twMax":85,"twSoft":0.15};
 const smooth=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x);};
 const lerp=(a,b,t)=>a+(b-a)*t;
 const _m4=new THREE.Matrix4(),_m5=new THREE.Matrix4(),_gi=new THREE.Matrix4();
@@ -253,7 +259,7 @@ function podBalls(pod,m,shift){const B=pod.userData.balls;B.count=m;_bs.set(1,1,
 /* The hopper lid. Each marker model is one solid piece, so the lid is cut out of it here: the triangles of the top skin
    inside the lid's outline become a separate part turning on a hinge at the lid's front edge. Underneath it a dark well
    (the hopper's inside, with the balls already in it) fills the opening. Outlines in the model's own space (x across, -z forward). */
-const LID={mk_std:{c:0,cx:0,cz:.08,hx:.035,hz:.026},mk_rapid:{c:1,cx:0,cz:.045,r:.055},mk_tact:{c:1,cx:0,cz:.045,r:.057},mk_heavy:{c:1,cx:0,cz:.047,r:.051}};
+const LID={mk_std:{c:0,cx:0,cz:.08,hx:.035,hz:.026},mk_rapid:{c:1,cx:0,cz:.045,r:.055},mk_tact:{c:1,cx:0,cz:.045,r:.057},mk_heavy:{c:1,cx:0,cz:.047,r:.051},mk_snp:{c:1,cx:.101,cz:-.07,r:.05}};/* the sniper's hopper sits on its left side */
 const LID_A=1.95;/* how far it swings open (rad) */
 function lidShape(L){const c=L.c,rx=c?L.r:L.hx,rz=c?L.r:L.hz;
  return {inside:(x,z,m=0)=>c?Math.hypot(x-L.cx,z-L.cz)<L.r+m:Math.abs(x-L.cx)<L.hx+m&&Math.abs(z-L.cz)<L.hz+m,
@@ -1203,7 +1209,9 @@ class Soldier{
     setWorldQuat(B.LeftHand,gl.q.clone().slerp(_qb,rs));
    }
    /* fingers close one joint at a time and stop when they touch the grip; right index stays straight off the trigger unless aiming */
-   if(GCELL&&st.fing!==false){const sc=gun.scale.x,e=_gi.elements,rr=.009*k/sc,tp=new THREE.Vector3();
+   if(GCELL&&st.fing!==false){/* the grip is solved every 6th frame and reused in between (the hand does not move on the grip), unless reloading / one hand off */
+    const fkey=(gun.userData.model||'')+'|'+(a>.5?1:0),canC=rlw<.01&&ro<.01&&!this.podGrip;this.fcN=(this.fcN||0)+1;
+    if(canC&&this.fc&&this.fc.key===fkey&&this.fcN%6){for(const c of this.fc.q)c[0].quaternion.copy(c[1]);}else{const sc=gun.scale.x,e=_gi.elements,rr=.009*k/sc,tp=new THREE.Vector3();
     const PG=this.podGrip,_pv=new THREE.Vector3(),fr=.009*k;
     const inPod=p=>{_pv.copy(p).sub(PG.c);const h=_pv.dot(PG.ax);if(Math.abs(h)>PG.hl)return false;_pv.addScaledVector(PG.ax,-h);return _pv.length()<PG.r+fr;};
     const inG=p=>(PG&&inPod(p))||inGun(e[0]*p.x+e[4]*p.y+e[8]*p.z+e[12],e[1]*p.x+e[5]*p.y+e[9]*p.z+e[13],e[2]*p.x+e[6]*p.y+e[10]*p.z+e[14],rr);
@@ -1244,7 +1252,8 @@ class Soldier{
      let ang=0,prev=n0;const st0=.06,MX=[.9,1.1,1.1][f.j];
      while(ang<MX+back){_qd.setFromAxisAngle(f.ax,st0);f.b.quaternion.multiply(_qd);f.b.updateMatrixWorld(true);ang+=st0;
       const now=touchN(chain);if(now>prev){_qd.setFromAxisAngle(f.ax,-st0);f.b.quaternion.multiply(_qd);f.b.updateMatrixWorld(true);break;}prev=now;}
-    }}
+    }
+    this.fc=canC?{key:fkey,q:this.fingers.concat(this.thumbs).map(f=>[f.b,f.b.quaternion.clone()])}:null;}}
   }else if(d>.001){
    /* fallen forward: the arms go out beside the head (as if bracing the fall), the face turns to one side */
    const C=this.chestFrame();
@@ -1341,6 +1350,9 @@ function soldierMat(team){return new THREE.MeshStandardMaterial({map:TEX.team[te
    The game's marker (made from the original model) matches the test world's marker after x1.1 and this shift. */
 const MKG_K=1.1,MKG_OFF=new THREE.Vector3(.00013,-.05419,.0133);
 export const MUZZLE=new THREE.Vector3(0,.0035,-.6153);/* muzzle in that frame */
+/* markers whose barrel ends elsewhere (the sniper's is longer and lower) */
+const MUZZLES={mk_snp:new THREE.Vector3(0,-.034,-.78)};
+export const muzzleOf=model=>MUZZLES[model]||MUZZLE;
 /* the other markers (mk_rapid, mk_tact, mk_heavy) were fitted into mk_std's own frame when they were made (same pistol grip and trigger),
    so any of them can sit in the same holder */
 function gunInner(detail,model){
@@ -1465,7 +1477,7 @@ export class Body{
  }
  setVisible(v){this.root.visible=v;this.gun.visible=v;}
  /* hold another marker (the lobby soldier shows the one picked in the shop) */
- setGun(model,gripL,detail='show'){if(this.gun.userData.model===model)return;swapGun(this.gun,detail,model);this.st.gripL=gripL||null;this.rel=null;}
+ setGun(model,gripL,detail='show'){if(this.gun.userData.model===model){this.st.gripL=gripL||null;return;}swapGun(this.gun,detail,model);this.st.gripL=gripL||null;this.rel=null;}
  /* back in play at the start line: standing at once (the fall pose must not blend out over the first second of the new life,
     which looked like a body sliding along the floor), the dropped marker back in the hands, no stale foot anchors */
  revive(){const S=this.S;S.dead=0;S.drop=null;S.gsReset=true;S.fl=null;if(S.hb)S.hb.length=0;S.cr=0;S.w=[1,0,0];this.was='';this.rel=null;}
@@ -1527,7 +1539,7 @@ export class Body{
   const sm=new THREE.SkinnedMesh(g,mat);sm.frustumCulled=false;mesh.parent.add(sm);sm.bind(S.skel,mesh.bindMatrix);
   return sm;
  }
- muzzle(v){return v.copy(MUZZLE).applyMatrix4(this.gun.matrixWorld);}
+ muzzle(v){return v.copy(muzzleOf(this.gun.userData.model)).applyMatrix4(this.gun.matrixWorld);}
 }
 
 /* ---------- the player's arms in first person ----------

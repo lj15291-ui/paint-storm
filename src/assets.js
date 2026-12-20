@@ -89,7 +89,7 @@ const HOOKS={};/* other users of a model's detail (the first-person marker) */
 const GOT={};
 export function onHD(name,fn){(HOOKS[name]=HOOKS[name]||[]).push(fn);if(GOT[name])fn(GOT[name]);}
 function fire(key,v){GOT[key]=v;for(const fn of HOOKS[key]||[])fn(v);}
-const HD={bk_tri:6,bk_cyl:6,bk_mat:6,bk_bean:6,bk_can:6,bk_board:6,mk_std:0,mk_rapid:0,mk_tact:0,mk_heavy:0,ar_std:0,ar_lite:0,ar_plate:0,ar_heavy:0};/* models with a near mesh: shown within this many metres (0 = only the hooks use it) */
+const HD={bk_tri:6,bk_cyl:6,bk_mat:6,bk_bean:6,bk_can:6,bk_board:6,mk_std:0,mk_rapid:0,mk_tact:0,mk_heavy:0,mk_snp:0,ar_std:0,ar_lite:0,ar_plate:0,ar_heavy:0};/* models with a near mesh: shown within this many metres (0 = only the hooks use it) */
 async function texture(url){
  const r=await fetchRetry(url);
  const bmp=await createImageBitmap(await r.blob(),{imageOrientation:'none',premultiplyAlpha:'none',colorSpaceConversion:'none'});
@@ -103,14 +103,22 @@ export async function streamDetail(level,first=[]){
  DLEVEL=level;if(level==='low')return;
  const names=first.concat(['mk_std'],Object.keys(REG)).filter((v,i,a)=>a.indexOf(v)===i&&A[v]);
  DETAIL.total=names.length;DETAIL.done=0;DETAIL.failed=0;
- for(const name of names){if(!(await detailFor(name,level)))DETAIL.failed++;DETAIL.done++;}
+ for(const name of names){
+  /* during a match only the marker in your hands is loaded: parsing a model and sending its maps to the graphics card makes the game hitch,
+     so the rest waits for the lobby / pause screen */
+  if(!first.includes(name))while(GATE.busy&&GATE.busy())await new Promise(r=>setTimeout(r,400));
+  if(!(await detailFor(name,level)))DETAIL.failed++;DETAIL.done++;}
 }
+const GATE={busy:null,r:null};
+/* busy(): true while a match is running; r: the renderer, to send new maps to the graphics card while the lobby is up */
+export function streamGate(busy,r){GATE.busy=busy;GATE.r=r;}
+const upload=t=>{try{if(GATE.r&&!(GATE.busy&&GATE.busy()))GATE.r.initTexture(t);}catch(e){}return t;};
 export async function detailFor(name,level){
  if(DONE[name])return DONE[name];
  return DONE[name]=(async()=>{try{
   /* 1. the sharp baked normal map, shared by every level of the model */
   const m=modelMaterial(name);
-  if(A[name].userData.osn&&m){const t=await texture('assets/tex/'+name+'_osn.webp');const old=m.normalMap;m.normalMap=t;m.needsUpdate=true;if(old)old.dispose();fire(name+':osn',t);}
+  if(A[name].userData.osn&&m){const t=upload(await texture('assets/tex/'+name+'_osn.webp'));const old=m.normalMap;m.normalMap=t;m.needsUpdate=true;if(old)old.dispose();fire(name+':osn',t);}
   if(level!=='high'||!(name in HD))return true;
   /* 2. the detailed near mesh (its own textures stripped: it uses the model's material) */
   const txt=await (await fetchRetry('assets/'+name+'_hd.json')).text();const j=JSON.parse(txt);
@@ -125,7 +133,7 @@ export async function detailFor(name,level){
    lod.levels[0].distance=near;lod.addLevel(grp,0);}
   fire(name,hd);
   /* 3. the markers: a 4096 colour map for the one in your hands */
-  if(name.startsWith('mk_')){const t=await texture('assets/tex/'+name+'_base_hd.webp');t.colorSpace=THREE.SRGBColorSpace;fire(name+':base',t);}
+  if(name.startsWith('mk_')){const t=await texture('assets/tex/'+name+'_base_hd.webp');t.colorSpace=THREE.SRGBColorSpace;upload(t);fire(name+':base',t);}
   await new Promise(r=>setTimeout(r,50));return true;
  }catch(e){console.warn('detail',name,e);return false;}})();
 }

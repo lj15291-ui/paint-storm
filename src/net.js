@@ -13,7 +13,7 @@ import {S,saveSettings} from './settings.js';
 
 const $=id=>document.getElementById(id);
 const OK_MODES=['elim','ctf','arcade'];
-const LONG=(()=>{const g=GUNS.find(x=>x.vel)||{vel:1.45,drop:.45};return {v:g.vel,g:g.drop};})();/* the 戰術長槍's ballistics, from the marker list */
+const LONG=(()=>{const g=GUNS.find(x=>x.scope)||{vel:1.6,drop:.4,dmg:1.8};return {v:g.vel,g:g.drop,dmg:g.dmg||1};})();/* the sniper's ballistics, from the marker list */
 export const NET={names:{},on:false,role:null,id:-1,ws:null,code:'',peers:[],loads:{},name:'',team:'coop',gs:{},fx:[],ev:[],tickAt:0,sendAt:0,busy:false,snap:null,shots:[],me:-1,inMatch:false};
 const host=()=>NET.on&&NET.role==='host',guest=()=>NET.on&&NET.role==='guest';
 const r2=v=>Math.round(v*100)/100,r3=v=>Math.round(v*1000)/1000;

@@ -5,12 +5,12 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
-import {loadAll,streamDetail,loadModel} from './assets.js';
+import {loadAll,streamDetail,streamGate,loadModel} from './assets.js';
 import {buildWorld,W as __W} from './world.js';
 import {initPaint} from './paint.js';
 import {initGame,step,G,startMatch,clearField} from './game.js';
 import {initLobby,showLobby,hideLobby,lobbyStep,showPause,hidePause,showResult,setShowGun,setShowArmor,setStandItem,setShopping,toast} from './lobby.js';
-import {SAVE,persist,addCoins,gear,matchReward,MIGRATED} from './meta.js';
+import {SAVE,persist,addCoins,gear,matchReward,MIGRATED,GUNS} from './meta.js';
 import {initShop,openShop,offerDaily} from './shop.js';
 import {initStory,openStory,startChapter,storyOver} from './story.js';
 import {initTutorial,leaveTutorial} from './tutorial.js';
@@ -88,7 +88,7 @@ loadAll((g,t)=>{$('lbar').style.width=(100*g/t).toFixed(1)+'%';$('ltxt').textCon
  try{const v=__W.video;if(v){v.autoplay=true;const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});}}catch(e){}
  window.__ready=true;
  /* sharper normal maps and the near meshes download in the background; play does not wait for them */
- setTimeout(()=>streamDetail(qname,[gear().gun.model]).then(()=>{window.__detail=true;}),400);
+ streamGate(()=>G.state==='play',renderer);setTimeout(()=>streamDetail(qname,[gear().gun.model]).then(()=>{window.__detail=true;}),400);
 }).catch(showErr);
 
 /* 開戰 / 再來一局: a fresh match of the chosen mode */
@@ -124,4 +124,4 @@ function frame(now){
 }
 requestAnimationFrame(frame);
 function draw(){if(composer)composer.render();else renderer.render(scene,cam);}
-window.__mods={PAINT,INPUT,WORLD,THREE,setFpTilt,ASSETS:{loadModel},META:{SAVE}};window.__render=draw;window.__G=G;window.__scene=scene;window.__cam=cam;window.__renderer=renderer;
+window.__mods={PAINT,INPUT,WORLD,THREE,setFpTilt,ASSETS:{loadModel},META:{SAVE,GUNS}};window.__render=draw;window.__G=G;window.__scene=scene;window.__cam=cam;window.__renderer=renderer;

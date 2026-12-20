@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {HX,HZ} from './world.js';
 import {OBS} from './layout.js';
-import {Body,FPArms,MUZZLE} from './soldier.js';
+import {Body,FPArms,MUZZLE,muzzleOf} from './soldier.js';
 import {collide,blocked} from './physics.js';
 import {fire,updatePaint,paintMat,TEAM_COL,resetPaint} from './paint.js';
 import {keys,mouse,takeMouse,tapped,stick} from './input.js';
@@ -62,6 +62,9 @@ let COVER=[[],[]];
 function buildCover(){
  COVER=[[],[]];
  for(const o of OBS){for(let t=0;t<2;t++){const dir=t===0?1:-1;/* team 0 (red) comes from +z, hides on the +z side */
+  /* the snake is a row of touching low tubes along the side: a spot 'behind' one segment would be inside the next one, and the
+     row would hold a third of all spots (bots kept drifting to the side wall). One spot on every other segment, on the field side of it */
+  if(o.tag==='snake'){if(Math.round(o.z/3)%2===0)continue;const x=o.x-Math.sign(o.x)*(o.w/2+.7);COVER[t].push({x,z:o.z,o,low:1});continue;}
   for(const ox of [-.6,.6]){const x=o.x+ox*o.w*.5,z=o.z+dir*(o.d/2+.75);if(Math.abs(x)<HX-1&&Math.abs(z)<HZ-1)COVER[t].push({x,z,o});}}}
 }
 
@@ -254,7 +257,7 @@ function onHit(ball,body,head,P){
    if(f.s){const sp=f.s.paintAt(P,ball.v.clone().normalize(),paintMat(ball.team),.18);if(sp)f.splats.push(sp);}
    if(att&&att.isPlayer){sfx.hit();hitMarker();G.stats.hits++;}HOOK.hit&&HOOK.hit(f,att,P,ball,head,true);alarmed(f,att);return;}
   f.hp=0;}
- else{const dmg=f.giant?(head?20:10):(head?100:(att&&att.giant?50:34));/* the giant soaks up paint: the whole team has to focus it */
+ else{const dmg=f.giant?(head?20:10)*(ball.dmg||1):(head?100:(att&&att.giant?50:34)*(ball.dmg||1));/* the sniper hits harder *//* the giant soaks up paint: the whole team has to focus it */
  f.hp-=dmg*(f.isPlayer&&G.gear?G.gear.arm.dmg:(f.dmgK||1));}/* a friend's own armour on the host */
  if(f.s){/* paint stays on the suit, skinned to its bones */const sp=f.s.paintAt(P,ball.v.clone().normalize(),paintMat(ball.team),(head?.13:.18)*(f.scale||1));if(sp)f.splats.push(sp);}
  if(f.isPlayer){sfx.hurt();flashDmg();}
@@ -342,12 +345,12 @@ function stepPlayer(p,dt){
   _d.set(0,0,-1).applyQuaternion(cam.quaternion);
   /* through the scope a shot goes almost exactly where the crosshair is (moving still spoils it a little) */
   const spread=(.012+sp*.002)*(1-.55*a)*(p.giant?1:GN.spr)*(scoped?.1+.04*Math.min(sp,6):1);_d.x+=(Math.random()-.5)*spread*2;_d.y+=(Math.random()-.5)*spread*2+(scoped?0:.004);_d.z+=(Math.random()-.5)*spread*2;_d.normalize();
-  const bal=GN.vel?{v:GN.vel,g:GN.drop}:null;
+  const bal=GN.vel||GN.dmg?{v:GN.vel||1,g:GN.drop||1,dmg:GN.dmg||1}:null;
   let dir;
   if(scoped){/* scoped: the ball leaves just below the eye along the line of sight, so it lands on the reticle far away */
    _v.copy(cam.position).addScaledVector(_d,.6);_v.y-=.04;dir=_d.clone();}
   else{/* from the muzzle, aimed so it crosses the crosshair at ~15 m (a fast long marker: at ~30 m) */
-   _v.copy(MUZZLE).applyMatrix4(p.arms.gun.matrixWorld);
+   _v.copy(muzzleOf(p.arms.gun.userData.model)).applyMatrix4(p.arms.gun.matrixWorld);
    const aim=cam.position.clone().addScaledVector(_d,GN.vel?30:15);dir=aim.sub(_v).normalize();}
   fire(p.team,p.id,_v,dir,null,bal);HOOK.fire&&HOOK.fire(p,_v,dir,bal);heard(p);
   if(p.ammo===0){if(p.pods>0){p.pods--;p.reload=RL.T;p.rlFrom=0;p.rlFrac=0;}else msg('彈藥用完了！','#ff6b7a',2);}
