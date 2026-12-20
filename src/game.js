@@ -275,7 +275,7 @@ export {spawn,msg,feed,bodyOf,MAG,newRound,stepPlayer,stepFlags,hud,bot,flashDmg
 function stepPlayer(p,dt){
  const cam=G.cam,S=p.scale||1;
  if(!p.alive){
-  p.rt+=dt;p.vx=p.vz=0;p.arms.setVisible(false);takeMouse();{const f0=(G.S&&G.S.fov)||75;if(cam.fov!==f0){cam.fov=f0;cam.updateProjectionMatrix();}}
+  p.rt+=dt;p.vx=p.vz=0;p.arms.setVisible(false);takeMouse();scopeView(false,0);{const f0=(G.S&&G.S.fov)||75;if(cam.fov!==f0){cam.fov=f0;cam.updateProjectionMatrix();}}
   if(respawns(p)){if((G.net&&G.net.guest?HOOK.back(p):p.rt>RESPAWN)&&!G.over){spawn(p);msg('');}else if(!G.over)msg('你被淘汰了 · '+Math.ceil(RESPAWN-p.rt)+' 秒後重生','#ff6b7a');
    cam.position.set(p.x,.6+Math.max(0,1-p.rt)*1,p.z);return;}
   /* no respawn: after a moment, watch a teammate still in play */
@@ -290,7 +290,8 @@ function stepPlayer(p,dt){
  const ST=G.S||{},m=takeMouse();
  /* aim assist: the crosshair slows down over an opponent and drifts onto them a little (while aiming or shooting) */
  const tg=(ST.assist||ST.af)?onCross(p):null,help=ST.assist&&tg&&(p.ads>.3||mouse.fire)&&tg.ang<.075;
- const k=.0022*G.sens*(1-.4*p.ads)*(help?.55:1);
+ const GN=p.giant?{}:GG().gun,scoped=GN.scope&&p.ads>.85;/* a scoped marker (戰術長槍): zoomed view, slower turn */
+ const k=.0022*G.sens*(1-.4*p.ads)*(help?.55:1)*(scoped?1.25/GN.scope:1);
  if(G.inter>0&&!G.over){m.dx=m.dy=0;}
  p.yaw-=m.dx*k;p.pitch=THREE.MathUtils.clamp(p.pitch-m.dy*k*(ST.inv?-1:1),-1.45,1.45);
  if(help){const q=Math.min(1,2.2*dt);let dy=tg.yaw-p.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));p.yaw+=dy*q;p.pitch+=(tg.pitch-p.pitch)*q;}
@@ -320,11 +321,13 @@ function stepPlayer(p,dt){
  /* screen shake when hit (settings can turn it off) */
  p.shake=Math.max(0,(p.shake||0)-dt*2.2);const sh=ST.shake===false?0:p.shake*p.shake;
  cam.rotation.set(p.pitch+p.kick*.03+(Math.random()-.5)*sh*.05,p.yaw+(Math.random()-.5)*sh*.05,(p.slide>0?Math.sin(p.slide/.75*Math.PI)*.08:0)+(Math.random()-.5)*sh*.04,'YXZ');
- const fov0=ST.fov||75;cam.fov=fov0-fov0*.27*p.ads;cam.updateProjectionMatrix();
+ const fov0=ST.fov||75,zt=GN.scope?Math.max(0,(p.ads-.6)/.4):0;/* the scope zooms in over the last part of raising the marker */
+ cam.fov=GN.scope?(fov0-fov0*.27*Math.min(1,p.ads/.6))/(1+(GN.scope-1)*zt):fov0-fov0*.27*p.ads;cam.updateProjectionMatrix();
+ scopeView(scoped,zt);
  /* first-person marker spot (camera space): hip, or raised toward the eye line when aiming; a little bob and kick */
  const a=p.ads;p.vmPos.set(.22-.16*a+Math.sin(p.bob*.5)*.004*(1-a),-.31+.06*a+Math.sin(p.bob)*.006*(1-a),-.62+.07*a+p.kick*.03);
  if(window.__vm)p.vmPos.fromArray(window.__vm);/* test hook */
- cam.updateMatrixWorld(true);p.arms.setVisible(true);p.arms.update(dt,p,cam,p.vmPos);
+ cam.updateMatrixWorld(true);p.arms.setVisible(true);p.arms.update(dt,p,cam,p.vmPos);if(scoped)p.arms.setVisible(false);/* looking through the scope: no marker in view (after posing, which shows it again) */
  /* shooting */
  p.cd-=dt;
  if(p.reload>0){const t0=1-p.reload/RL.T;p.reload-=dt;const t1=Math.min(1,1-p.reload/RL.T);reloadSfx(t0,t1);
@@ -337,11 +340,16 @@ function stepPlayer(p,dt){
   p.cd=1/(p.giant?14:ROF*GG().gun.rof);p.ammo--;p.kick=ST.recoil==null?1:ST.recoil;sfx.shoot(1);
   cam.updateMatrixWorld(true);
   _d.set(0,0,-1).applyQuaternion(cam.quaternion);
-  const spread=(.012+sp*.002)*(1-.55*a)*(p.giant?1:GG().gun.spr);_d.x+=(Math.random()-.5)*spread*2;_d.y+=(Math.random()-.5)*spread*2+.004;_d.z+=(Math.random()-.5)*spread*2;_d.normalize();
-  /* from the muzzle, aimed so it crosses the crosshair at ~15 m */
-  _v.copy(MUZZLE).applyMatrix4(p.arms.gun.matrixWorld);
-  const aim=cam.position.clone().addScaledVector(_d,15);const dir=aim.sub(_v).normalize();
-  fire(p.team,p.id,_v,dir);HOOK.fire&&HOOK.fire(p,_v,dir);heard(p);
+  /* through the scope a shot goes almost exactly where the crosshair is (moving still spoils it a little) */
+  const spread=(.012+sp*.002)*(1-.55*a)*(p.giant?1:GN.spr)*(scoped?.1+.04*Math.min(sp,6):1);_d.x+=(Math.random()-.5)*spread*2;_d.y+=(Math.random()-.5)*spread*2+(scoped?0:.004);_d.z+=(Math.random()-.5)*spread*2;_d.normalize();
+  const bal=GN.vel?{v:GN.vel,g:GN.drop}:null;
+  let dir;
+  if(scoped){/* scoped: the ball leaves just below the eye along the line of sight, so it lands on the reticle far away */
+   _v.copy(cam.position).addScaledVector(_d,.6);_v.y-=.04;dir=_d.clone();}
+  else{/* from the muzzle, aimed so it crosses the crosshair at ~15 m (a fast long marker: at ~30 m) */
+   _v.copy(MUZZLE).applyMatrix4(p.arms.gun.matrixWorld);
+   const aim=cam.position.clone().addScaledVector(_d,GN.vel?30:15);dir=aim.sub(_v).normalize();}
+  fire(p.team,p.id,_v,dir,null,bal);HOOK.fire&&HOOK.fire(p,_v,dir,bal);heard(p);
   if(p.ammo===0){if(p.pods>0){p.pods--;p.reload=RL.T;p.rlFrom=0;p.rlFrac=0;}else msg('彈藥用完了！','#ff6b7a',2);}
  }
 }
@@ -404,6 +412,9 @@ function onCross(p){
   best={e,ang,d,yaw:yw,pitch:Math.atan2(cy,d),on:Math.abs(lat)*d<.3*s&&ay>.35*s&&ay<(1.78-.5*(e.cr||0))*s};}
  return best;
 }
+/* the scope picture: black round mask with a fine reticle, shown while looking through the 戰術長槍's scope */
+let _scopeOn=-1;
+function scopeView(on,z){const el=$('scope');if(!el)return;const o=on?Math.min(1,z*1.6):0;if(Math.abs(o-_scopeOn)<.01)return;_scopeOn=o;el.style.opacity=o;el.hidden=o<=0;$('cross').style.opacity=1-o;}
 function stepBot(f,dt){
  const ai=f.ai,D=DIFFS[G.diff]||DIFFS[1];
  if(!f.alive){f.rt+=dt;f.vx=f.vz=0;if(respawns(f)&&f.rt>RESPAWN&&!G.over)spawn(f);return;}

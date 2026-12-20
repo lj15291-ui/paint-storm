@@ -4,7 +4,7 @@ const KEY='ps2_save',DAILY=[50,60,70,80,100,120,200];
 export const GUNS=[
  {id:'std',model:'mk_std',name:'標準款',price:0,rof:1,spr:1,mag:75,spd:1,desc:'比賽標準槍，各項均衡，新手最好上手。'},
  {id:'rapid',model:'mk_rapid',name:'霓虹速射',price:600,rof:1.35,spr:1.12,mag:90,spd:1,desc:'電子扳機加大彈斗：射速 +35%、彈匣 90 發，但準度 -12%。'},
- {id:'tact',model:'mk_tact',name:'戰術長槍',price:800,gripL:[0,-.16,-.30],rof:.85,spr:.6,mag:66,spd:.93,desc:'長槍管加槍托：準度 +40%，射速 -15%、移動 -7%、彈匣 66 發。'},
+ {id:'tact',model:'mk_tact',name:'戰術長槍',price:800,gripL:[0,-.16,-.30],rof:.85,spr:.6,mag:66,spd:.93,scope:3.2,vel:1.45,drop:.45,desc:'可以開鏡：按住右鍵（手機按瞄準）放大 3 倍，子彈幾乎不偏、飛得更快更遠。長槍管加槍托：準度 +40%，射速 -15%、移動 -7%、彈匣 66 發。'},
  {id:'heavy',model:'mk_heavy',name:'重裝雙瓶',price:500,gripL:[0,-.15,-.265],rof:1.2,spr:1.25,mag:100,spd:.88,desc:'雙氣瓶加大彈斗：100 發、射速 +20%，但準度 -25%、移動 -12%。'}];
 export const ARMORS=[
  {id:'std',model:'ar_std',plates:0,name:'標準戰術背心',price:0,dmg:1,spd:1,desc:'比賽用的基本背心，各項均衡。'},

@@ -193,7 +193,8 @@ function ik2Arm(AB,a,b,c,T,pole){
 const GRIP_R=[0,-.14,.082],GRIP_L=[0,-.12,-.14];/* left grip height is tuned below (TUNE.glY) *//* grip points on the marker, same as the game */
 const TANK_END=[0,-.22,.48];/* back of the air tank: this end sits against the chest */
 /* markers with a shoulder stock rest the stock's butt there instead (measured from the model: the very back, 1 cm in) */
-const REAR_END={mk_tact:[0,-.072,.537]};const rearEnd=g=>REAR_END[g.userData.model]||TANK_END;
+const REAR_END={mk_tact:[0,-.072,.537]};
+const PAD_K=.6,_pa=new THREE.Vector3(),_pq=new THREE.Quaternion();const rearEnd=g=>REAR_END[g.userData.model]||TANK_END;
 const BN=['Hips','Spine','Spine1','Spine2','Neck','Head','LeftUpLeg','LeftLeg','LeftFoot','RightUpLeg','RightLeg','RightFoot','LeftArm','LeftForeArm','LeftHand','RightArm','RightForeArm','RightHand'];
 const D2R=Math.PI/180;
 /* gun carry per action: muzzle down, muzzle toward the left, gun pulled toward the chest (m) */
@@ -436,7 +437,7 @@ function armorGeo(S,model,lv){
   const wa=F.pads?ss(Z.xa-.2*Z.k,Z.xa-.02*Z.k,ax)*ss(Z.ya-.08*Z.h,Z.ya-.02*Z.h,v.y):0;
   const wsh=ss(Z.yt-.09*Z.h,Z.yt-.02*Z.h,v.y)*ss(.35*Z.k,.7*Z.k,ax)*.6*(1-wa);
   if(wa+wsh>0){const rest=Math.max(0,1-wa-wsh),k1=swt[i*4]+swt[i*4+1];swt[i*4]*=rest/k1;swt[i*4+1]*=rest/k1;
-   si[i*4+2]=Z.sh[side];swt[i*4+2]=wsh;si[i*4+3]=Z.arm[side];swt[i*4+3]=wa;}}
+   si[i*4+2]=Z.sh[side];swt[i*4+2]=wsh;si[i*4+3]=S.bones.length+side;swt[i*4+3]=wa;}}/* the pad's own hinge (padSetup) */
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));if(N)g.setAttribute('normal',new THREE.BufferAttribute(nor,3));
  if(src.attributes.uv)g.setAttribute('uv',src.attributes.uv);g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));g.setAttribute('skinWeight',new THREE.BufferAttribute(swt,4));
  g.setIndex(src.index);g.computeBoundingSphere();_armorGeo.set(key,g);return g;
@@ -587,10 +588,26 @@ class Soldier{
   this.armorModel=model;if(!model||!A[model])return;
   const mat=armorMat(model),mesh=this.mesh;
   const mk=lv=>{const m=new THREE.SkinnedMesh(armorGeo(this,model,lv),mat);m.position.copy(mesh.position);m.quaternion.copy(mesh.quaternion);m.scale.copy(mesh.scale);
-   m.bind(this.skel,mesh.bindMatrix);m.frustumCulled=false;m.castShadow=true;m.receiveShadow=true;m.userData.armor=model;return m;};
+   m.bind((ARMOR_FIT[model]||{}).pads?this.padSetup():this.skel,mesh.bindMatrix);m.frustumCulled=false;m.castShadow=true;m.receiveShadow=true;m.userData.armor=model;return m;};
   let o;if(detail==='hi')o=mk(0);else{o=new THREE.LOD();o.addLevel(mk(0),0);o.addLevel(mk(1),2.5);o.addLevel(mk(2),8);}
   o.userData.armor=model;mesh.parent.add(o);this.armor=o;
  }
+ /* shoulder pads hang from a hinge at each shoulder joint: it swings with part of the upper arm's lift but none of its
+    twist, so a raised arm lifts the pad a little instead of turning it into a flap beside the arm */
+ padSetup(){
+  if(this.armSkel)return this.armSkel;
+  const inv=this.skel.boneInverses,bones=this.bones,pads=[];
+  for(const sd of ['Left','Right']){
+   const sh=bones[NAME2K[sd+'Shoulder']],arm=bones[NAME2K[sd+'Arm']],fa=bones[NAME2K[sd+'ForeArm']],iS=NAME2K[sd+'Shoulder'],iA=NAME2K[sd+'Arm'];
+   const pad=new THREE.Bone();pad.name=sd+'Pad';pad.position.copy(arm.position);sh.add(pad);
+   const padInv=new THREE.Matrix4().makeTranslation(-arm.position.x,-arm.position.y,-arm.position.z).multiply(inv[iS]);
+   const q0=new THREE.Quaternion();inv[iS].clone().multiply(inv[iA].clone().invert()).decompose(new THREE.Vector3(),q0,new THREE.Vector3());
+   const fd=fa.position.clone().normalize();pads.push({pad,padInv,arm,fd,a0:fd.clone().applyQuaternion(q0).normalize()});
+  }
+  this.pads=pads;this.armSkel=new THREE.Skeleton([...bones,pads[0].pad,pads[1].pad],[...inv,pads[0].padInv,pads[1].padInv]);
+  return this.armSkel;
+ }
+ padUpd(){if(!this.pads)return;for(const P of this.pads){_pa.copy(P.fd).applyQuaternion(P.arm.quaternion).normalize();_pq.setFromUnitVectors(P.a0,_pa);P.pad.quaternion.identity().slerp(_pq,PAD_K);}}
  setScale(H){this.H=H;this.S=H/this.hu;this.k=H/1.8;this.holder.scale.setScalar(this.S);this.baseY=-this.gy0*this.S;this.holder.position.y=this.baseY;this.place.updateMatrixWorld(true);}
  /* lowest point of the skinned body (CPU skinning of a vertex sample) */
  lowestY(set){
@@ -1443,7 +1460,7 @@ export class Body{
   this.acc+=dt;this.n++;
   const key=st.dead+'|'+st.crouch+'|'+st.slide,chg=key!==this.was;this.was=key;
   if(!chg&&this.n%every&&this.rel){_m.multiplyMatrices(this.root.matrixWorld,this.rel);_m.decompose(this.gun.position,this.gun.quaternion,this.gun.scale);this.gun.updateMatrixWorld(true);}
-  else{const dt2=Math.min(this.acc,.1);ownFrame(this.root,this.gun,X,Z,RY,()=>S.update(dt2,st));this.acc=0;
+  else{const dt2=Math.min(this.acc,.1);ownFrame(this.root,this.gun,X,Z,RY,()=>{S.update(dt2,st);S.padUpd();});this.acc=0;
    this.rel=this.rel||new THREE.Matrix4();_m.copy(this.root.matrixWorld).invert();this.rel.multiplyMatrices(_m,this.gun.matrixWorld);}
  }
  setVisible(v){this.root.visible=v;this.gun.visible=v;}

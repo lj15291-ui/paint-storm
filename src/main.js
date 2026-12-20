@@ -124,4 +124,4 @@ function frame(now){
 }
 requestAnimationFrame(frame);
 function draw(){if(composer)composer.render();else renderer.render(scene,cam);}
-window.__mods={PAINT,INPUT,WORLD,THREE,setFpTilt,ASSETS:{loadModel}};window.__render=draw;window.__G=G;window.__scene=scene;window.__cam=cam;window.__renderer=renderer;
+window.__mods={PAINT,INPUT,WORLD,THREE,setFpTilt,ASSETS:{loadModel},META:{SAVE}};window.__render=draw;window.__G=G;window.__scene=scene;window.__cam=cam;window.__renderer=renderer;

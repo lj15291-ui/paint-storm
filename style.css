@@ -268,3 +268,10 @@ body.touch #ammo b{font-size:30px}body.touch #ammo small{font-size:14px}
 @media (orientation:portrait){#load{background-image:url(assets/ui/kv_port.webp);background-position:50% 30%;align-items:flex-end;justify-content:center;padding-bottom:max(48px,env(safe-area-inset-bottom))}
  #load::before{background:linear-gradient(0deg,rgba(6,9,14,.92) 0%,rgba(6,9,14,.6) 34%,rgba(6,9,14,0) 60%)}
  #load .lbox{width:min(440px,100%);margin:0;text-align:center}}
+
+/* the 戰術長槍's scope: round view with a black surround and a fine reticle */
+#scope{position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(circle at 50% 50%,transparent 0,transparent calc(min(42vw,44vh) - 2px),rgba(0,0,0,.55) calc(min(42vw,44vh)),#000 calc(min(42vw,44vh) + 6px));transition:opacity .08s}
+#scope[hidden]{display:none}
+#scope svg{position:absolute;left:50%;top:50%;width:min(84vw,88vh);height:min(84vw,88vh);transform:translate(-50%,-50%)}
+#scope .rt path{stroke:#0b0b0b;stroke-width:.45;fill:none}#scope .rt path.thk{stroke-width:1.6}
+#scope .md circle{fill:#0b0b0b}#scope .dot{fill:#ff2e3e}
