@@ -87,7 +87,7 @@ export function hostStarted(){
   if(d.gun)f.s.setGun(d.gun,d.gripL);if(d.arm)f.s.setArmor(d.arm);spawn(f,true);});
  const g=G.gear||gear();
  const roster=L.map(f=>f.isPlayer?{team:f.team,slot:f.slot,n:f.nTeam,name:f.name,gun:g.gun.model,gripL:g.gun.gripL||null,arm:g.arm.model,net:0}
-  :{team:f.team,slot:f.slot,n:f.nTeam,name:f.name,gun:f.net!=null?(NET.loads[f.net]||{}).gun:null,gripL:f.net!=null?(NET.loads[f.net]||{}).gripL:null,arm:f.net!=null?(NET.loads[f.net]||{}).arm:null,net:f.net==null?-1:f.net});
+  :{team:f.team,slot:f.slot,n:f.nTeam,name:f.name,gun:f.net!=null?(NET.loads[f.net]||{}).gun:f.gun&&!f.giant?f.gun.model:null,gripL:f.net!=null?(NET.loads[f.net]||{}).gripL:f.gun&&!f.giant?f.gun.gripL||null:null,arm:f.net!=null?(NET.loads[f.net]||{}).arm:null,net:f.net==null?-1:f.net});
  for(const id of ids){const me=L.findIndex(f=>f.net===id);if(me>=0)send({t:'start',mode:G.mode,duel:G.duel,diff:G.diff,roster,me,wd:[r2(WIND.bx),r2(WIND.bz)]},id);}
  NET.fx=[];NET.ev=[];NET.inMatch=true;installHost();
 }

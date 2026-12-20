@@ -1397,7 +1397,7 @@ const _ray=new THREE.Ray(),_ln=new THREE.Line3(),_wv=new THREE.Vector3(),_ow=new
 const _mW=new THREE.Matrix4(),_mG=new THREE.Matrix4();
 const RELOAD_T=RL.T,_qr=new THREE.Quaternion(),_qc=new THREE.Quaternion(),_qg=new THREE.Quaternion(),_qdl=new THREE.Quaternion(),_vp=new THREE.Vector3(),_qTilt=new THREE.Quaternion().setFromEuler(new THREE.Euler(.03,.18,0,'YXZ'));
 /* first person while reloading: the marker turned so you look down into the hopper (camera space offsets, turn in rad) */
-const RL_VIEW={rx:.22,ry:0,rz:.5,dy:-.06,dz:-.16,mx:.42,my:.6};/* turn (rad); hopper nudge (m); how far from the middle it may sit (share of the half screen) */
+const RL_VIEW={rx:.05,ry:-.2,rz:.6,dy:-.12,dz:-.22,mx:.42,my:.9};/* turn (rad); hopper nudge (m); how far from the middle it may sit (share of the half screen) */
 export function setFpTilt(x,y,z){_qTilt.setFromEuler(new THREE.Euler(x,y,z||0,'YXZ'));}
 function ownFrame(root,gun,x,z,ry,fn){
  /* the marker is still where the last frame put it in the world: bring it into the body's own frame first, or a marker the hands

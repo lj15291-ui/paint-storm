@@ -4,9 +4,10 @@ import {HX,HZ} from './world.js';
 import {OBS} from './layout.js';
 import {Body,FPArms,MUZZLE,muzzleOf} from './soldier.js';
 import {collide,blocked} from './physics.js';
-import {fire,updatePaint,paintMat,TEAM_COL,resetPaint,setWind,WIND} from './paint.js';
+import {fire,updatePaint,paintMat,TEAM_COL,resetPaint,setWind} from './paint.js';
 import {keys,mouse,takeMouse,tapped,stick} from './input.js';
-import {DETAIL} from './assets.js';
+import {DETAIL,loadModel,A} from './assets.js';
+import {GUNS} from './meta.js';
 import {sfx} from './sound.js';
 import {RL,ammoAt,ballsOut,podCount} from './reload.js';
 
@@ -117,8 +118,18 @@ export function startMatch(){tapped('ShiftLeft');tapped('ShiftRight');
  G.score=[0,0];G.round=1;G.inter=0;G.over=null;G.stats={elims:0,hits:0,caps:0};G.lives=LIVES;
  for(const F of G.flags){flagHome(F);F.g.visible=M==='ctf';F.ring.visible=M==='ctf';}
  if(C){G.time=0;C.start&&C.start();return;}
+ armBots();
  newRound();
  feed(MODES[M].name+' 開始！','#ffd23f');
+}
+/* the computer players carry the same markers you can buy, each with its own rate of fire, spread, magazine and speed
+   (the long-range sniper fires slow, flat, hard-hitting shots); a new pick every match */
+const BOT_GUN_W={std:.3,rapid:.2,tact:.2,heavy:.17,snp:.13};
+function armBots(){
+ for(const f of G.fighters){if(f.isPlayer||f.giant||f.net!=null)continue;
+  let r=Math.random(),gn=GUNS[0];for(const g of GUNS){r-=BOT_GUN_W[g.id]||0;if(r<=0){gn=g;break;}}
+  f.gun=gn;const put=()=>{if(f.gun===gn&&f.net==null)f.s.setGun(gn.model,gn.gripL||null);};
+  if(A[gn.model])put();else{f.s.setGun('mk_std',null);loadModel(gn.model).then(put).catch(()=>{});}}
 }
 function newRound(){
  G.time=TIME[G.mode];G.inter=0;
@@ -472,7 +483,7 @@ function stepBot(f,dt){
  if(ai.det>0){ai.det-=dt;gx=ai.dx;gz=ai.dz;}
  const gd=Math.hypot(gx,gz);
  let vx=0,vz=0;
- const runV=f.giant?3.6:ai.goal.job||ai.adv?5.6:ai.tgt?4.2:5.2;
+ const runV=(f.giant?3.6:ai.goal.job||ai.adv?5.6:ai.tgt?4.2:5.2)*(!f.giant&&f.net==null&&f.gun?f.gun.spd||1:1);
  if(gd>.4){vx=gx/gd*runV;vz=gz/gd*runV;f.cr+=(0-f.cr)*Math.min(1,8*dt);}
  else{ai.wait-=dt;f.cr+=(((f.giant||ai.goal.job||(ai.tgt&&ai.burst<=0))?0:1)-f.cr)*Math.min(1,6*dt);}
  const k=Math.min(1,8*dt);f.vx+=(vx-f.vx)*k;f.vz+=(vz-f.vz)*k;
@@ -495,14 +506,15 @@ function stepBot(f,dt){
  if(f.reload>0){f.reload-=dt;if(f.reload<=0)f.reload=0;return;}
  if(ai.tgt&&Math.abs(da)<.25&&!f.dry){
   if(ai.burst<=-(1.2+Math.random()*1.5)*D.rest*(f.giant?.5:1))ai.burst=(f.giant?1.1:.5)+Math.random()*.6;
-  if(ai.burst>0&&f.cd<=0){f.cd=f.giant?1/12:1/8;
+  const bg=!f.giant&&f.net==null&&f.gun||null,bal=bg&&bg.scope?{v:bg.vel||1,g:bg.drop||1,dmg:bg.dmg||1}:null;
+  if(ai.burst>0&&f.cd<=0){f.cd=f.giant?1/12:1/8/(bg?bg.rof:1);
    const t=ai.tgt,dist=Math.hypot(t.x-f.x,t.z-f.z),ts=t.scale||1;
    f.s.muzzle(_v);
-   const err=(.035+dist*.0025)*D.err;
-   _d.set(t.x+(Math.random()-.5)*err*dist,(1.25-.45*t.cr)*ts+dist*dist*.0006+(Math.random()-.5)*err*dist,t.z+(Math.random()-.5)*err*dist).sub(_v).normalize();
-   fire(f.team,f.id,_v,_d);HOOK.fire&&HOOK.fire(f,_v,_d);heard(f);
+   const err=(.035+dist*.0025)*D.err*(bg?bg.spr:1);
+   _d.set(t.x+(Math.random()-.5)*err*dist,(1.25-.45*t.cr)*ts+dist*dist*.0006*(bal?bal.g/(bal.v*bal.v):1)+(Math.random()-.5)*err*dist,t.z+(Math.random()-.5)*err*dist).sub(_v).normalize();
+   fire(f.team,f.id,_v,_d,null,bal);HOOK.fire&&HOOK.fire(f,_v,_d,bal);heard(f);
    const pd=Math.hypot(G.player.x-f.x,G.player.z-f.z);if(pd<40)sfx.shoot(.5*(1-pd/40));
-   f.shots=(f.shots||0)+1;if(!f.giant&&f.shots>=34+Math.random()*22){f.rlFrac=Math.max(0,1-f.shots/MAG);f.shots=0;ai.burst=-1;
+   f.shots=(f.shots||0)+1;const bm=bg?bg.mag:MAG;if(!f.giant&&f.shots>=bm*(.45+Math.random()*.3)){f.rlFrac=Math.max(0,1-f.shots/bm);f.shots=0;ai.burst=-1;
     /* under match rules a bot also has only its pods; out of them it holds fire */
     if(f.pods>0){f.pods--;f.reload=RL.T;}else f.dry=true;}
   }
@@ -513,9 +525,6 @@ function stepBot(f,dt){
 let fpsAcc=0,fpsN=0,infoT=0;
 function hud(dt){
  const p=G.player,M=G.mode;
- {const el=$('wind');if(el){const sp=Math.hypot(WIND.x,WIND.z);el.hidden=sp<.05;
-   if(sp>=.05){/* arrow: where the wind blows to, seen from your view (up = straight ahead) */const fx=-Math.sin(p.yaw),fz=-Math.cos(p.yaw),rx=Math.cos(p.yaw),rz=-Math.sin(p.yaw);
-    const a=Math.atan2(WIND.x*rx+WIND.z*rz,WIND.x*fx+WIND.z*fz);$('windA').style.transform=`rotate(${a}rad)`;$('windV').textContent=sp.toFixed(1);}}}
  $('sr').textContent=M==='giant'?alive(0):G.score[0];$('sb').textContent=M==='giant'?Math.max(0,Math.ceil(100*(G.fighters.find(f=>f.giant)||{hp:0}).hp/1500))+'%':G.score[1];
  const t=Math.max(0,G.time);$('clock').textContent=`${t/60|0}:${String(t%60|0).padStart(2,'0')}`;
  $('am').textContent=p.reload>0&&1-p.reload/RL.T<RL.pour[0]+RL.fall?'換彈':p.ammo;$('amx').textContent=PMAG();
