@@ -67,7 +67,7 @@ function paint(){
  const c=$('modeCur');c.className='mcur mc-'+m.art;c.innerHTML=modeCard({...m,tag:m.tag+' · '+DIFFS[G.diff].name})+'<i class="chev">⌄</i>';
 }
 let toastT=0;
-export function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,2200);}
+export function toast(t,ms=2200){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,ms);}
 
 export function showLobby(){
  G.state='lobby';

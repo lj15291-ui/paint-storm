@@ -14,6 +14,29 @@ export const ARMORS=[
 const def=()=>({v:1,coins:300,own:{gun:['std'],arm:['std']},eq:{gun:'std',arm:'std'},login:{last:'',streak:0},story:{c:0,s:[0,0,0]},tut:0,st:{m:0,w:0,k:0}});
 export let SAVE=def();
 try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.v===1){const d=def();SAVE=Object.assign(d,j);SAVE.own=Object.assign(d.own,j.own);SAVE.eq=Object.assign(def().eq,j.eq);SAVE.login=Object.assign(def().login,j.login);SAVE.story=Object.assign(def().story,j.story);SAVE.st=Object.assign(def().st,j.st);}}catch(e){SAVE=def();}
+/* progress from the old version (v1.x, saved as pb_save1 on the same site) comes across once: coins, markers and vests,
+   the daily streak, story stars and stats. Markers that no longer exist and the old cosmetic parts are paid back in coins.
+   The old save itself is left alone. */
+export let MIGRATED=null;
+try{
+ const o=JSON.parse(localStorage.getItem('pb_save1')||'null');
+ if(o&&o.coins!=null&&!localStorage.getItem('ps2_migrated')){
+  const GMAP={std:'std',rapid:'rapid',heavy:'heavy',prec:'tact'},GREF={light:400},AIDS=['std','lite','plate','heavy'];
+  const PR={skin:[0,150,150,300,300,400,350,500,600,650,700,900,1000,1200,1200,1500],hop:[0,100,100,180,300,400,650],tank:[0,100,200,200,350,450,600],cap:[0,60,60,100,100,250],charm:[0,80,80,150,200,300,350,600]};
+  let refund=0;const own=o.own||{};
+  for(const g of own.gun||[]){if(GMAP[g]){if(!SAVE.own.gun.includes(GMAP[g]))SAVE.own.gun.push(GMAP[g]);}else refund+=GREF[g]||0;}
+  for(const i of own.arm||[]){const id=AIDS[i];if(id&&!SAVE.own.arm.includes(id))SAVE.own.arm.push(id);}
+  for(const k in PR)for(const i of own[k]||[])if(i>0)refund+=PR[k][i]||0;
+  const eq=o.eq||{};if(GMAP[eq.gun]&&SAVE.eq.gun==='std')SAVE.eq.gun=GMAP[eq.gun];if(AIDS[eq.arm]&&SAVE.eq.arm==='std')SAVE.eq.arm=AIDS[eq.arm];
+  /* coins: the old balance, plus anything earned here already beyond the starting 300, plus the pay-back */
+  SAVE.coins=Math.round((o.coins|0)+Math.max(0,SAVE.coins-300)+refund);
+  if(o.login&&o.login.last&&(!SAVE.login.last||o.login.last>SAVE.login.last))SAVE.login={last:o.login.last,streak:o.login.streak|0};
+  if(o.story){SAVE.story.c=Math.max(SAVE.story.c|0,o.story.c|0);SAVE.story.s=(SAVE.story.s||[0,0,0]).map((v,i)=>Math.max(v|0,(o.story.s||[])[i]|0));}
+  if(o.st)for(const k of ['m','w','k'])SAVE.st[k]=(SAVE.st[k]|0)+(o.st[k]|0);
+  MIGRATED={coins:SAVE.coins,refund,guns:SAVE.own.gun.length-1,arms:SAVE.own.arm.length-1};
+  localStorage.setItem('ps2_migrated','1');localStorage.setItem(KEY,JSON.stringify(SAVE));
+ }
+}catch(e){}
 if(!GUNS.some(g=>g.id===SAVE.eq.gun))SAVE.eq.gun='std';if(!ARMORS.some(a=>a.id===SAVE.eq.arm))SAVE.eq.arm='std';
 export function persist(){try{localStorage.setItem(KEY,JSON.stringify(SAVE));}catch(e){}}
 const coinListeners=[];export function onCoins(fn){coinListeners.push(fn);fn(SAVE.coins);}

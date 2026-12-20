@@ -10,7 +10,7 @@ import {buildWorld,W as __W} from './world.js';
 import {initPaint} from './paint.js';
 import {initGame,step,G,startMatch,clearField} from './game.js';
 import {initLobby,showLobby,hideLobby,lobbyStep,showPause,hidePause,showResult,setShowGun,setShowArmor,setStandItem,setShopping,toast} from './lobby.js';
-import {SAVE,persist,addCoins,gear,matchReward} from './meta.js';
+import {SAVE,persist,addCoins,gear,matchReward,MIGRATED} from './meta.js';
 import {initShop,openShop,offerDaily} from './shop.js';
 import {initStory,openStory,startChapter,storyOver} from './story.js';
 import {initTutorial,leaveTutorial} from './tutorial.js';
@@ -68,6 +68,8 @@ loadAll((g,t)=>{$('lbar').style.width=(100*g/t).toFixed(1)+'%';$('ltxt').textCon
  renderer.compile(scene,cam);
  initSettings({renderer,qname,onQuality:q=>{try{localStorage.setItem('ps2_q2',q);}catch(e){}location.reload();}});
  initTouch(()=>pause());
+ /* the old version's progress came across: say so once */
+ if(MIGRATED)setTimeout(()=>toast(`已從舊版搬來你的進度：金幣 ${MIGRATED.coins}${MIGRATED.refund?`（含舊配件退款 ${MIGRATED.refund}）`:''}、${MIGRATED.guns} 把槍、${MIGRATED.arms} 件護甲`,7000),1200);
  initLobby(scene,{onPlay:()=>netHosting()?startNet():netGuestWaiting()?toast('等房主按開戰'):start(),onResume:resume,onLobby:toLobby,qname,onQuality:q=>{try{localStorage.setItem('ps2_q2',q);}catch(e){}location.reload();}});
  /* after a match: coins, and for a story chapter its stars and the closing talk */
  G.onOver=r=>{try{document.exitPointerLock();}catch(e){}const coins=matchReward(r);
