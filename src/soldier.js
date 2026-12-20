@@ -259,7 +259,7 @@ function podBalls(pod,m,shift){const B=pod.userData.balls;B.count=m;_bs.set(1,1,
 /* The hopper lid. Each marker model is one solid piece, so the lid is cut out of it here: the triangles of the top skin
    inside the lid's outline become a separate part turning on a hinge at the lid's front edge. Underneath it a dark well
    (the hopper's inside, with the balls already in it) fills the opening. Outlines in the model's own space (x across, -z forward). */
-const LID={mk_std:{c:0,cx:0,cz:.08,hx:.035,hz:.026},mk_rapid:{c:1,cx:0,cz:.045,r:.055},mk_tact:{c:1,cx:0,cz:.045,r:.057},mk_heavy:{c:1,cx:0,cz:.047,r:.051},mk_snp:{c:1,side:1,cx:-.045,cz:-.066,r:.054,dep:.022}};/* the sniper's hopper is a drum on its side: its lid is the drum's outer face (side:1 = facing +x; cx/cz are then -y/z of the face centre) */
+const LID={mk_std:{c:0,cx:0,cz:.08,hx:.035,hz:.026},mk_rapid:{c:1,cx:0,cz:.045,r:.055},mk_tact:{c:1,cx:0,cz:.045,r:.057},mk_heavy:{c:1,cx:0,cz:.047,r:.051},mk_snp:{c:1,side:1,cx:-.045,cz:-.07,r:.034,dep:.026}};/* the sniper's hopper is a drum on its side: its lid is the drum's outer face (side:1 = facing +x; cx/cz are then -y/z of the face centre) */
 const LID_A=1.95;/* how far it swings open (rad) */
 function lidShape(L){const c=L.c,rx=c?L.r:L.hx,rz=c?L.r:L.hz;
  return {inside:(x,z,m=0)=>c?Math.hypot(x-L.cx,z-L.cz)<L.r+m:Math.abs(x-L.cx)<L.hx+m&&Math.abs(z-L.cz)<L.hz+m,
@@ -285,13 +285,19 @@ function splitLidGeo(geo,M0,L){
  const topAt=(x,z)=>{let m=-1e9;const xi=Math.round(x/cs)+500,zi=Math.round(z/cs)+500;
   for(let r=1;r<6&&m<-1e8;r++)for(let a=-r;a<=r;a++)for(let b=-r;b<=r;b++){const o=top.get((xi+a)*1000+zi+b);if(o!==undefined&&o>m)m=o;}return m;};
  const A=[],Bd=[];
- for(let t=0;t<nt;t++){const x=cen[t*3],y=cen[t*3+1],z=cen[t*3+2];(SH.inside(x,z)&&y>topAt(x,z)-(L.dep||.007)?A:Bd).push(ix[t*3],ix[t*3+1],ix[t*3+2]);}
+ /* a side lid (a domed face) takes everything within a fixed depth of the face's highest point, not of the surface under each spot */
+ let yc=-1e9;if(L.side)for(let t=0;t<nt;t++)if(SH.inside(cen[t*3],cen[t*3+2])&&cen[t*3+1]>yc)yc=cen[t*3+1];
+ for(let t=0;t<nt;t++){const x=cen[t*3],y=cen[t*3+1],z=cen[t*3+2];(SH.inside(x,z)&&y>(L.side?yc:topAt(x,z))-(L.dep||.007)?A:Bd).push(ix[t*3],ix[t*3+1],ix[t*3+2]);}
  const mk=arr=>{const g=new THREE.BufferGeometry();for(const k in geo.attributes)g.setAttribute(k,geo.attributes[k]);g.setIndex(new THREE.BufferAttribute(new ix.constructor(arr),1));return g;};
  const body=mk(Bd),lid=mk(A);body.userData.lidOf=geo;
  const L0=L.cx;
  s={body,lid,top:topAt,hinge:new THREE.Vector3(L0,topAt(L0,SH.hingeZ+.004),SH.hingeZ),rear:new THREE.Vector3(L0,topAt(L0,SH.rearZ-.004),SH.rearZ),
   mid:new THREE.Vector3(L0,topAt(L0,L.cz),L.cz),n:A.length/3};
   s.ax=new THREE.Vector3(1,0,0);
+ if(SR&&A.length){/* a side lid hinges on its own front edge, on its outer face (the drum around it is lower) */
+  let z0=1e9,z1=-1e9,y1=-1e9,yh=-1e9;for(const i of A){v.fromBufferAttribute(P,i).applyMatrix4(M);if(v.z<z0)z0=v.z;if(v.z>z1)z1=v.z;if(v.y>y1)y1=v.y;}
+  for(const i of A){v.fromBufferAttribute(P,i).applyMatrix4(M);if(v.z<z0+.008&&v.y>yh)yh=v.y;}
+  s.hinge.set(L0,yh,z0);s.rear.set(L0,y1,z1);s.mid.set(L0,y1,(z0+z1)/2);}
  if(SR){const B=SR.clone().invert();for(const k of ['hinge','rear','mid'])s[k].applyMatrix4(B);s.ax.transformDirection(B);s.side=1;}
  _lidSplit.set(geo,s);return s;
 }
