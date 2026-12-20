@@ -259,7 +259,7 @@ function podBalls(pod,m,shift){const B=pod.userData.balls;B.count=m;_bs.set(1,1,
 /* The hopper lid. Each marker model is one solid piece, so the lid is cut out of it here: the triangles of the top skin
    inside the lid's outline become a separate part turning on a hinge at the lid's front edge. Underneath it a dark well
    (the hopper's inside, with the balls already in it) fills the opening. Outlines in the model's own space (x across, -z forward). */
-const LID={mk_std:{c:0,cx:0,cz:.08,hx:.035,hz:.026},mk_rapid:{c:1,cx:0,cz:.045,r:.055},mk_tact:{c:1,cx:0,cz:.045,r:.057},mk_heavy:{c:1,cx:0,cz:.047,r:.051},mk_snp:{c:1,side:1,cx:-.045,cz:-.07,r:.034,dep:.026}};/* the sniper's hopper is a drum on its side: its lid is the drum's outer face (side:1 = facing +x; cx/cz are then -y/z of the face centre) */
+const LID={mk_std:{c:0,cx:0,cz:.08,hx:.035,hz:.026},mk_rapid:{c:1,cx:0,cz:.045,r:.055},mk_tact:{c:1,cx:0,cz:.045,r:.057},mk_heavy:{c:1,cx:0,cz:.047,r:.051},mk_snp:{c:1,make:1,cx:.09,cz:-.07,r:.026,y0:.096,y1:.118,t:.008}};/* the sniper's drum hopper has no lid of its own in the model: a feed port with a flip cap is built on top of the drum (make:1) */
 const LID_A=1.95;/* how far it swings open (rad) */
 function lidShape(L){const c=L.c,rx=c?L.r:L.hx,rz=c?L.r:L.hz;
  return {inside:(x,z,m=0)=>c?Math.hypot(x-L.cx,z-L.cz)<L.r+m:Math.abs(x-L.cx)<L.hx+m&&Math.abs(z-L.cz)<L.hz+m,
@@ -325,12 +325,35 @@ function wellGeo(model,s){
  w={g,bot,depth,rimMin,grid,SH};_wellGeo.set(model,w);return w;
 }
 /* get a marker ready for a reload: lid cut out (again, if its mesh was swapped for a finer one), well and ball bed in place */
+/* a built feed port: a collar on the hopper with a dark opening, and a round cap hinged at its front edge (flips up and forward) */
+let _capMat=null,_capMatFP=null,_holeMat=null,_holeMatFP=null;
+const capMat=fp=>{const mk=()=>new THREE.MeshStandardMaterial({color:0x1c1e23,roughness:.45,metalness:.25});if(fp){if(!_capMatFP){_capMatFP=mk();vmDepthM(_capMatFP);}return _capMatFP;}return _capMat||(_capMat=mk());};
+const holeMat=fp=>{const mk=()=>new THREE.MeshStandardMaterial({color:0x050506,roughness:1});if(fp){if(!_holeMatFP){_holeMatFP=mk();vmDepthM(_holeMatFP);}return _holeMatFP;}return _holeMat||(_holeMat=mk());};
+function makeCapLid(inner,L,fp){
+ inner.updateMatrix();const toIn=inner.matrix.clone().invert(),P=(x,y,z)=>new THREE.Vector3(x,y,z).applyMatrix4(toIn);
+ const r=L.r,cm=capMat(fp),grp=new THREE.Group();grp.userData.isLid=true;
+ const collar=new THREE.Mesh(new THREE.CylinderGeometry(r*1.1,r*1.22,L.y1-L.y0,28,1,false),cm);collar.position.copy(P(L.cx,(L.y0+L.y1)/2,L.cz));
+ const hole=new THREE.Mesh(new THREE.CircleGeometry(r*.8,28),holeMat(fp));hole.rotation.x=-Math.PI/2;hole.position.copy(P(L.cx,L.y1+.0006,L.cz));
+ /* hinge block at the front of the collar */
+ const blk=new THREE.Mesh(new THREE.BoxGeometry(r*.9,.006,.007),cm);blk.position.copy(P(L.cx,L.y1+.002,L.cz-r*1.12));
+ const pv=new THREE.Group();pv.userData.isLidPivot=true;pv.userData.ax=new THREE.Vector3(1,0,0);pv.position.copy(P(L.cx,L.y1+.002,L.cz-r*1.12));
+ const cap=new THREE.Mesh(new THREE.CylinderGeometry(r*1.16,r*1.16,L.t,28),cm);cap.position.set(0,L.t/2-.002,r*1.12);
+ const tab=new THREE.Mesh(new THREE.BoxGeometry(r*.7,L.t*.7,.008),cm);tab.position.set(0,L.t*.35-.002,r*2.28+.003);/* finger tab at the back */
+ pv.add(cap,tab);
+ for(const m of [collar,hole,blk,cap,tab]){m.castShadow=!fp;m.receiveShadow=true;m.userData.isLid=true;}
+ grp.add(collar,hole,blk,pv);inner.add(grp);
+ const top=L.y1+L.t;
+ inner.userData.capLid={pv,info:{hinge:new THREE.Vector3(L.cx,L.y1+.002,L.cz-r*1.12),rear:new THREE.Vector3(L.cx,top,L.cz+r*1.1),mid:new THREE.Vector3(L.cx,top,L.cz),ax:new THREE.Vector3(1,0,0),made:1}};
+}
 function prepLid(gun,ballMat){
  const model=gun.userData.model,L=LID[model];if(!L)return null;
  const g=gun.children[0],fp=!!gun.userData.fp;
  let R=gun.userData.lid;
  if(R&&R.model!==model){if(R.well)R.well.parent&&R.well.parent.remove(R.well);R=null;}
  if(!R)R=gun.userData.lid={model,pivots:[],well:null,bed:null,info:null,open:-1,fill:-1};
+ if(L.make){const inner=gun.userData.inner;
+  if(!inner.userData.capLid){makeCapLid(inner,L,fp);R.open=-1;}
+  const C=inner.userData.capLid;R.pivots=[C.pv];R.info=C.info;R.well=null;R.bed=null;return R;}
  const M=new THREE.Matrix4(),meshes=[];
  gun.userData.inner.traverse(o=>{if(o.isMesh&&!o.userData.isLid)meshes.push(o);});
  let changed=false;
@@ -1327,7 +1350,7 @@ class Soldier{
  dispose(){this.skel.dispose();}
 }
 
-return {Soldier,CLIPS,TUNE};
+return {Soldier,CLIPS,TUNE,capLid:(inner,model)=>{const L=LID[model];if(L&&L.make)makeCapLid(inner,L,false);}};
 }
 
 /* ---------- textures: the soldier's own maps, trim recoloured per team (red #ff3b57 / blue #2fa8ff) ---------- */
@@ -1369,6 +1392,7 @@ function gunInner(detail,model){
  if(detail==='hi'||detail==='show')inner=ch[0].clone(true);
  else{inner=new THREE.LOD();inner.addLevel(ch[1].clone(true),0);inner.addLevel(ch[2].clone(true),6);}
  inner.traverse(o=>{if(o.isMesh){o.castShadow=detail!=='hi';o.receiveShadow=true;}});
+ try{soldierLib().capLid(inner,model);}catch(e){}/* a built feed port is part of the marker from the start */
  return inner;
 }
 function gunForSoldier(detail,model='mk_std'){
