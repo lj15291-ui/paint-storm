@@ -8,10 +8,11 @@ const rooms=new Map();   // code -> {code, peers: Map(id -> sock)}
 const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
  '.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.mp4':'video/mp4','.mp3':'audio/mpeg','.wav':'audio/wav',
  '.svg':'image/svg+xml','.ico':'image/x-icon','.glb':'model/gltf-binary','.bin':'application/octet-stream','.txt':'text/plain; charset=utf-8'};
-const PRIVATE=/^(server\.js|package(-lock)?\.json|node_modules|\.git)/;
+const PRIVATE=/^(server\.js|package(-lock)?\.json|node_modules|\.git|data)/;
 
 const server=http.createServer((req,res)=>{
  let u;try{u=decodeURIComponent(new URL(req.url,'http://x').pathname);}catch(e){res.writeHead(400);return res.end();}
+ if(u.startsWith('/api/'))return api(req,res,u);
  if(u==='/health'){res.writeHead(200,{'content-type':'text/plain'});return res.end('ok '+rooms.size+' rooms');}
  if(u.endsWith('/'))u+='index.html';
  const rel=path.normalize(u).replace(/^([/\\])+/,'');
@@ -26,6 +27,56 @@ const server=http.createServer((req,res)=>{
   fs.createReadStream(f).pipe(res);
  });
 });
+
+/* ---- leaderboards, Google sign-in and cloud saves ----
+   Kept in one JSON store: on this server's disk (data/store.json), or, if UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN
+   are set, in an Upstash Redis database (survives redeploys and restarts; the disk copy does not on Render's free plan).
+   GOOGLE_CLIENT_ID turns on "sign in with Google". */
+const DATA=path.join(ROOT,'data'),STORE=path.join(DATA,'store.json');
+const UP=process.env.UPSTASH_REDIS_REST_URL,UPT=process.env.UPSTASH_REDIS_REST_TOKEN,GID=process.env.GOOGLE_CLIENT_ID||'';
+let DB={p:{},s:{}};let dirty=false;   // p: player id -> record, s: google id -> save
+async function dbLoad(){
+ try{if(UP){const r=await fetch(UP+'/get/ps_store',{headers:{Authorization:'Bearer '+UPT}});const j=await r.json();if(j&&j.result)DB=JSON.parse(j.result);}
+  else if(fs.existsSync(STORE))DB=JSON.parse(fs.readFileSync(STORE,'utf8'));}catch(e){console.log('store load failed',e.message);}
+ DB.p=DB.p||{};DB.s=DB.s||{};
+}
+async function dbSave(){if(!dirty)return;dirty=false;const txt=JSON.stringify(DB);
+ try{if(UP)await fetch(UP+'/set/ps_store',{method:'POST',headers:{Authorization:'Bearer '+UPT},body:txt});
+  else{fs.mkdirSync(DATA,{recursive:true});fs.writeFileSync(STORE+'.tmp',txt);fs.renameSync(STORE+'.tmp',STORE);}}catch(e){console.log('store save failed',e.message);dirty=true;}}
+dbLoad();setInterval(dbSave,15000);process.on('SIGTERM',()=>{dbSave().finally(()=>process.exit(0));});
+function body(req,max=200000){return new Promise((ok,no)=>{let n=0,b=[];req.on('data',c=>{n+=c.length;if(n>max){no(new Error('big'));req.destroy();}else b.push(c);});req.on('end',()=>{try{ok(JSON.parse(Buffer.concat(b).toString('utf8')||'{}'));}catch(e){no(e);}});req.on('error',no);});}
+function json(res,code,o){res.writeHead(code,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(o));}
+const TOK=new Map();   // Google ID token -> {sub,name,exp}
+async function google(token){
+ if(!GID||!token||typeof token!=='string')return null;const c=TOK.get(token);if(c&&c.exp>Date.now()/1000)return c;
+ try{const r=await fetch('https://oauth2.googleapis.com/tokeninfo?id_token='+encodeURIComponent(token));if(!r.ok)return null;const j=await r.json();
+  if(j.aud!==GID||!j.sub||+j.exp<Date.now()/1000)return null;const v={sub:j.sub,name:j.given_name||j.name||'',exp:+j.exp};TOK.set(token,v);if(TOK.size>2000)TOK.clear();return v;}catch(e){return null;}
+}
+const clean=(s,n)=>String(s||'').replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,n);
+const LAST=new Map();  // id -> last submit time (one result per 15 s)
+function boards(){
+ const all=Object.entries(DB.p).map(([id,r])=>({id,n:r.n,t:r.t,k:r.k|0,w:r.w|0,m:r.m|0,hi:r.hi|0,sh:r.sh|0,at:r.at|0}));
+ const pick=(arr,f,v)=>arr.filter(f).sort((a,b)=>v(b)-v(a)||b.at-a.at).slice(0,30).map(r=>({id:r.id,n:r.n,t:r.t,v:+v(r).toFixed(3),m:r.m}));
+ return {elim:pick(all,r=>r.k>0,r=>r.k),win:pick(all,r=>r.w>0,r=>r.w),acc:pick(all,r=>r.sh>=150,r=>r.hi/r.sh),n:all.length,at:Date.now()};
+}
+async function api(req,res,u){
+ try{
+  if(u==='/api/config')return json(res,200,{gid:GID});
+  if(u==='/api/lb'&&req.method==='GET')return json(res,200,boards());
+  if(u==='/api/lb'&&req.method==='POST'){const b=await body(req,4000);
+   let id=clean(b.id,40);const g=await google(b.token);if(g)id='g:'+g.sub;
+   if(!/^(p:[a-z0-9]{8,32}|g:\d+)$/i.test(id))return json(res,400,{e:'id'});
+   const now=Date.now();if(now-(LAST.get(id)||0)<15000)return json(res,429,{e:'slow'});LAST.set(id,now);
+   const k=Math.min(60,Math.max(0,b.k|0)),hi=Math.min(400,Math.max(0,b.hi|0)),sh=Math.min(600,Math.max(hi,b.sh|0)),w=b.w?1:0;
+   const r=DB.p[id]||(DB.p[id]={k:0,w:0,m:0,hi:0,sh:0});
+   r.n=clean(b.n,12)||'玩家';r.t=clean(b.t,8);r.k+=k;r.w+=w;r.m++;r.hi+=hi;r.sh+=sh;r.at=now;dirty=true;
+   return json(res,200,{ok:1,me:id});}
+  if(u==='/api/save'&&req.method==='POST'){const b=await body(req);const g=await google(b.token);if(!g)return json(res,401,{e:'auth'});
+   if(b.save&&typeof b.save==='object'){DB.s[g.sub]={save:b.save,at:Date.now()};dirty=true;return json(res,200,{ok:1});}
+   const s=DB.s[g.sub];return json(res,200,{save:s?s.save:null,at:s?s.at:0,name:g.name});}
+  json(res,404,{e:'no'});
+ }catch(e){json(res,400,{e:'bad'});}
+}
 
 /* ---- minimal RFC 6455 ---- */
 function frame(str){

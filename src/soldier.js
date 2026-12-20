@@ -1118,6 +1118,8 @@ class Soldier{
     return res;
    };
    GRIP_R[1]=TUNE.grY;GRIP_R[2]=TUNE.grZ;GRIP_L[1]=st.gripL?st.gripL[1]:TUNE.glY;GRIP_L[2]=st.gripL?st.gripL[2]:-.14;/* the left hand's grip differs per marker */
+   /* a vertical foregrip is held with the fingers wrapped round it (per marker: [3] = finger tilt up, [4] = finger turn toward the gun) */
+   const lfT=st.gripL&&st.gripL[3]!=null?st.gripL[3]:TUNE.lfTilt,lSd=st.gripL&&st.gripL[4]!=null?st.gripL[4]:TUNE.lSide;
    const rs=smooth(ro);
 
    /* right elbow: normal pole blended smoothly into 'down and back beside the body' while out */
@@ -1127,14 +1129,14 @@ class Soldier{
    for(let it=0;it<4;it++){
     reach(B.RightArm,B.RightForeArm,B.RightHand,GRIP_R,1,'Right',F.clone().addScaledVector(U,TUNE.rfTilt),poleR);
     if(ro>.001)break;
-    const tL=reach(B.LeftArm,B.LeftForeArm,B.LeftHand,GRIP_L,-1,'Left',F.clone().addScaledVector(U,TUNE.lfTilt).addScaledVector(Rr,TUNE.lSide)).g;
+    const tL=reach(B.LeftArm,B.LeftForeArm,B.LeftHand,GRIP_L,-1,'Left',F.clone().addScaledVector(U,lfT).addScaledVector(Rr,lSd)).g;
     const err=B.LeftHand.getWorldPosition(new THREE.Vector3()).sub(tL);
     if(err.length()<.003*k)break;
     /* after a slide always pull; otherwise only when it does not push the gun further into the body */
     const hb=(GCELL&&st.clear!==false)?this.gunHits(gun,.005*k):null,h0=hb?hb[0]+hb[1]+hb[2]:0;
     gun.position.add(err);gun.updateMatrixWorld(true);
     if(!(sliding||this.postSl>0)&&hb){const h=this.gunHits(gun,.005*k);if(h[0]+h[1]+h[2]>h0+(this.carryW>.5?TUNE.carryTol:0)){gun.position.sub(err);gun.updateMatrixWorld(true);_gi.copy(gun.matrixWorld).invert();
-     reach(B.RightArm,B.RightForeArm,B.RightHand,GRIP_R,1,'Right',F.clone().addScaledVector(U,TUNE.rfTilt),poleR);reach(B.LeftArm,B.LeftForeArm,B.LeftHand,GRIP_L,-1,'Left',F.clone().addScaledVector(U,TUNE.lfTilt).addScaledVector(Rr,TUNE.lSide));break;}}
+     reach(B.RightArm,B.RightForeArm,B.RightHand,GRIP_R,1,'Right',F.clone().addScaledVector(U,TUNE.rfTilt),poleR);reach(B.LeftArm,B.LeftForeArm,B.LeftHand,GRIP_L,-1,'Left',F.clone().addScaledVector(U,lfT).addScaledVector(Rr,lSd));break;}}
     _gi.copy(gun.matrixWorld).invert();
    }
    /* reloading (timeline in reload.js): the left hand flips the hopper lid open, takes a pod from the belt pouch, thumbs its cap
@@ -1226,7 +1228,7 @@ class Soldier{
    }else{this.leftOpen=false;pod.visible=false;PU.stream.count=0;this.podFly=null;this.podLast=null;this.podShift=undefined;if(gun&&gun.userData.lid)setLid(gun.userData.lid,0,0);}
    if(ro>.001){
     /* out: the left hand leaves the foregrip and rises open (then comes down at the side once off the field), blended by ro */
-    const gl=reach(B.LeftArm,B.LeftForeArm,B.LeftHand,GRIP_L,-1,'Left',F.clone().addScaledVector(U,TUNE.lfTilt).addScaledVector(Rr,TUNE.lSide),null,false);
+    const gl=reach(B.LeftArm,B.LeftForeArm,B.LeftHand,GRIP_L,-1,'Left',F.clone().addScaledVector(U,lfT).addScaledVector(Rr,lSd),null,false);
     const shL=B.LeftArm.getWorldPosition(new THREE.Vector3()),hf=this.hf.Left;
     const upT=shL.clone().addScaledVector(VUP,.53*k).addScaledVector(Lw,.12*k).addScaledVector(this.fW,.06*k);
     const dnT=shL.clone().addScaledVector(VUP,-.5*k).addScaledVector(Lw,.08*k).addScaledVector(this.fW,.02*k);

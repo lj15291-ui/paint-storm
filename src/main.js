@@ -5,6 +5,8 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {checkPerm} from './titles.js';
+import {lbSubmit,initBoards,lobbyTitle} from './boards.js';
 import {loadAll,streamDetail,streamGate,loadModel} from './assets.js';
 import {buildWorld,W as __W} from './world.js';
 import {initPaint} from './paint.js';
@@ -18,7 +20,7 @@ import {initSettings} from './settings.js';
 import {initTouch} from './touch.js';
 import {initNet,hostPrepare,hostStarted,matchDone,netGuestWaiting,netHosting,sendLoad} from './net.js';
 import {initInput,lock,mouse} from './input.js';
-import {audioOn} from './sound.js';
+import {audioOn,sfx} from './sound.js';
 import {initSoldierTex,setFpTilt} from './soldier.js';
 import * as PAINT from './paint.js';
 import * as INPUT from './input.js';
@@ -72,10 +74,11 @@ loadAll((g,t)=>{$('lbar').style.width=(100*g/t).toFixed(1)+'%';$('ltxt').textCon
  if(MIGRATED)setTimeout(()=>toast(`已從舊版搬來你的進度：金幣 ${MIGRATED.coins}${MIGRATED.refund?`（含舊配件退款 ${MIGRATED.refund}）`:''}、${MIGRATED.guns} 把槍、${MIGRATED.arms} 件護甲`,7000),1200);
  initLobby(scene,{onPlay:()=>netHosting()?startNet():netGuestWaiting()?toast('等房主按開戰'):start(),onResume:resume,onLobby:toLobby,qname,onQuality:q=>{try{localStorage.setItem('ps2_q2',q);}catch(e){}location.reload();}});
  /* after a match: coins, and for a story chapter its stars and the closing talk */
- G.onOver=r=>{try{document.exitPointerLock();}catch(e){}const coins=matchReward(r);
-  if(G.story)storyOver(r,info=>showResult(r,{coins,story:info}));else showResult(r,{coins});};
+ G.onOver=r=>{try{document.exitPointerLock();}catch(e){}const coins=matchReward(r),titles=checkPerm(r,{diff:G.diff,gun:gear().gun.id});lbSubmit(r);lobbyTitle();if(titles.length)sfx.title&&sfx.title();
+  if(G.story)storyOver(r,info=>showResult(r,{coins,story:info,titles}));else showResult(r,{coins,titles});};
  initShop({toast,show:g=>setShowGun(g||gear().gun),showArm:a=>setShowArmor((a||gear().arm).model),stand:setStandItem,shopping:setShopping,equip:applyGear});
  initStory({play:start});
+ initBoards({toast});
  initTutorial(scene,{onMode:m=>{G.mode=m;try{localStorage.setItem('ps2_mode',m);}catch(e){}start();},onAgain:()=>{G.mode='tut';start();},onLobby:toLobby,
   onDone:()=>{if(SAVE.tut)return 0;SAVE.tut=1;persist();addCoins(100);return 100;}});
  $('navShop').onclick=openShop;$('coinBtn').onclick=openShop;$('navStory').onclick=openStory;

@@ -4,10 +4,11 @@ import {HX,HZ} from './world.js';
 import {OBS} from './layout.js';
 import {Body,FPArms,MUZZLE,muzzleOf} from './soldier.js';
 import {collide,blocked} from './physics.js';
-import {fire,updatePaint,paintMat,TEAM_COL,resetPaint,setWind} from './paint.js';
+import {fire,updatePaint,paintMat,TEAM_COL,resetPaint,setWind,EAR} from './paint.js';
 import {keys,mouse,takeMouse,tapped,stick} from './input.js';
 import {DETAIL,loadModel,A} from './assets.js';
 import {GUNS} from './meta.js';
+import {matchTitle,killNotice} from './titles.js';
 import {sfx} from './sound.js';
 import {RL,ammoAt,ballsOut,podCount} from './reload.js';
 
@@ -115,7 +116,7 @@ export function startMatch(){tapped('ShiftLeft');tapped('ShiftRight');
  /* places on the start line, and the computer players' jobs in capture the flag (two runners per team) */
  for(const t of [0,1]){const tm=list.filter(f=>f.team===t&&!f.giant);let na=0;tm.forEach((f,k)=>{f.slot=k;f.nTeam=tm.length;if(f.ai){f.ai.role=M==='ctf'&&na<2?'att':'def';if(f.ai.role==='att')na++;}});}
  G.fighters=list;
- G.score=[0,0];G.round=1;G.inter=0;G.over=null;G.stats={elims:0,hits:0,caps:0};G.lives=LIVES;
+ G.score=[0,0];G.round=1;G.inter=0;G.over=null;G.stats={elims:0,hits:0,caps:0,heads:0,shots:0,deaths:0,streak:0,mt:''};G.lives=LIVES;
  for(const F of G.flags){flagHome(F);F.g.visible=M==='ctf';F.ring.visible=M==='ctf';}
  if(C){G.time=0;C.start&&C.start();return;}
  armBots();
@@ -126,6 +127,7 @@ export function startMatch(){tapped('ShiftLeft');tapped('ShiftRight');
    (the long-range sniper fires slow, flat, hard-hitting shots); a new pick every match */
 const BOT_GUN_W={std:.3,rapid:.2,tact:.2,heavy:.17,snp:.13};
 function armBots(){
+ INTEL[0].clear();INTEL[1].clear();
  for(const f of G.fighters){if(f.isPlayer||f.giant||f.net!=null)continue;
   let r=Math.random(),gn=GUNS[0];for(const g of GUNS){r-=BOT_GUN_W[g.id]||0;if(r<=0){gn=g;break;}}
   f.gun=gn;const put=()=>{if(f.gun===gn&&f.net==null)f.s.setGun(gn.model,gn.gripL||null);};
@@ -143,7 +145,7 @@ function spawn(f,fresh){
  if(G.mode==='giant'&&!fresh&&!f.giant)G.lives=Math.max(0,G.lives-1);
  const sg=f.team===0?1:-1;
  if(f.giant){f.x=(Math.random()-.5)*4;f.z=sg*(HZ-3.2);}
- else{const n=f.nTeam||5,gap=Math.min(4.2,38/Math.max(1,n-1));f.x=(f.slot-(n-1)/2)*gap+(Math.random()-.5)*Math.min(2.4,gap*.6);if(f.ai){f.ai.lane=null;f.ai.via=null;}f.z=sg*(HZ-2.2);}
+ else{const n=f.nTeam||5,gap=Math.min(4.2,38/Math.max(1,n-1));f.x=(f.slot-(n-1)/2)*gap+(Math.random()-.5)*Math.min(2.4,gap*.6);if(f.ai){const a=f.ai;a.lane=null;a.via=null;a.peek=false;a.hurtT=99;a.stand=0;a.goal=null;a.mode=null;}f.z=sg*(HZ-2.2);}
  f.yaw=f.team===0?0:Math.PI;f.pitch=0;
  f.maxHp=f.giant?1500:100;f.hp=f.maxHp;f.alive=true;f.vx=f.vz=0;f.cr=0;f.rt=0;f.ammo=f.isPlayer?PMAG():9999;f.inv=1.5;f.carry=null;
  f.reload=0;f.shots=0;
@@ -266,7 +268,7 @@ function onHit(ball,body,head,P){
   if(att&&att.isPlayer){sfx.hit();hitMarker();}CUSTOM[G.mode].hit(f,head,att,ball);return;}
  const R=ruleOf(G.mode);
  if(R.oneHit&&!f.giant){/* match rules: a plate stops a body hit (it breaks), any other hit is out */
-  if(!head&&f.plates>0){f.plates--;if(f.isPlayer){sfx.hurt();flashDmg();msg('護板擋下一發！剩 '+f.plates+' 片','#ffd23f',1.4);}
+  if(!head&&f.plates>0){f.plates--;if(f.ai)f.ai.hurtT=0;if(f.isPlayer){sfx.hurt();flashDmg();msg('護板擋下一發！剩 '+f.plates+' 片','#ffd23f',1.4);}
    if(f.s){const sp=f.s.paintAt(P,ball.v.clone().normalize(),paintMat(ball.team),.18);if(sp)f.splats.push(sp);}
    if(att&&att.isPlayer){sfx.hit();hitMarker();G.stats.hits++;}HOOK.hit&&HOOK.hit(f,att,P,ball,head,true);alarmed(f,att);return;}
   f.hp=0;}
@@ -278,14 +280,19 @@ function onHit(ball,body,head,P){
  HOOK.hit&&HOOK.hit(f,att,P,ball,head,false);alarmed(f,att);
  if(f.hp<=0){f.alive=false;f.rt=0;HOOK.elim&&HOOK.elim(f,att,head);
   if(G.mode==='arcade')G.score[att?att.team:1-f.team]++;
-  if(att&&att.isPlayer)G.stats.elims++;
+  if(att&&att.isPlayer)playerKill(f,head);
+  if(f.isPlayer)playerDied();
   feed(`<b style="color:${css(att?att.team:1-f.team)}">${att?att.name:'?'}</b> ${head?'爆頭':'擊中'} <b style="color:${css(f.team)}">${f.name}</b>`);
   if(f.isPlayer)msg(respawns(f)?'你被淘汰了':'你被淘汰了，觀戰中','#ff6b7a',2.4);
   checkWipe();
  }
 }
 const css=t=>t===0?'#ff6b7a':'#5cc0ff';
-export {spawn,msg,feed,bodyOf,MAG,newRound,stepPlayer,stepFlags,hud,bot,flashDmg,hitMarker,respawns,endMatch,finish,css,tname,FLAG_HOME,TIME,flagHome};
+/* your eliminations: the notice with head badges, the streak, the match titles */
+function playerKill(V,head){const s=G.stats;s.elims++;if(head)s.heads++;s.streak=(s.streak|0)+1;
+ const t=matchTitle(s.elims),nt=t&&t!==s.mt?t:'';if(nt)s.mt=t;killNotice(V.name||'',css(V.team),!!head,s.streak,nt);}
+function playerDied(){G.stats.deaths=(G.stats.deaths|0)+1;G.stats.streak=0;}
+export {playerKill,playerDied,spawn,msg,feed,bodyOf,MAG,newRound,stepPlayer,stepFlags,hud,bot,flashDmg,hitMarker,respawns,endMatch,finish,css,tname,FLAG_HOME,TIME,flagHome};
 
 /* ---------------- the player ---------------- */
 function stepPlayer(p,dt){
@@ -365,7 +372,7 @@ function stepPlayer(p,dt){
   else{/* from the muzzle, aimed so it crosses the crosshair at ~15 m (a fast long marker: at ~30 m) */
    _v.copy(muzzleOf(p.arms.gun.userData.model)).applyMatrix4(p.arms.gun.matrixWorld);
    const aim=cam.position.clone().addScaledVector(_d,GN.vel?30:15);dir=aim.sub(_v).normalize();}
-  fire(p.team,p.id,_v,dir,null,bal);HOOK.fire&&HOOK.fire(p,_v,dir,bal);heard(p);
+  fire(p.team,p.id,_v,dir,null,bal);HOOK.fire&&HOOK.fire(p,_v,dir,bal);heard(p);G.stats.shots=(G.stats.shots|0)+1;
   if(p.ammo===0){if(p.pods>0){p.pods--;p.reload=RL.T;p.rlFrom=0;p.rlFrac=0;}else msg('彈藥用完了！','#ff6b7a',2);}
  }
 }
@@ -431,6 +438,71 @@ function onCross(p){
 /* the scope picture: black round mask with a fine reticle, shown while looking through the 戰術長槍's scope */
 let _scopeOn=-1;
 function scopeView(on,z){const el=$('scope');if(!el)return;const o=on?Math.min(1,z*1.6):0;if(Math.abs(o-_scopeOn)<.01)return;_scopeOn=o;el.style.opacity=o;el.hidden=o<=0;$('cross').style.opacity=1-o;}
+/* ---- how a computer player decides where to go ----
+   Each one has a temperament (rusher / steady / anchor; a sniper plays as an anchor), and the team shares what it has seen.
+   It picks the bunker that scores best for what it is doing now: advancing, pushing when its side has more players left or
+   time is short, falling back after a plate breaks or when it faces two at once, or flanking after a long stand-off.
+   A good bunker is one between it and the opponents it knows about, not crowded by team-mates, on its lane, at a sensible
+   distance; at the bunker it stays crouched and leans out now and then to look and shoot. */
+const now=()=>performance.now()/1000;
+const INTEL=[new Map(),new Map()];
+function seen(team,e){INTEL[team].set(e.id,{x:e.x,z:e.z,t:now()});}
+const PERSONA={rush:{push:1.6,hold:[.8,2.2],peek:[.6,1.3],flank:5,rand:3},bal:{push:1,hold:[2,4.5],peek:[1,2.2],flank:7,rand:2.6},
+ anchor:{push:.45,hold:[4,8],peek:[1.4,3],flank:12,rand:2}};
+function persona(f){const r=Math.random(),k=f.gun&&f.gun.scope?'anchor':r<.3?'rush':r<.75?'bal':'anchor';return Object.assign({k},PERSONA[k]);}
+function threats(f){const out=[],T=now(),ai=f.ai;
+ if(ai.tgt&&ai.tgt.alive)out.push({x:ai.tgt.x,z:ai.tgt.z});
+ for(const [id,v] of INTEL[f.team]){if(T-v.t>6){INTEL[f.team].delete(id);continue;}const e=G.fighters.find(x=>x.id===id);if(!e||!e.alive||e===ai.tgt)continue;out.push(v);}
+ if(ai.mem)out.push(ai.mem);
+ return out.slice(0,4);}
+function peekPoint(f,ai){const g=ai.goal,o=g.o;if(!o||o.h<1.15)return {x:g.x,z:g.z};/* a low bunker: just stand up */
+ const th=threats(f)[0]||{x:g.x,z:g.z-(f.team===0?10:-10)};let dx=th.x-g.x,dz=th.z-g.z;const d=Math.hypot(dx,dz)||1;dx/=d;dz/=d;
+ const hw=Math.max(o.w||0,o.d||0,(o.r||0)*2,1.2)/2,sd=ai.pside||(ai.pside=Math.random()<.5?1:-1);
+ if(Math.random()<.3)ai.pside=-sd;
+ const px=o.x+(-dz)*sd*(hw+.55)-dx*.35,pz=o.z+dx*sd*(hw+.55)-dz*.35;
+ return Math.abs(px)<HX-1&&Math.abs(pz)<HZ-1?{x:px,z:pz}:{x:g.x,z:g.z};}
+function plan(f,dt,D){G.clk=now();
+ const ai=f.ai,P=ai.P||(ai.P=persona(f));ai.hurtT=(ai.hurtT==null?99:ai.hurtT)+dt;
+ const sg=f.team===0?1:-1,TH=threats(f),mates=G.fighters.filter(m=>m!==f&&m.alive&&m.team===f.team);
+ const foes=G.fighters.filter(e=>e.alive&&e.team!==f.team).length,lead=mates.length+1-foes;
+ const vis=ai.tgt?G.fighters.filter(e=>e.alive&&e.team!==f.team&&Math.hypot(e.x-f.x,e.z-f.z)<25&&seeing(f,e)>0).length:0;
+ let mode='adv';
+ if(ai.hurtT<2.5||vis>=3||(vis>=2&&P.k==='anchor'))mode='ret';
+ else if(lead>=2||(G.mode==='elim'&&G.time<35)||P.k==='rush'&&lead>=0&&Math.random()<.002)mode='push';
+ else if((ai.stand||0)>P.flank&&TH.length)mode='flank';
+ const arrived=ai.goal&&Math.hypot(ai.goal.x-f.x,ai.goal.z-f.z)<.6;
+ /* caught in the open by a newly seen opponent: duck to the nearest good bunker (a rusher keeps going) */
+ const caught=ai.tgt&&!arrived&&ai.goal&&!ai.goal.dive&&P.k!=='rush'&&Math.hypot(ai.goal.x-f.x,ai.goal.z-f.z)>4;
+ const need=!ai.goal||ai.goal.job||(arrived&&ai.hold<=0&&!ai.peek)||(mode==='ret'&&ai.mode!=='ret')||(mode==='flank'&&ai.mode!=='flank')||caught;
+ if(!need)return;
+ if(ai.lane==null||Math.random()<.15)ai.lane=(Math.random()*3|0)-1;
+ const lx=ai.lane*HX*.55,deep=G.mode==='ctf'&&ai.role==='def'?4:-99,list=COVER[f.team],th0=TH[0];
+ let best=null,bs=-1e9;
+ for(const c of list){
+  const d=Math.hypot(c.x-f.x,c.z-f.z);if(d<1.5||d>(caught?9:16))continue;if(sg*c.z<deep)continue;
+  const prog=sg*(f.z-c.z);let s=0;
+  if(caught)s+=-d*1.2;
+  else if(mode==='adv')s+=Math.max(-6,Math.min(9,prog))*.55*P.push-(prog<0?2:0);
+  else if(mode==='push')s+=Math.min(12,prog)*1.1;
+  else if(mode==='ret')s+=-prog*.7-(prog>0?6:0);
+  else if(mode==='flank'&&th0){const ex=th0.x-f.x,ez=th0.z-f.z,el=Math.hypot(ex,ez)||1,lat=Math.abs((c.x-f.x)*(-ez)+(c.z-f.z)*ex)/el;s+=lat*.8+Math.min(4,prog)*.3;}
+  for(const t of TH){if(blocked(t.x,t.z,c.x,c.z,1.0))s+=3;else s-=mode==='push'?2:4;
+   const mx=(f.x+c.x)/2,mz=(f.z+c.z)/2;if(!blocked(t.x,t.z,mx,mz,1.0))s-=1.5;}
+  for(const m of mates){if(m.ai&&m.ai.goal&&Math.hypot(m.ai.goal.x-c.x,m.ai.goal.z-c.z)<2.5)s-=6;else if(Math.hypot(m.x-c.x,m.z-c.z)<2)s-=3;}
+  s-=Math.abs(c.x-lx)/HX*2.2+d*.12;
+  if(ai.goal&&c.x===ai.goal.x&&c.z===ai.goal.z)s-=mode==='ret'?0:3;
+  s+=Math.random()*P.rand;
+  if(s>bs){bs=s;best=c;}}
+ if(!best){if(!ai.goal)ai.goal={x:f.x,z:f.z};ai.hold=1;return;}
+ ai.goal={x:best.x,z:best.z,o:best.o,dive:caught};ai.mode=mode;ai.peek=false;ai.pside=0;ai.stand=0;
+ ai.hold=(caught||mode==='ret'?.6:1)*(P.hold[0]+Math.random()*(P.hold[1]-P.hold[0]))*(mode==='push'?.4:1);
+ ai.peekT=P.peek[0]+Math.random()*(P.peek[1]-P.peek[0]);ai.wait=ai.hold;
+ /* a bend in the run when the straight line is in someone's view */
+ ai.via=null;const dx=best.x-f.x,dz=best.z-f.z,d=Math.hypot(dx,dz);
+ if(d>6&&!caught&&(TH.some(t=>!blocked(t.x,t.z,(f.x+best.x)/2,(f.z+best.z)/2,1))||Math.random()<.35)){
+  for(const o of [3,-3,5,-5]){const mx=(f.x+best.x)/2-dz/d*o,mz=(f.z+best.z)/2+dx/d*o;
+   if(Math.abs(mx)<HX-1.5&&Math.abs(mz)<HZ-1.5&&!blocked(f.x,f.z,mx,mz,.6)&&!TH.some(t=>!blocked(t.x,t.z,mx,mz,1))){ai.via={x:mx,z:mz};break;}}}
+}
 function stepBot(f,dt){
  const ai=f.ai,D=DIFFS[G.diff]||DIFFS[1];
  if(!f.alive){f.rt+=dt;f.vx=f.vz=0;if(respawns(f)&&f.rt>RESPAWN&&!G.over)spawn(f);return;}
@@ -452,6 +524,7 @@ function stepBot(f,dt){
    sp[e.id]=(sp[e.id]||0)+el*v;
    const d=Math.hypot(e.x-f.x,e.z-f.z);if(sp[e.id]>=D.react&&d<bd){bd=d;best=e;}}
   if(best!==ai.tgt){ai.tgt=best;if(best)ai.mem=null;}
+  if(ai.tgt)seen(f.team,ai.tgt);
  }
  if(ai.mem){ai.mem.t-=dt;if(ai.mem.t<=0)ai.mem=null;}
  /* where to go: a flag job, the giant's push, or the next cover spot */
@@ -459,7 +532,7 @@ function stepBot(f,dt){
  if(job){ai.goal={x:job.x,z:job.z,job:true};ai.wait=0;}
  else if(f.giant){if(!ai.goal||ai.goal.job||ai.wait<=0){const tg=G.fighters.filter(e=>e.team!==f.team&&e.alive);const e=tg[Math.random()*tg.length|0];
    ai.goal=e?{x:THREE.MathUtils.clamp(e.x+(Math.random()-.5)*6,-HX+2,HX-2),z:THREE.MathUtils.clamp(e.z+(f.team===0?4:-4),-HZ+2,HZ-2)}:{x:0,z:0};ai.wait=2.5+Math.random()*2;}}
- else if(!ai.goal||ai.goal.job||(ai.wait<=0&&(ai.adv||Math.random()<dt*.5))){
+ else if(ai.adv){if(!ai.goal||ai.goal.job||ai.wait<=0){
   const list=COVER[f.team],sg=f.team===0?1:-1;let cand;
   if(ai.adv){/* flag runner: the next bunkers on the way to the flag */const T=ai.adv,dn=Math.hypot(T.x-f.x,T.z-f.z),dT=c=>Math.hypot(T.x-c.x,T.z-c.z);
    cand=list.filter(c=>dT(c)<dn-2.5&&Math.hypot(c.x-f.x,c.z-f.z)<15).sort((a,b)=>dT(a)-dT(b)).slice(0,3);
@@ -476,16 +549,29 @@ function stepBot(f,dt){
   {const dx=pick.x-f.x,dz=pick.z-f.z,d=Math.hypot(dx,dz);ai.via=null;
    if(!ai.adv&&d>7&&Math.random()<.7){const o=(Math.random()-.5)*Math.min(8,d*.5),mx=(f.x+pick.x)/2-dz/d*o,mz=(f.z+pick.z)/2+dx/d*o;
     if(Math.abs(mx)<HX-1.5&&Math.abs(mz)<HZ-1.5&&!blocked(f.x,f.z,mx,mz,.6))ai.via={x:mx,z:mz};}}ai.wait=ai.adv?(f.carry?.25+Math.random()*.4:.5+Math.random()*1.1):2+Math.random()*3;
- }
+ }}
+ else plan(f,dt,D);
  /* a short sidestep when a bunker is in the way of a straight run */
  if(ai.via&&(ai.goal.job||Math.hypot(ai.via.x-f.x,ai.via.z-f.z)<1))ai.via=null;
- const W=ai.via||ai.goal;let gx=W.x-f.x,gz=W.z-f.z;
+ const W=(ai.peek&&ai.pk)||ai.via||ai.goal;let gx=W.x-f.x,gz=W.z-f.z;
  if(ai.det>0){ai.det-=dt;gx=ai.dx;gz=ai.dz;}
  const gd=Math.hypot(gx,gz);
  let vx=0,vz=0;
  const runV=(f.giant?3.6:ai.goal.job||ai.adv?5.6:ai.tgt?4.2:5.2)*(!f.giant&&f.net==null&&f.gun?f.gun.spd||1:1);
- if(gd>.4){vx=gx/gd*runV;vz=gz/gd*runV;f.cr+=(0-f.cr)*Math.min(1,8*dt);}
- else{ai.wait-=dt;f.cr+=(((f.giant||ai.goal.job||(ai.tgt&&ai.burst<=0))?0:1)-f.cr)*Math.min(1,6*dt);}
+ if(gd>.4){vx=gx/gd*runV;vz=gz/gd*runV;f.cr+=(0-f.cr)*Math.min(1,8*dt);
+  /* caught in the open by someone it can see: weave side to side while running (not when walking out to peek) */
+  if(ai.tgt&&!ai.peek&&!ai.goal.job&&ai.P&&ai.P.k!=='anchor'){const w=Math.sin((G.clk||0)*3.1+f.id*2.3)*2.2;vx+=-gz/gd*w;vz+=gx/gd*w;}}
+ else{ai.wait-=dt;ai.hold-=dt;
+  /* at cover: crouched behind it; now and then lean / step out to look and shoot, then back */
+  const low=ai.goal.o&&ai.goal.o.h<1.15;
+  const up=f.giant||ai.goal.job||ai.peek&&!low||(ai.tgt&&ai.burst>0&&low);
+  f.cr+=((up?0:1)-f.cr)*Math.min(1,6*dt);}
+ if(!f.giant&&!ai.goal.job&&!ai.adv&&ai.P){const atC=Math.hypot(ai.goal.x-f.x,ai.goal.z-f.z)<.6||ai.peek;
+  if(atC){ai.peekT-=dt;if(ai.peekT<=0){ai.peek=!ai.peek;
+    if(ai.peek){ai.pk=peekPoint(f,ai);ai.peekT=ai.tgt?1.4+Math.random()*1.6:.9+Math.random()*1.4;}
+    else ai.peekT=ai.P.peek[0]+Math.random()*(ai.P.peek[1]-ai.P.peek[0]);}
+   ai.stand=ai.tgt?0:(ai.stand||0)+dt;}
+  else{ai.peek=false;}}
  const k=Math.min(1,8*dt);f.vx+=(vx-f.vx)*k;f.vz+=(vz-f.vz)*k;
  _o.set(f.x+f.vx*dt,0,f.z+f.vz*dt);collide(_o,.38*(f.scale||1));
  if(Math.hypot(_o.x-f.x-f.vx*dt,_o.z-f.z-f.vz*dt)>.02&&gd>.4)ai.stuck=(ai.stuck||0)+dt;else ai.stuck=0;
@@ -523,8 +609,25 @@ function stepBot(f,dt){
 
 /* ---------------- HUD ---------------- */
 let fpsAcc=0,fpsN=0,infoT=0;
+/* name tags over the other real players in an online room: always for team-mates, for opponents only when in sight */
+const _tv=new THREE.Vector3(),TAGS=new Map();
+function updTags(){
+ const box=$('tags');if(!box)return;const P=G.player,cam=G.cam,W=innerWidth,H=innerHeight;const seen=new Set();
+ if(G.state==='play'&&G.net)for(const f of G.fighters){
+  if(f.isPlayer||!f.alive||(f.net==null&&!f.htag))continue;
+  const top=f.s&&f.s.S&&f.s.S.hitTop?f.s.S.hitTop:(f.y||0)+1.8*(f.scale||1);
+  const mate=f.team===P.team;if(!mate&&blocked(P.x,P.z,f.x,f.z,Math.min(top-.3,1.2)))continue;
+  _tv.set(f.x,top+.28,f.z).project(cam);if(_tv.z>1||Math.abs(_tv.x)>1.1||Math.abs(_tv.y)>1.1)continue;
+  let el=TAGS.get(f);if(!el){el=document.createElement('div');el.className='ntag';box.appendChild(el);TAGS.set(f,el);}
+  const d=Math.hypot(f.x-P.x,f.z-P.z),txt=(f.title?f.title+' · ':'')+(f.name||'');if(el.textContent!==txt)el.textContent=txt;
+  el.classList.toggle('r',f.team===0);el.classList.toggle('b',f.team===1);
+  el.style.transform=`translate(${((_tv.x+1)/2*W).toFixed(1)}px,${((1-_tv.y)/2*H).toFixed(1)}px) translate(-50%,-100%) scale(${Math.max(.7,Math.min(1.1,9/(d+3))).toFixed(2)})`;
+  el.hidden=false;seen.add(f);}
+ for(const [f,el] of TAGS)if(!seen.has(f))el.hidden=true;
+}
 function hud(dt){
  const p=G.player,M=G.mode;
+ updTags();EAR.copy(G.cam.position);
  $('sr').textContent=M==='giant'?alive(0):G.score[0];$('sb').textContent=M==='giant'?Math.max(0,Math.ceil(100*(G.fighters.find(f=>f.giant)||{hp:0}).hp/1500))+'%':G.score[1];
  const t=Math.max(0,G.time);$('clock').textContent=`${t/60|0}:${String(t%60|0).padStart(2,'0')}`;
  $('am').textContent=p.reload>0&&1-p.reload/RL.T<RL.pour[0]+RL.fall?'換彈':p.ammo;$('amx').textContent=PMAG();

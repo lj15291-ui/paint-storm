@@ -3,7 +3,8 @@
    shots they fire; the host fires those shots for real, decides every hit, and sends everyone the state 20 times a second
    with the shots, hits, outs and round events since the last one. */
 import * as THREE from 'three';
-import {G,HOOK,MODES,spawn,msg,feed,bodyOf,newRound,stepPlayer,stepFlags,hud,bot,flashDmg,hitMarker,finish,css} from './game.js';
+import {titleName,worn} from './titles.js';
+import {G,HOOK,MODES,spawn,msg,feed,bodyOf,newRound,stepPlayer,stepFlags,hud,bot,flashDmg,hitMarker,finish,css,playerKill,playerDied} from './game.js';
 import {fire,updatePaint,paintMat,resetPaint,setWind,WIND} from './paint.js';
 import {sfx} from './sound.js';
 import {RL} from './reload.js';
@@ -54,7 +55,7 @@ function onMsg(e){
  else if(m.t==='msg')recv(m.from,m.d);
 }
 /* what I look like: marker and armour, so everyone sees the right ones */
-function sendLoad(){if(!guest())return;const g=gear();send({t:'load',name:NET.name||'',gun:g.gun.model,gripL:g.gun.gripL||null,arm:g.arm.model,plates:g.arm.plates||0,dmg:g.arm.dmg||1},'host');}
+function sendLoad(){if(!guest())return;const g=gear();send({t:'load',name:NET.name||'',title:titleName(worn()),gun:g.gun.model,gripL:g.gun.gripL||null,arm:g.arm.model,plates:g.arm.plates||0,dmg:g.arm.dmg||1},'host');}
 function recv(from,d){
  if(host()){
   if(d.t==='load'){NET.loads[from]=d;loadModel(d.gun).catch(()=>{});loadModel(d.arm).catch(()=>{});info();shareCfg();}
@@ -83,11 +84,11 @@ export function hostStarted(){
  const order=NET.team==='duel'?[1]:NET.team==='vs'?[5,6,7,8,9,1,2,3,4]:[1,2,3,4,5,6,7,8,9];
  G.player.name=NET.name||'房主';
  ids.forEach((id,k)=>{const f=L[order[k]];if(!f)return;const d=NET.loads[id]||{};
-  f.net=id;f.name0=f.name0||f.name;f.name=d.name||('朋友 '+id);f.plates0=d.plates||0;f.dmgK=d.dmg||1;
+  f.net=id;f.name0=f.name0||f.name;f.name=d.name||('朋友 '+id);f.title=d.title||'';f.plates0=d.plates||0;f.dmgK=d.dmg||1;
   if(d.gun)f.s.setGun(d.gun,d.gripL);if(d.arm)f.s.setArmor(d.arm);spawn(f,true);});
  const g=G.gear||gear();
- const roster=L.map(f=>f.isPlayer?{team:f.team,slot:f.slot,n:f.nTeam,name:f.name,gun:g.gun.model,gripL:g.gun.gripL||null,arm:g.arm.model,net:0}
-  :{team:f.team,slot:f.slot,n:f.nTeam,name:f.name,gun:f.net!=null?(NET.loads[f.net]||{}).gun:f.gun&&!f.giant?f.gun.model:null,gripL:f.net!=null?(NET.loads[f.net]||{}).gripL:f.gun&&!f.giant?f.gun.gripL||null:null,arm:f.net!=null?(NET.loads[f.net]||{}).arm:null,net:f.net==null?-1:f.net});
+ const roster=L.map(f=>f.isPlayer?{team:f.team,slot:f.slot,n:f.nTeam,name:f.name,title:titleName(worn()),gun:g.gun.model,gripL:g.gun.gripL||null,arm:g.arm.model,net:0}
+  :{team:f.team,slot:f.slot,n:f.nTeam,name:f.name,title:f.net!=null?f.title||'':'',gun:f.net!=null?(NET.loads[f.net]||{}).gun:f.gun&&!f.giant?f.gun.model:null,gripL:f.net!=null?(NET.loads[f.net]||{}).gripL:f.gun&&!f.giant?f.gun.gripL||null:null,arm:f.net!=null?(NET.loads[f.net]||{}).arm:null,net:f.net==null?-1:f.net});
  for(const id of ids){const me=L.findIndex(f=>f.net===id);if(me>=0)send({t:'start',mode:G.mode,duel:G.duel,diff:G.diff,roster,me,wd:[r2(WIND.bx),r2(WIND.bz)]},id);}
  NET.fx=[];NET.ev=[];NET.inMatch=true;installHost();
 }
@@ -142,10 +143,10 @@ async function guestStart(d){
   let f;if(i===d.me){f=P;P.giant=false;P.scale=1;}
   else{f=bot(R.team,cnt[R.team]++);f.net=null;f.name0=f.name0||f.name;
    if(R.gun)f.s.setGun(R.gun,R.gripL);else f.s.setGun('mk_std',null);f.s.setArmor(R.arm||'ar_std');}
-  f.team=R.team;f.slot=R.slot;f.nTeam=R.n;f.name=R.name;f.id=i;f.inMatch=true;list.push(f);
+  f.team=R.team;f.slot=R.slot;f.nTeam=R.n;f.name=R.name;f.id=i;f.inMatch=true;f.htag=i!==d.me&&R.net!=null&&R.net>=0;f.title=R.title||'';list.push(f);
  });
  P.name=NET.name||'你';
- G.fighters=list;G.score=[0,0];G.round=1;G.inter=0;G.over=null;G.stats={elims:0,hits:0,caps:0};G.lives=15;
+ G.fighters=list;G.score=[0,0];G.round=1;G.inter=0;G.over=null;G.stats={elims:0,hits:0,caps:0,heads:0,shots:0,deaths:0,streak:0,mt:''};G.lives=15;
  for(const F of G.flags){F.state='home';F.carrier=null;F.g.visible=G.mode==='ctf';F.ring.visible=G.mode==='ctf';}
  NET.me=d.me;NET.snap=null;NET.shots=[];NET.inMatch=true;NET.overT=0;
  installGuest();newRound();
@@ -177,7 +178,7 @@ function event(e){
   else if(V.s){V.hp=e.hp;const sp=V.s.paintAt(new THREE.Vector3(...e.p),new THREE.Vector3(...e.d),paintMat(e.tm),(e.h?.13:.18)*(V.scale||1));if(sp)V.splats.push(sp);}
   if(A===P){sfx.hit();hitMarker();G.stats.hits++;}}
  else if(e.k==='e'){if(!V)return;V.alive=false;V.rt=0;V.hp=0;
-  if(A===P)G.stats.elims++;
+  if(A===P)playerKill(V,e.h);if(V===P)playerDied();
   if(V===P)msg(G.mode==='arcade'?'你被淘汰了':'你被淘汰了，觀戰中','#ff6b7a',2.4);}
  else if(e.k==='f')feed(e.html,e.col||undefined,true);
  else if(e.k==='r'){G.round=e.n;if(e.n>1)newRound();}
@@ -216,7 +217,7 @@ export function matchDone(){
  if(host()&&NET.inMatch)send({t:'lobby'});
  NET.inMatch=false;
  for(const k of Object.keys(HOOK))delete HOOK[k];
- for(const f of G.fighters){if(f.isPlayer)continue;if(f.name0){f.name=f.name0;}if(f.net!=null||G.net&&G.net.guest){f.s.setGun('mk_std',null);f.s.setArmor('ar_std');}f.net=null;f.plates0=0;f.dmgK=1;}
+ for(const f of G.fighters){if(f.isPlayer)continue;if(f.name0){f.name=f.name0;}if(f.net!=null||G.net&&G.net.guest){f.s.setGun('mk_std',null);f.s.setArmor('ar_std');}f.net=null;f.htag=false;f.title='';f.plates0=0;f.dmgK=1;}
  if(G.player)G.player.name='你';
  G.net=null;G.duel=false;
 }

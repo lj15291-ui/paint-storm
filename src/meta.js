@@ -4,15 +4,15 @@ const KEY='ps2_save',DAILY=[50,60,70,80,100,120,200];
 export const GUNS=[
  {id:'std',model:'mk_std',name:'標準款',price:0,rof:1,spr:1,mag:75,spd:1,desc:'比賽標準槍，各項均衡，新手最好上手。'},
  {id:'rapid',model:'mk_rapid',name:'霓虹速射',price:600,rof:1.35,spr:1.12,mag:90,spd:1,desc:'電子扳機加大彈斗：射速 +35%、彈匣 90 發，但準度 -12%。'},
- {id:'tact',model:'mk_tact',name:'戰術長槍',price:800,gripL:[0,-.17,-.35],rof:1.15,spr:.75,mag:80,spd:.95,desc:'突擊型：長槍管加槍托，射速 +15%、準度 +25%、彈匣 80 發，移動 -5%。中距離最好用。'},
- {id:'snp',model:'mk_snp',name:'長距狙擊槍',price:1200,gripL:[0,-.164,-.057],rof:.32,spr:.35,mag:40,spd:.88,scope:4,vel:1.6,drop:.4,dmg:1.8,desc:'狙擊型：按住右鍵（手機按瞄準）開鏡放大 4 倍，子彈幾乎不偏、飛最快最遠，一發傷害 +80%。但射速很慢、彈斗 40 發、移動 -12%。'},
- {id:'heavy',model:'mk_heavy',name:'重裝雙瓶',price:500,gripL:[0,-.149,-.25],rof:1.2,spr:1.25,mag:100,spd:.88,desc:'雙氣瓶加大彈斗：100 發、射速 +20%，但準度 -25%、移動 -12%。'}];
+ {id:'tact',model:'mk_tact',name:'戰術長槍',price:800,gripL:[0,-.17,-.35,-.3,.3],rof:1.15,spr:.75,mag:80,spd:.95,desc:'突擊型：長槍管加槍托，射速 +15%、準度 +25%、彈匣 80 發，移動 -5%。中距離最好用。'},
+ {id:'snp',model:'mk_snp',name:'長距狙擊槍',price:1200,gripL:[0,-.164,-.057,-.3,.3],rof:.32,spr:.35,mag:40,spd:.88,scope:4,vel:1.6,drop:.4,dmg:1.8,desc:'狙擊型：按住右鍵（手機按瞄準）開鏡放大 4 倍，子彈幾乎不偏、飛最快最遠，一發傷害 +80%。但射速很慢、彈斗 40 發、移動 -12%。'},
+ {id:'heavy',model:'mk_heavy',name:'重裝雙瓶',price:500,gripL:[0,-.149,-.25,-.3,.3],rof:1.2,spr:1.25,mag:100,spd:.88,desc:'雙氣瓶加大彈斗：100 發、射速 +20%，但準度 -25%、移動 -12%。'}];
 export const ARMORS=[
  {id:'std',model:'ar_std',plates:0,name:'標準戰術背心',price:0,dmg:1,spd:1,desc:'比賽用的基本背心，各項均衡。'},
  {id:'lite',model:'ar_lite',plates:0,name:'輕便胸帶',price:400,dmg:1.15,spd:1.12,desc:'只有背帶和彈管袋：移動 +12%，但被打中時多受 15% 傷害。適合跑位繞側翼。'},
  {id:'plate',model:'ar_plate',plates:1,name:'複合護板背心',price:600,dmg:.85,spd:.94,desc:'前胸裝護板：受到的傷害 -15%，移動 -6%。比賽規則（淘汰賽、奪旗賽）：護板可擋 1 發。'},
  {id:'heavy',model:'ar_heavy',plates:2,name:'重裝突擊護甲',price:900,dmg:.72,spd:.85,desc:'全身護板加肩甲：受到的傷害 -28%，但移動 -15%。比賽規則（淘汰賽、奪旗賽）：護板可擋 2 發。'}];
-const def=()=>({v:1,coins:300,own:{gun:['std'],arm:['std']},eq:{gun:'std',arm:'std'},login:{last:'',streak:0},story:{c:0,s:[0,0,0]},tut:0,st:{m:0,w:0,k:0}});
+const def=()=>({v:1,coins:300,own:{gun:['std'],arm:['std']},eq:{gun:'std',arm:'std'},login:{last:'',streak:0},story:{c:0,s:[0,0,0]},tut:0,st:{m:0,w:0,k:0,h:0},titles:[],title:''});
 export let SAVE=def();
 try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.v===1){const d=def();SAVE=Object.assign(d,j);SAVE.own=Object.assign(d.own,j.own);SAVE.eq=Object.assign(def().eq,j.eq);SAVE.login=Object.assign(def().login,j.login);SAVE.story=Object.assign(def().story,j.story);SAVE.st=Object.assign(def().st,j.st);}}catch(e){SAVE=def();}
 /* progress from the old version (v1.x, saved as pb_save1 on the same site) comes across once: coins, markers and vests,
@@ -39,6 +39,8 @@ try{
  }
 }catch(e){}
 if(!GUNS.some(g=>g.id===SAVE.eq.gun))SAVE.eq.gun='std';if(!ARMORS.some(a=>a.id===SAVE.eq.arm))SAVE.eq.arm='std';
+/* progress from the cloud (signed in with Google) replaces this browser's, field by field */
+export function replaceSave(o){if(!o||typeof o!=='object'||o.v!==1)return false;const d=def();for(const k of Object.keys(SAVE))delete SAVE[k];Object.assign(SAVE,d,o);SAVE.own=Object.assign(d.own,o.own);SAVE.eq=Object.assign(def().eq,o.eq);SAVE.st=Object.assign(def().st,o.st);persist();return true;}
 export function persist(){try{localStorage.setItem(KEY,JSON.stringify(SAVE));}catch(e){}}
 const coinListeners=[];export function onCoins(fn){coinListeners.push(fn);fn(SAVE.coins);}
 export function addCoins(n){SAVE.coins=Math.max(0,Math.round(SAVE.coins+n));persist();for(const fn of coinListeners)fn(SAVE.coins);}
@@ -61,6 +63,6 @@ export function matchReward(r){
  if(r.stats.elims)rows.push([`淘汰 ${r.stats.elims} 人`,r.stats.elims*5]);
  if(r.stats.caps)rows.push([`奪旗 ${r.stats.caps} 次`,r.stats.caps*10]);
  const total=rows.reduce((a,b)=>a+b[1],0);
- SAVE.st.m++;if(r.win>0)SAVE.st.w++;SAVE.st.k+=r.stats.elims;addCoins(total);
+ SAVE.st.m++;if(r.win>0)SAVE.st.w++;SAVE.st.k+=r.stats.elims;SAVE.st.h=(SAVE.st.h|0)+(r.stats.heads|0);addCoins(total);
  return {rows,total};
 }

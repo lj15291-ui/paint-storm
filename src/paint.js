@@ -1,11 +1,14 @@
 /* paintballs: flight with drop and drag, hits on bodies / bunkers / floor / boards, paint splats that wrap onto the bunker shapes */
 import * as THREE from 'three';
+import {sfx} from './sound.js';
 import {DecalGeometry} from 'three/addons/geometries/DecalGeometry.js';
 import {W,HX,HZ,HALL} from './world.js';
 
 export const BALL_V=85,GRAV=7.5,DRAG=.28;
 /* wind (m/s, world x/z): pushes every ball sideways while it flies (light balls drift more; a marker's g scales it like drop),
    gusting +-35% around the match's wind */
+/* where the listener is (the camera), for the sound of balls bursting nearby */
+export const EAR=new THREE.Vector3();
 export const WIND={x:0,z:0,bx:0,bz:0,t:0};const WK=1.15;
 export function setWind(x,z){WIND.bx=WIND.x=x;WIND.bz=WIND.z=z;WIND.t=0;}
 export const TEAM_COL=[0xff2a86,0x1fc4ff];/* fluorescent pink-red and sky blue: they stand out on the red, blue, yellow and orange bunkers */
@@ -74,7 +77,7 @@ export function updatePaint(dt,bodies,onHit){
   if(hit){
    const P=_p0.clone().addScaledVector(_d,best);
    if(hit.kind==='body')onHit&&onHit(b,hit.body,hit.head,P);
-   else splat(b.team,hit,P,_d);
+   else{splat(b.team,hit,P,_d);const dd=EAR.distanceTo(P);if(dd<25)sfx.splat(Math.min(1,2.2/(dd+1.2)));}
    scene.remove(b.m);balls.splice(i,1);continue;
   }
   if(b.t>3||b.p.y<-1){scene.remove(b.m);balls.splice(i,1);continue;}
