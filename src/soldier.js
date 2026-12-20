@@ -330,8 +330,10 @@ let _capMat=null,_capMatFP=null,_holeMat=null,_holeMatFP=null;
 const capMat=fp=>{const mk=()=>new THREE.MeshStandardMaterial({color:0x1c1e23,roughness:.45,metalness:.25});if(fp){if(!_capMatFP){_capMatFP=mk();vmDepthM(_capMatFP);}return _capMatFP;}return _capMat||(_capMat=mk());};
 const holeMat=fp=>{const mk=()=>new THREE.MeshStandardMaterial({color:0x050506,roughness:1});if(fp){if(!_holeMatFP){_holeMatFP=mk();vmDepthM(_holeMatFP);}return _holeMatFP;}return _holeMat||(_holeMat=mk());};
 function makeCapLid(inner,L,fp){
- inner.updateMatrix();const toIn=inner.matrix.clone().invert(),P=(x,y,z)=>new THREE.Vector3(x,y,z).applyMatrix4(toIn);
+ inner.updateMatrix();const P=(x,y,z)=>new THREE.Vector3(x,y,z);
  const r=L.r,cm=capMat(fp),grp=new THREE.Group();grp.userData.isLid=true;
+ /* the group undoes the model node's own scale / offset, so everything here is in the marker's model space (as the LID numbers are) */
+ inner.matrix.clone().invert().decompose(grp.position,grp.quaternion,grp.scale);
  const collar=new THREE.Mesh(new THREE.CylinderGeometry(r*1.1,r*1.22,L.y1-L.y0,28,1,false),cm);collar.position.copy(P(L.cx,(L.y0+L.y1)/2,L.cz));
  const hole=new THREE.Mesh(new THREE.CircleGeometry(r*.8,28),holeMat(fp));hole.rotation.x=-Math.PI/2;hole.position.copy(P(L.cx,L.y1+.0006,L.cz));
  /* hinge block at the front of the collar */
@@ -1642,7 +1644,7 @@ export class FPArms{
  }
  setVisible(v){this.root.visible=v;this.gun.visible=v;}
  /* the detail of the marker in hand arrives later: sharp baked normals, the dense mesh, a 4096 colour map */
- hook(model){const gm=[];this.gun.userData.inner.traverse(o=>{if(o.isMesh)gm.push(o);});const cur=()=>this.gun.userData.model===model;
+ hook(model){const gm=[];this.gun.userData.inner.traverse(o=>{if(o.isMesh&&!o.userData.isLid)gm.push(o);});const cur=()=>this.gun.userData.model===model;
   onHD(model+':osn',t=>{if(!cur())return;for(const o of gm){o.material.normalMap=t;o.material.needsUpdate=true;}});
   onHD(model+':base',t=>{if(!cur())return;for(const o of gm){o.material.map=t;o.material.needsUpdate=true;}});
   onHD(model,hd=>{if(!cur())return;for(const o of gm){o.geometry=hd.geometry;o.position.copy(hd.position);o.quaternion.copy(hd.quaternion);o.scale.copy(hd.scale);}
