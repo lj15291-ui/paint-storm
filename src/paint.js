@@ -4,6 +4,10 @@ import {DecalGeometry} from 'three/addons/geometries/DecalGeometry.js';
 import {W,HX,HZ,HALL} from './world.js';
 
 export const BALL_V=85,GRAV=7.5,DRAG=.28;
+/* wind (m/s, world x/z): pushes every ball sideways while it flies (light balls drift more; a marker's g scales it like drop),
+   gusting +-35% around the match's wind */
+export const WIND={x:0,z:0,bx:0,bz:0,t:0};const WK=1.15;
+export function setWind(x,z){WIND.bx=WIND.x=x;WIND.bz=WIND.z=z;WIND.t=0;}
 export const TEAM_COL=[0xff2a86,0x1fc4ff];/* fluorescent pink-red and sky blue: they stand out on the red, blue, yellow and orange bunkers */
 const balls=[],decals=[],MAXD=220;
 let scene,ballMesh,splatTex=[],decalMats=[[],[]],flatMats=[[],[]];
@@ -40,10 +44,11 @@ const _v1=new THREE.Vector3(),_v2=new THREE.Vector3(),_p0=new THREE.Vector3(),_d
 
 /* bodies: [{team, alive, capsule: (a,b,r), head: (c,r)}] given by the game every frame; returns hit events */
 export function updatePaint(dt,bodies,onHit){
+ WIND.t+=dt;{const f=1+.25*Math.sin(WIND.t*.6)+.1*Math.sin(WIND.t*2.1);WIND.x=WIND.bx*f;WIND.z=WIND.bz*f;}
  for(let i=balls.length-1;i>=0;i--){
   const b=balls[i];b.t+=dt;
   _p0.copy(b.p);
-  b.v.multiplyScalar(1-DRAG*b.g*dt);b.v.y-=GRAV*b.g*dt;
+  b.v.multiplyScalar(1-DRAG*b.g*dt);b.v.y-=GRAV*b.g*dt;b.v.x+=WIND.x*WK*b.g*dt;b.v.z+=WIND.z*WK*b.g*dt;
   b.p.addScaledVector(b.v,dt);
   _d.subVectors(b.p,_p0);const len=_d.length();_d.divideScalar(len||1);
   let best=len,hit=null;

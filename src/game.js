@@ -4,7 +4,7 @@ import {HX,HZ} from './world.js';
 import {OBS} from './layout.js';
 import {Body,FPArms,MUZZLE,muzzleOf} from './soldier.js';
 import {collide,blocked} from './physics.js';
-import {fire,updatePaint,paintMat,TEAM_COL,resetPaint} from './paint.js';
+import {fire,updatePaint,paintMat,TEAM_COL,resetPaint,setWind,WIND} from './paint.js';
 import {keys,mouse,takeMouse,tapped,stick} from './input.js';
 import {DETAIL} from './assets.js';
 import {sfx} from './sound.js';
@@ -98,6 +98,8 @@ function flagHome(F){F.state='home';F.carrier=null;F.pos.copy(FLAG_HOME[F.team])
 export function startMatch(){tapped('ShiftLeft');tapped('ShiftRight');
  resetPaint();
  const P=G.player,M=G.mode;
+ /* a new wind every match: calm to fresh (0-4 m/s), any direction; none in the tutorial */
+ {const calm=M==='tut'||M==='tutorial'||document.body.classList.contains('tutm'),sp=calm?0:Math.random()*4,a=Math.random()*Math.PI*2;setWind(Math.cos(a)*sp,Math.sin(a)*sp);}
  for(const b of [...POOL[0],...POOL[1],GIANT_BOT])if(b){b.inMatch=false;b.s.setVisible(false);}
  P.team=0;P.giant=false;P.scale=1;
  const list=[P];
@@ -130,7 +132,7 @@ function spawn(f,fresh){
  if(G.mode==='giant'&&!fresh&&!f.giant)G.lives=Math.max(0,G.lives-1);
  const sg=f.team===0?1:-1;
  if(f.giant){f.x=(Math.random()-.5)*4;f.z=sg*(HZ-3.2);}
- else{const n=f.nTeam||5,gap=Math.min(4.2,38/Math.max(1,n-1));f.x=(f.slot-(n-1)/2)*gap+(Math.random()-.5)*.6;f.z=sg*(HZ-2.2);}
+ else{const n=f.nTeam||5,gap=Math.min(4.2,38/Math.max(1,n-1));f.x=(f.slot-(n-1)/2)*gap+(Math.random()-.5)*Math.min(2.4,gap*.6);if(f.ai){f.ai.lane=null;f.ai.via=null;}f.z=sg*(HZ-2.2);}
  f.yaw=f.team===0?0:Math.PI;f.pitch=0;
  f.maxHp=f.giant?1500:100;f.hp=f.maxHp;f.alive=true;f.vx=f.vz=0;f.cr=0;f.rt=0;f.ammo=f.isPlayer?PMAG():9999;f.inv=1.5;f.carry=null;
  f.reload=0;f.shots=0;
@@ -454,11 +456,19 @@ function stepBot(f,dt){
   else{/* push forward a bit each time; defenders in capture the flag stay on their own half */
    const deep=G.mode==='ctf'&&ai.role==='def'?4:-4;
    cand=list.filter(c=>sg*c.z>sg*f.z-14&&sg*c.z<sg*f.z+2&&sg*c.z>deep);if(!cand.length)cand=list;}
-  const pick=cand[Math.random()*cand.length|0];
-  ai.goal={x:pick.x,z:pick.z};ai.wait=ai.adv?(f.carry?.25+Math.random()*.4:.5+Math.random()*1.1):2+Math.random()*3;
+  /* each bot favours a lane (left / middle / right, re-picked now and then) so they spread out and take different ways each life */
+  if(ai.lane==null||Math.random()<.12)ai.lane=(Math.random()*3|0)-1;
+  const lx=ai.lane*HX*.55;let tw=0;const wts=cand.map(c=>{const w=Math.exp(-((c.x-lx)**2)/72)+.12;tw+=w;return w;});
+  let r=Math.random()*tw,pick=cand[cand.length-1];for(let i=0;i<cand.length;i++){r-=wts[i];if(r<=0){pick=cand[i];break;}}
+  ai.goal={x:pick.x,z:pick.z};
+  /* a bend in the run: on longer moves go by a point off to one side of the straight line first */
+  {const dx=pick.x-f.x,dz=pick.z-f.z,d=Math.hypot(dx,dz);ai.via=null;
+   if(!ai.adv&&d>7&&Math.random()<.7){const o=(Math.random()-.5)*Math.min(8,d*.5),mx=(f.x+pick.x)/2-dz/d*o,mz=(f.z+pick.z)/2+dx/d*o;
+    if(Math.abs(mx)<HX-1.5&&Math.abs(mz)<HZ-1.5&&!blocked(f.x,f.z,mx,mz,.6))ai.via={x:mx,z:mz};}}ai.wait=ai.adv?(f.carry?.25+Math.random()*.4:.5+Math.random()*1.1):2+Math.random()*3;
  }
  /* a short sidestep when a bunker is in the way of a straight run */
- let gx=ai.goal.x-f.x,gz=ai.goal.z-f.z;
+ if(ai.via&&(ai.goal.job||Math.hypot(ai.via.x-f.x,ai.via.z-f.z)<1))ai.via=null;
+ const W=ai.via||ai.goal;let gx=W.x-f.x,gz=W.z-f.z;
  if(ai.det>0){ai.det-=dt;gx=ai.dx;gz=ai.dz;}
  const gd=Math.hypot(gx,gz);
  let vx=0,vz=0;
@@ -468,7 +478,7 @@ function stepBot(f,dt){
  const k=Math.min(1,8*dt);f.vx+=(vx-f.vx)*k;f.vz+=(vz-f.vz)*k;
  _o.set(f.x+f.vx*dt,0,f.z+f.vz*dt);collide(_o,.38*(f.scale||1));
  if(Math.hypot(_o.x-f.x-f.vx*dt,_o.z-f.z-f.vz*dt)>.02&&gd>.4)ai.stuck=(ai.stuck||0)+dt;else ai.stuck=0;
- if(ai.stuck>.5){ai.stuck=0;if(ai.goal.job||f.giant){/* step around the bunker */const sx=-gz/gd,sz=gx/gd,sd=Math.random()<.5?1:-1;ai.dx=sx*sd*3+gx/gd;ai.dz=sz*sd*3+gz/gd;ai.det=.7;}else ai.goal=null;}
+ if(ai.stuck>.5){ai.stuck=0;if(ai.goal.job||f.giant){/* step around the bunker */const sx=-gz/gd,sz=gx/gd,sd=Math.random()<.5?1:-1;ai.dx=sx*sd*3+gx/gd;ai.dz=sz*sd*3+gz/gd;ai.det=.7;}else{ai.goal=null;ai.via=null;}}
  f.x=_o.x;f.z=_o.z;
  if(!ai.goal){f.aiming=false;return;}
  /* face: target if any, else where we run */
@@ -503,6 +513,9 @@ function stepBot(f,dt){
 let fpsAcc=0,fpsN=0,infoT=0;
 function hud(dt){
  const p=G.player,M=G.mode;
+ {const el=$('wind');if(el){const sp=Math.hypot(WIND.x,WIND.z);el.hidden=sp<.05;
+   if(sp>=.05){/* arrow: where the wind blows to, seen from your view (up = straight ahead) */const fx=-Math.sin(p.yaw),fz=-Math.cos(p.yaw),rx=Math.cos(p.yaw),rz=-Math.sin(p.yaw);
+    const a=Math.atan2(WIND.x*rx+WIND.z*rz,WIND.x*fx+WIND.z*fz);$('windA').style.transform=`rotate(${a}rad)`;$('windV').textContent=sp.toFixed(1);}}}
  $('sr').textContent=M==='giant'?alive(0):G.score[0];$('sb').textContent=M==='giant'?Math.max(0,Math.ceil(100*(G.fighters.find(f=>f.giant)||{hp:0}).hp/1500))+'%':G.score[1];
  const t=Math.max(0,G.time);$('clock').textContent=`${t/60|0}:${String(t%60|0).padStart(2,'0')}`;
  $('am').textContent=p.reload>0&&1-p.reload/RL.T<RL.pour[0]+RL.fall?'換彈':p.ammo;$('amx').textContent=PMAG();

@@ -1211,7 +1211,7 @@ class Soldier{
    /* fingers close one joint at a time and stop when they touch the grip; right index stays straight off the trigger unless aiming */
    if(GCELL&&st.fing!==false){/* the grip is solved every 6th frame and reused in between (the hand does not move on the grip), unless reloading / one hand off */
     const fkey=(gun.userData.model||'')+'|'+(a>.5?1:0),canC=rlw<.01&&ro<.01&&!this.podGrip;this.fcN=(this.fcN||0)+1;
-    if(canC&&this.fc&&this.fc.key===fkey&&this.fcN%6){for(const c of this.fc.q)c[0].quaternion.copy(c[1]);}else{const sc=gun.scale.x,e=_gi.elements,rr=.009*k/sc,tp=new THREE.Vector3();
+    if(!window.__noFC&&canC&&this.fc&&this.fc.key===fkey&&this.fcN%6){for(const c of this.fc.q)c[0].quaternion.copy(c[1]);}else{const sc=gun.scale.x,e=_gi.elements,rr=.009*k/sc,tp=new THREE.Vector3();
     const PG=this.podGrip,_pv=new THREE.Vector3(),fr=.009*k;
     const inPod=p=>{_pv.copy(p).sub(PG.c);const h=_pv.dot(PG.ax);if(Math.abs(h)>PG.hl)return false;_pv.addScaledVector(PG.ax,-h);return _pv.length()<PG.r+fr;};
     const inG=p=>(PG&&inPod(p))||inGun(e[0]*p.x+e[4]*p.y+e[8]*p.z+e[12],e[1]*p.x+e[5]*p.y+e[9]*p.z+e[13],e[2]*p.x+e[6]*p.y+e[10]*p.z+e[14],rr);
@@ -1397,7 +1397,7 @@ const _ray=new THREE.Ray(),_ln=new THREE.Line3(),_wv=new THREE.Vector3(),_ow=new
 const _mW=new THREE.Matrix4(),_mG=new THREE.Matrix4();
 const RELOAD_T=RL.T,_qr=new THREE.Quaternion(),_qc=new THREE.Quaternion(),_qg=new THREE.Quaternion(),_qdl=new THREE.Quaternion(),_vp=new THREE.Vector3(),_qTilt=new THREE.Quaternion().setFromEuler(new THREE.Euler(.03,.18,0,'YXZ'));
 /* first person while reloading: the marker turned so you look down into the hopper (camera space offsets, turn in rad) */
-const RL_VIEW={rx:.22,ry:0,rz:.5,dy:-.015,dz:.02,mx:.42,my:.6};/* turn (rad); hopper nudge (m); how far from the middle it may sit (share of the half screen) */
+const RL_VIEW={rx:.22,ry:0,rz:.5,dy:-.06,dz:-.16,mx:.42,my:.6};/* turn (rad); hopper nudge (m); how far from the middle it may sit (share of the half screen) */
 export function setFpTilt(x,y,z){_qTilt.setFromEuler(new THREE.Euler(x,y,z||0,'YXZ'));}
 function ownFrame(root,gun,x,z,ry,fn){
  /* the marker is still where the last frame put it in the world: bring it into the body's own frame first, or a marker the hands

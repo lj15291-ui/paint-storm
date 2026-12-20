@@ -4,7 +4,7 @@
    with the shots, hits, outs and round events since the last one. */
 import * as THREE from 'three';
 import {G,HOOK,MODES,spawn,msg,feed,bodyOf,newRound,stepPlayer,stepFlags,hud,bot,flashDmg,hitMarker,finish,css} from './game.js';
-import {fire,updatePaint,paintMat,resetPaint} from './paint.js';
+import {fire,updatePaint,paintMat,resetPaint,setWind,WIND} from './paint.js';
 import {sfx} from './sound.js';
 import {RL} from './reload.js';
 import {loadModel} from './assets.js';
@@ -88,7 +88,7 @@ export function hostStarted(){
  const g=G.gear||gear();
  const roster=L.map(f=>f.isPlayer?{team:f.team,slot:f.slot,n:f.nTeam,name:f.name,gun:g.gun.model,gripL:g.gun.gripL||null,arm:g.arm.model,net:0}
   :{team:f.team,slot:f.slot,n:f.nTeam,name:f.name,gun:f.net!=null?(NET.loads[f.net]||{}).gun:null,gripL:f.net!=null?(NET.loads[f.net]||{}).gripL:null,arm:f.net!=null?(NET.loads[f.net]||{}).arm:null,net:f.net==null?-1:f.net});
- for(const id of ids){const me=L.findIndex(f=>f.net===id);if(me>=0)send({t:'start',mode:G.mode,duel:G.duel,diff:G.diff,roster,me},id);}
+ for(const id of ids){const me=L.findIndex(f=>f.net===id);if(me>=0)send({t:'start',mode:G.mode,duel:G.duel,diff:G.diff,roster,me,wd:[r2(WIND.bx),r2(WIND.bz)]},id);}
  NET.fx=[];NET.ev=[];NET.inMatch=true;installHost();
 }
 function installHost(){
@@ -134,6 +134,7 @@ async function guestStart(d){
  const ps=[];for(const R of d.roster){if(R.gun)ps.push(loadModel(R.gun).catch(()=>{}));if(R.arm)ps.push(loadModel(R.arm).catch(()=>{}));}
  await Promise.all(ps);
  resetPaint();
+ if(d.wd)setWind(d.wd[0],d.wd[1]);else setWind(0,0);
  G.mode=d.mode;G.duel=!!d.duel;G.diff=d.diff;G.net={guest:true};G.gear=gear();
  /* my own fighter is where the host put me; everyone else is a body that follows the host */
  const P=G.player,list=[],cnt=[0,0];
