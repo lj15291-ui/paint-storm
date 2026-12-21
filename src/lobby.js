@@ -174,9 +174,10 @@ export function showResult(r,ex={}){
  /* coins: the match, plus a story chapter's stars */
  const rows=(ex.coins?ex.coins.rows:[]).slice();if(ex.story&&ex.story.gain)rows.push([`故事獎勵 ${'★'.repeat(ex.story.stars)}`,ex.story.gain]);
  const tot=rows.reduce((a,b)=>a+b[1],0);
- $('resC').innerHTML=rows.length?rows.map(([k,v])=>`<div class="row2"><span>${k}</span><span class="c">+${v}</span></div>`).join('')+`<div class="row2 tot"><span>這場獲得</span><span class="c">+${tot}</span></div>`:'';
+ $('resC').innerHTML=ex.friendly?`<div class="row2"><span>友誼賽：雙方都有真人，不計金幣、稱號和排行榜</span></div>`:rows.length?rows.map(([k,v])=>`<div class="row2"><span>${k}</span><span class="c">+${v}</span></div>`).join('')+`<div class="row2 tot"><span>這場獲得</span><span class="c">+${tot}</span></div>`:'';
  if(ex.titles&&ex.titles.length)$('resC').innerHTML+=ex.titles.map(t=>`<div class="row2 ttl"><span>獲得永久稱號 <b>${t.n}</b></span><span>${t.d}</span></div>`).join('');
  if(r.stats.mt)$('resS').innerHTML+=`<div class="res-mt">本場稱號 <b>${r.stats.mt}</b></div>`;
+ if(r.learnN)$('resS').innerHTML+=`<div class="res-ai">電腦從這場學到了一些大家的打法（已經看過 ${r.learnN} 場）</div>`;
  const st=ex.story;$('resStory').hidden=!st;
  if(st)$('resStory').innerHTML=r.win>0?`<div class="st">${'★'.repeat(st.stars)}${'☆'.repeat(2-st.stars)}</div>${st.stars<2?`淘汰 ${st.goal} 人以上可以拿第二顆星`:'兩顆星全拿！'}`:'再挑戰一次就能過關';
  $('resNext').hidden=!(st&&st.next!=null);$('again').textContent=st?(r.win>0?'再挑戰':'再試一次'):'再來一局';

@@ -20,6 +20,17 @@ export const PERM=[
  {id:'king',n:'漆彈之王',d:'一場淘汰 12 人',ok:r=>r.stats.elims>=12},
  {id:'snp10',n:'狙擊之神',d:'用長距狙擊槍一場淘汰 10 人',ok:(r,c)=>c.gun==='snp'&&r.stats.elims>=10},
  {id:'hell20',n:'地獄屠夫',d:'地獄難度一場淘汰 20 人',ok:(r,c)=>c.diff===2&&r.stats.elims>=20},
+ /* the hard ones */
+ {id:'hs10',n:'爆頭狂人',d:'一場爆頭 10 次',hard:1,ok:r=>(r.stats.heads|0)>=10},
+ {id:'cap3',n:'奪旗大師',d:'一場奪旗賽自己奪旗 3 次',hard:1,ok:r=>r.mode==='ctf'&&(r.stats.caps|0)>=3},
+ {id:'clutch',n:'絕地翻盤',d:'隊上只剩你、對面還有 3 人以上時，贏下那個回合',hard:1,ok:r=>(r.stats.clutch|0)>=1},
+ {id:'ace',n:'一人團滅',d:'一個回合裡，一個人淘汰對面整隊（5 人以上）',hard:1,ok:r=>(r.stats.ace|0)>=1},
+ {id:'st10',n:'殺戮機器',d:'不被淘汰，連續淘汰 10 人',hard:1,ok:r=>(r.stats.best|0)>=10},
+ {id:'perfect',n:'完美演出',d:'地獄難度淘汰賽 3:0 獲勝，而且一次都沒被淘汰',hard:1,ok:(r,c)=>c.diff===2&&r.mode==='elim'&&r.win>0&&r.score[c.team]>=3&&!r.score[1-c.team]&&!(r.stats.deaths|0)},
+ {id:'giantH',n:'巨人終結者',d:'地獄難度當巨人，打贏 10 個人',hard:1,ok:(r,c)=>c.diff===2&&r.mode==='giant'&&c.side==='giant'&&r.win>0},
+ {id:'hs300',n:'爆頭之神',d:'累積爆頭 300 次',hard:1,ok:(r,c,S)=>(S.h|0)>=300},
+ {id:'w100',n:'百戰百勝',d:'累積勝利 100 場',hard:1,ok:(r,c,S)=>S.w>=100},
+ {id:'k1000',n:'千人斬',d:'累積淘汰 1000 人',hard:1,ok:(r,c,S)=>S.k>=1000},
 ];
 export const titleName=id=>{const t=PERM.find(x=>x.id===id);return t?t.n:'';};
 export function owned(){return SAVE.titles||(SAVE.titles=[]);}

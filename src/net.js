@@ -4,7 +4,7 @@
    with the shots, hits, outs and round events since the last one. */
 import * as THREE from 'three';
 import {titleName,worn} from './titles.js';
-import {G,HOOK,MODES,spawn,msg,feed,bodyOf,newRound,stepPlayer,stepFlags,hud,bot,flashDmg,hitMarker,finish,css,playerKill,playerDied} from './game.js';
+import {G,HOOK,MODES,spawn,msg,feed,bodyOf,newRound,stepPlayer,stepFlags,hud,bot,flashDmg,hitMarker,finish,css,playerKill,playerDied,teamKill,clutchCheck,roundStats,newStats} from './game.js';
 import {fire,updatePaint,paintMat,resetPaint,setWind,WIND} from './paint.js';
 import {sfx} from './sound.js';
 import {RL} from './reload.js';
@@ -15,7 +15,7 @@ import {S,saveSettings} from './settings.js';
 const $=id=>document.getElementById(id);
 const OK_MODES=['elim','ctf','arcade'];
 const LONG=(()=>{const g=GUNS.find(x=>x.scope)||{vel:1.6,drop:.4,dmg:1.8};return {v:g.vel,g:g.drop,dmg:g.dmg||1};})();/* the sniper's ballistics, from the marker list */
-export const NET={names:{},on:false,role:null,id:-1,ws:null,code:'',peers:[],loads:{},name:'',team:'coop',gs:{},fx:[],ev:[],tickAt:0,sendAt:0,busy:false,snap:null,shots:[],me:-1,inMatch:false};
+export const NET={names:{},on:false,role:null,id:-1,ws:null,code:'',peers:[],loads:{},name:'',slots:[0,'ai','ai','ai','ai','ai','ai','ai','ai','ai'],sel:-1,gs:{},fx:[],ev:[],tickAt:0,sendAt:0,busy:false,snap:null,shots:[],me:-1,inMatch:false};
 const host=()=>NET.on&&NET.role==='host',guest=()=>NET.on&&NET.role==='guest';
 const r2=v=>Math.round(v*100)/100,r3=v=>Math.round(v*1000)/1000;
 let UI={};
@@ -38,7 +38,7 @@ export function leave(remote){
  const was=NET.on,playing=NET.inMatch;
  clearInterval(NET.ka);
  try{if(NET.ws){const w=NET.ws;NET.ws=null;w.onclose=null;w.close();}}catch(e){}
- Object.assign(NET,{on:false,role:null,id:-1,code:'',peers:[],loads:{},gs:{},snap:null,me:-1,names:{}});
+ Object.assign(NET,{on:false,role:null,id:-1,code:'',peers:[],loads:{},gs:{},snap:null,me:-1,names:{},slots:[0,'ai','ai','ai','ai','ai','ai','ai','ai','ai'],sel:-1});
  matchDone();
  if(was&&remote){UI.toast&&UI.toast('連線中斷了');if(playing&&(G.state==='play'||G.state==='pause'))UI.toLobby&&UI.toLobby();}
  info();
@@ -62,7 +62,7 @@ function recv(from,d){
   else if(d.t==='st'){NET.gs[from]=d;if(d.fx)for(const s of d.fx)shotFrom(from,s);}
   return;
  }
- if(d.t==='cfg'){NET.team=d.team;NET.names=d.names||{};info();}
+ if(d.t==='cfg'){if(d.slots)NET.slots=d.slots;NET.names=d.names||{};info();}
  else if(d.t==='start')guestStart(d);
  else if(d.t==='s')onSnap(d);
  else if(d.t==='lobby'){if(NET.inMatch){matchDone();UI.toLobby&&UI.toLobby();}}
@@ -70,26 +70,36 @@ function recv(from,d){
 
 /* ---------- host ---------- */
 /* the room's settings and everyone's names, to every friend */
-function shareCfg(){if(!host())return;const names={0:NET.name||'房主'};for(const id of NET.peers)if(id)names[id]=(NET.loads[id]||{}).name||'朋友 '+id;NET.names=names;send({t:'cfg',team:NET.team,names});info();}
+function shareCfg(){if(!host())return;fixSlots();const names={0:NET.name||'房主'};for(const id of NET.peers)if(id)names[id]=(NET.loads[id]||{}).name||'朋友 '+id;NET.names=names;send({t:'cfg',slots:NET.slots,names});info();}
+/* the slot board: 10 places, 0-4 red, 5-9 blue. A place holds a player (room id, 0 = host), 'ai' (a computer player) or
+   null (left empty). Everyone in the room has exactly one place; people who left give theirs back to the computer. */
+function fixSlots(){const S=NET.slots;
+ for(let i=0;i<10;i++)if(typeof S[i]==='number'&&!NET.peers.includes(S[i]))S[i]='ai';
+ for(const id of NET.peers)if(!S.includes(id)){let i=S.findIndex((v,k)=>k<5&&typeof v!=='number');if(i<0)i=S.findIndex(v=>typeof v!=='number');if(i>=0)S[i]=id;}}
+const humansOn=t=>NET.slots.slice(t*5,t*5+5).filter(v=>typeof v==='number').length;
+/* friends on both sides = a friendly match: no coins, titles or leaderboard */
+const friendly=()=>humansOn(0)>0&&humansOn(1)>0;
 /* before 開戰: everyone's marker and armour loaded */
 export async function hostPrepare(){
  if(!OK_MODES.includes(G.mode)){UI.toast&&UI.toast('連線目前支援：淘汰賽、奪旗賽、街機');return false;}
- if(NET.team==='duel'&&NET.peers.length!==2){UI.toast&&UI.toast('單挑要剛好你和 1 位朋友');return false;}
+ fixSlots();
+ for(const t of [0,1])if(!NET.slots.slice(t*5,t*5+5).some(v=>v!=null)){UI.toast&&UI.toast((t?'藍隊':'紅隊')+'一個人都沒有：放個人或電腦進去');return false;}
  const ps=[];for(const L of Object.values(NET.loads)){ps.push(loadModel(L.gun).catch(()=>{}),loadModel(L.arm).catch(()=>{}));}
- await Promise.all(ps);G.duel=NET.team==='duel';G.net={host:true};return true;
+ await Promise.all(ps);G.duel=false;G.net={host:true};
+ G.lineup=NET.slots.map((v,i)=>({team:i<5?0:1,who:v===0?'host':v}));G.friendly=friendly();return true;
 }
 /* after the match is built: each friend takes a bot's place, then everyone gets the roster */
 export function hostStarted(){
  const L=G.fighters,ids=NET.peers.filter(i=>i!==0).sort((a,b)=>a-b);
- const order=NET.team==='duel'?[1]:NET.team==='vs'?[5,6,7,8,9,1,2,3,4]:[1,2,3,4,5,6,7,8,9];
  G.player.name=NET.name||'房主';
- ids.forEach((id,k)=>{const f=L[order[k]];if(!f)return;const d=NET.loads[id]||{};
+ ids.forEach(id=>{const f=L.find(x=>x.wantNet===id);if(!f)return;const d=NET.loads[id]||{};
   f.net=id;f.name0=f.name0||f.name;f.name=d.name||('朋友 '+id);f.title=d.title||'';f.plates0=d.plates||0;f.dmgK=d.dmg||1;
   if(d.gun)f.s.setGun(d.gun,d.gripL);if(d.arm)f.s.setArmor(d.arm);spawn(f,true);});
  const g=G.gear||gear();
  const roster=L.map(f=>f.isPlayer?{team:f.team,slot:f.slot,n:f.nTeam,name:f.name,title:titleName(worn()),gun:g.gun.model,gripL:g.gun.gripL||null,arm:g.arm.model,net:0}
   :{team:f.team,slot:f.slot,n:f.nTeam,name:f.name,title:f.net!=null?f.title||'':'',gun:f.net!=null?(NET.loads[f.net]||{}).gun:f.gun&&!f.giant?f.gun.model:null,gripL:f.net!=null?(NET.loads[f.net]||{}).gripL:f.gun&&!f.giant?f.gun.gripL||null:null,arm:f.net!=null?(NET.loads[f.net]||{}).arm:null,net:f.net==null?-1:f.net});
- for(const id of ids){const me=L.findIndex(f=>f.net===id);if(me>=0)send({t:'start',mode:G.mode,duel:G.duel,diff:G.diff,roster,me,wd:[r2(WIND.bx),r2(WIND.bz)]},id);}
+ for(const id of ids){const me=L.findIndex(f=>f.net===id);if(me>=0)send({t:'start',mode:G.mode,duel:G.duel,fr:G.friendly?1:0,diff:G.diff,roster,me,wd:[r2(WIND.bx),r2(WIND.bz)]},id);}
+ for(const f of L)f.wantNet=undefined;
  NET.fx=[];NET.ev=[];NET.inMatch=true;installHost();
 }
 function installHost(){
@@ -136,7 +146,7 @@ async function guestStart(d){
  await Promise.all(ps);
  resetPaint();
  if(d.wd)setWind(d.wd[0],d.wd[1]);else setWind(0,0);
- G.mode=d.mode;G.duel=!!d.duel;G.diff=d.diff;G.net={guest:true};G.gear=gear();
+ G.mode=d.mode;G.duel=!!d.duel;G.friendly=!!d.fr;G.lineup=null;G.diff=d.diff;G.net={guest:true};G.gear=gear();
  /* my own fighter is where the host put me; everyone else is a body that follows the host */
  const P=G.player,list=[],cnt=[0,0];
  d.roster.forEach((R,i)=>{
@@ -146,7 +156,7 @@ async function guestStart(d){
   f.team=R.team;f.slot=R.slot;f.nTeam=R.n;f.name=R.name;f.id=i;f.inMatch=true;f.htag=i!==d.me&&R.net!=null&&R.net>=0;f.title=R.title||'';list.push(f);
  });
  P.name=NET.name||'你';
- G.fighters=list;G.score=[0,0];G.round=1;G.inter=0;G.over=null;G.stats={elims:0,hits:0,caps:0,heads:0,shots:0,deaths:0,streak:0,mt:''};G.lives=15;
+ G.fighters=list;G.score=[0,0];G.round=1;G.inter=0;G.over=null;G.stats=newStats();G.lives=15;
  for(const F of G.flags){F.state='home';F.carrier=null;F.g.visible=G.mode==='ctf';F.ring.visible=G.mode==='ctf';}
  NET.me=d.me;NET.snap=null;NET.shots=[];NET.inMatch=true;NET.overT=0;
  installGuest();newRound();
@@ -176,13 +186,13 @@ function event(e){
  if(e.k==='h'){if(!V)return;
   if(V===P){sfx.hurt();flashDmg();P.hp=e.hp;P.plates=e.n;if(e.pl)msg('護板擋下一發！剩 '+e.n+' 片','#ffd23f',1.4);}
   else if(V.s){V.hp=e.hp;const sp=V.s.paintAt(new THREE.Vector3(...e.p),new THREE.Vector3(...e.d),paintMat(e.tm),(e.h?.13:.18)*(V.scale||1));if(sp)V.splats.push(sp);}
-  if(A===P){sfx.hit();hitMarker();G.stats.hits++;}}
+  if(A===P){sfx.hit();hitMarker();if(A.team!==V.team)G.stats.hits++;}}
  else if(e.k==='e'){if(!V)return;V.alive=false;V.rt=0;V.hp=0;
-  if(A===P)playerKill(V,e.h);if(V===P)playerDied();
+  if(A===P){if(A.team===V.team)teamKill(V);else playerKill(V,e.h);}if(V===P)playerDied();clutchCheck();
   if(V===P)msg(G.mode==='arcade'?'你被淘汰了':'你被淘汰了，觀戰中','#ff6b7a',2.4);}
  else if(e.k==='f')feed(e.html,e.col||undefined,true);
  else if(e.k==='r'){G.round=e.n;if(e.n>1)newRound();}
- else if(e.k==='re'){const w=e.w,tn=w===0?'紅隊':'藍隊';msg(w<0?'這回合平手':tn+' 贏下第 '+G.round+' 回合',w<0?'#fff':w===0?'#ff6b7a':'#5cc0ff',2.6);}
+ else if(e.k==='re'){roundStats(e.w);const w=e.w,tn=w===0?'紅隊':'藍隊';msg(w<0?'這回合平手':tn+' 贏下第 '+G.round+' 回合',w<0?'#fff':w===0?'#ff6b7a':'#5cc0ff',2.6);}
  else if(e.k==='o'){const w=e.w,win=w<0?0:(w===P.team?1:-1);
   G.over={w,why:e.why,win,mode:G.mode,score:G.score.slice(),stats:{...G.stats}};
   msg(win>0?'勝利！':win<0?'落敗':'平手',win>0?'#ffd23f':win<0?'#ff6b7a':'#fff',2.2);NET.overT=2.2;}
@@ -219,21 +229,52 @@ export function matchDone(){
  for(const k of Object.keys(HOOK))delete HOOK[k];
  for(const f of G.fighters){if(f.isPlayer)continue;if(f.name0){f.name=f.name0;}if(f.net!=null||G.net&&G.net.guest){f.s.setGun('mk_std',null);f.s.setArmor('ar_std');}f.net=null;f.htag=false;f.title='';f.plates0=0;f.dmgK=1;}
  if(G.player)G.player.name='你';
- G.net=null;G.duel=false;
+ G.net=null;G.duel=false;G.lineup=null;
 }
 export const netGuestWaiting=()=>guest();
 export const netHosting=()=>host();
 
 /* ---------- the 連線 panel ---------- */
+/* the slot board: red row and blue row, like a friendly-match lobby; the host drags people between places */
+function board(){
+ const el=$('netBoard');if(!el)return;el.hidden=!NET.on;if(!NET.on)return;
+ const name=id=>NET.names[id]||(id===0?'房主':'朋友 '+id),H=host();
+ const cell=i=>{const v=NET.slots[i],hum=typeof v==='number';
+  return `<div class="sl${NET.sel===i?' sel':''}${H?' can':''}" data-i="${i}">${hum?`<span class="ch hu${v===NET.id?' me':''}">${esc(name(v))}</span>`:v==='ai'?'<span class="ch ai">電腦</span>':'<span class="ch em">空</span>'}</div>`;};
+ const row=t=>`<div class="nbr"><div class="nbt ${t?'b':'r'}">${t?'藍隊':'紅隊'}</div><div class="nbs">${[0,1,2,3,4].map(k=>cell(t*5+k)).join('')}</div></div>`;
+ const fr=friendly();
+ el.innerHTML=row(0)+'<div class="nbline"></div>'+row(1)+`<p class="nbn ${fr?'fr':'ok'}">${fr?'友誼賽：兩邊都有真人，不計金幣、稱號和排行榜':'大家同一隊對抗電腦：照常拿金幣和稱號'}</p>`;
+}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function swap(a,b){const S=NET.slots;[S[a],S[b]]=[S[b],S[a]];NET.sel=-1;shareCfg();}
+/* drag a name onto a place (mouse or finger); a short tap selects, a second tap on another place swaps;
+   tapping an empty or computer place with nothing selected switches it between 電腦 and 空 */
+function boardInput(){
+ const el=$('netBoard');if(!el)return;let drag=null;
+ el.addEventListener('pointerdown',e=>{if(!host())return;const c=e.target.closest('.sl');if(!c)return;e.preventDefault();
+  drag={i:+c.dataset.i,x:e.clientX,y:e.clientY,moved:false,ghost:null,id:e.pointerId};});
+ addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;
+  if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6&&NET.slots[drag.i]!=null){drag.moved=true;
+   const src=el.querySelector(`.sl[data-i="${drag.i}"] .ch`);if(src){const g=src.cloneNode(true);g.classList.add('ghost');document.body.appendChild(g);drag.ghost=g;}}
+  if(drag.ghost){drag.ghost.style.left=e.clientX+'px';drag.ghost.style.top=e.clientY+'px';
+   const over=document.elementFromPoint(e.clientX,e.clientY);for(const s of el.querySelectorAll('.sl'))s.classList.toggle('over',!!over&&s===over.closest('.sl'));}});
+ const up=e=>{if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;if(d.ghost)d.ghost.remove();
+  if(d.moved){const ov=document.elementFromPoint(e.clientX,e.clientY),t=ov&&ov.closest('#netBoard .sl');if(t&&+t.dataset.i!==d.i)swap(d.i,+t.dataset.i);else board();return;}
+  const v=NET.slots[d.i];
+  if(NET.sel>=0&&NET.sel!==d.i){swap(NET.sel,d.i);return;}
+  if(NET.sel===d.i){NET.sel=-1;board();return;}
+  if(typeof v==='number'){NET.sel=d.i;board();return;}
+  NET.slots[d.i]=v==='ai'?null:'ai';shareCfg();};
+ addEventListener('pointerup',up);addEventListener('pointercancel',e=>{if(drag&&drag.ghost)drag.ghost.remove();drag=null;board();});
+}
 function note(t){const e=$('netMsg');if(e)e.textContent=t||'';}
 function info(){
  const el=$('netInfo');if(!el)return;
  const name=id=>NET.names[id]||(id===0?'房主':'朋友 '+id);
  if(!NET.on)el.innerHTML='<p class="dim">建立房間，把 4 個字母的房間碼給同學；或輸入同學的房間碼加入。</p>';
  else el.innerHTML=`<div class="nc">房間碼 <b>${NET.code}</b></div><div class="np">${NET.peers.map(i=>`<span>${i===NET.id?'★ ':''}${name(i)}</span>`).join('')}</div>`
-  +`<p class="dim">${host()?'等大家進來後按「開戰」。模式用大廳選的（淘汰賽、奪旗賽、街機），空位由電腦補上。':'等房主按開戰。'}</p>`;
- $('netTeam').hidden=!host();
- for(const b of $('netTeam').querySelectorAll('button'))b.classList.toggle('on',b.dataset.t===NET.team);
+  +`<p class="dim">${host()?'把名字拖到想要的位置（或點一下名字、再點位置）。點空位可以切換「電腦／空著」。模式用大廳選的（淘汰賽、奪旗賽、街機）。':'房主正在分隊，等房主按開戰。'}</p>`;
+ board();
  $('netLeave').hidden=!NET.on;$('netCreate').hidden=$('netJoinRow').hidden=NET.on;
  $('navNet').classList.toggle('live',NET.on);
  const pb=$('play');if(pb){pb.disabled=guest();pb.classList.toggle('wait',guest());const sp=pb.lastChild;if(sp&&sp.nodeType===3)sp.textContent=guest()?'等房主開戰':'開戰';}
@@ -256,7 +297,7 @@ export function initNet(ui){
  $('netJoin').onclick=()=>{const c=$('netCode').value.trim().toUpperCase();if(c.length!==4){note('請輸入 4 個字母的房間碼');return;}connect({t:'join',code:c});};
  $('netCode').addEventListener('keydown',e=>{if(e.key==='Enter')$('netJoin').click();});
  $('netLeave').onclick=()=>{leave(false);note('');};
- $('netTeam').onclick=e=>{const b=e.target.closest('button');if(!b||!host())return;NET.team=b.dataset.t;shareCfg();info();};
+ boardInput();
  info();
 }
 export {sendLoad};

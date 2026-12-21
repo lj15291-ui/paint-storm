@@ -42,7 +42,7 @@ async function dbLoad(){
   if(UP){const r=await fetch(UP+'/get/ps_store',{headers:{Authorization:'Bearer '+UPT}});const j=await r.json();
    if(!r.ok||j.error)throw new Error('upstash '+r.status+' '+(j.error||''));if(j.result)got=JSON.parse(j.result);}
   else if(fs.existsSync(STORE))got=JSON.parse(fs.readFileSync(STORE,'utf8'));
-  if(got){got.p=got.p||{};got.s=got.s||{};Object.assign(got.p,DB.p);Object.assign(got.s,DB.s);DB=got;}
+  if(got){got.p=got.p||{};got.s=got.s||{};Object.assign(got.p,DB.p);Object.assign(got.s,DB.s);if(DB.b&&!got.b)got.b=DB.b;DB=got;}
   loaded=true;console.log('store loaded from',UP?'upstash':'disk',Object.keys(DB.p).length,'players');
  }catch(e){console.log('store load failed, retrying in 10 s:',e.message);setTimeout(dbLoad,10000);}
  DB.p=DB.p||{};DB.s=DB.s||{};
@@ -60,7 +60,7 @@ async function google(token){
   if(j.aud!==GID||!j.sub||+j.exp<Date.now()/1000)return null;const v={sub:j.sub,name:j.given_name||j.name||'',exp:+j.exp};TOK.set(token,v);if(TOK.size>2000)TOK.clear();return v;}catch(e){return null;}
 }
 const clean=(s,n)=>String(s||'').replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,n);
-const LAST=new Map();  // id -> last submit time (one result per 15 s)
+const LAST=new Map();const BN=180;/* the brain's 4 m grid: 12 x 15 cells */  // id -> last submit time (one result per 15 s)
 function boards(){
  const all=Object.entries(DB.p).map(([id,r])=>({id,n:r.n,t:r.t,k:r.k|0,w:r.w|0,m:r.m|0,hi:r.hi|0,sh:r.sh|0,at:r.at|0}));
  const pick=(arr,f,v)=>arr.filter(f).sort((a,b)=>v(b)-v(a)||b.at-a.at).slice(0,30).map(r=>({id:r.id,n:r.n,t:r.t,v:+v(r).toFixed(3),m:r.m}));
@@ -81,6 +81,20 @@ async function api(req,res,u){
   if(u==='/api/save'&&req.method==='POST'){const b=await body(req);const g=await google(b.token);if(!g)return json(res,401,{e:'auth'});
    if(b.save&&typeof b.save==='object'){DB.s[g.sub]={save:b.save,at:Date.now()};dirty=true;return json(res,200,{ok:1});}
    const s=DB.s[g.sub];return json(res,200,{save:s?s.save:null,at:s?s.at:0,name:g.name});}
+  /* the shared bot brain: every finished match on the site teaches it a little (see src/brain.js) */
+  if(u==='/api/brain'&&req.method==='GET')return json(res,200,DB.b||{n:0});
+  if(u==='/api/brain'&&req.method==='POST'){const b=await body(req,30000);
+   const ip=String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',')[0].trim(),k='b:'+ip,now=Date.now();
+   if(now-(LAST.get(k)||0)<20000)return json(res,429,DB.b||{n:0});LAST.set(k,now);
+   const arr=a=>Array.isArray(a)&&a.length===BN&&a.every(v=>typeof v==='number'&&v>=0&&v<=1)?a:null;
+   const occ=arr(b.occ);if(!occ)return json(res,400,{e:'brain'});const kill=arr(b.kill),death=arr(b.death),st=b.st||{};
+   const B=DB.b||(DB.b={n:0,occ:new Array(BN).fill(0),kill:new Array(BN).fill(0),death:new Array(BN).fill(0),st:{push:22,hold:3,crouch:.35}});
+   const a=Math.max(.04,1/(B.n+1)),fold=(X,x)=>{if(x)for(let i=0;i<BN;i++)X[i]=+(X[i]*(1-a)+x[i]*a).toFixed(5);};
+   fold(B.occ,occ);fold(B.kill,kill);fold(B.death,death);
+   const num=(v,lo,hi,d)=>typeof v==='number'&&isFinite(v)?Math.min(hi,Math.max(lo,v)):d;
+   B.st.push=+(B.st.push*(1-a)+num(st.push,3,60,B.st.push)*a).toFixed(3);B.st.hold=+(B.st.hold*(1-a)+num(st.hold,.3,15,B.st.hold)*a).toFixed(3);
+   B.st.crouch=+(B.st.crouch*(1-a)+num(st.crouch,0,1,B.st.crouch)*a).toFixed(3);B.n++;dirty=true;
+   return json(res,200,B);}
   json(res,404,{e:'no'});
  }catch(e){json(res,400,{e:'bad'});}
 }

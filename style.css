@@ -324,3 +324,20 @@ body.touch #ammo b{font-size:30px}body.touch #ammo small{font-size:14px}
 
 @media (max-width:1100px){.lb-nav{flex-wrap:wrap;max-width:calc(100vw - min(330px,36vw) - min(240px,30vw) - 50px)}.lb-nav button{width:60px;height:56px;letter-spacing:0;font-size:11px!important}.lb-nav button+button{border-left:0}.lb-keys{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 124px)}}
 @media (max-width:700px){.lb-nav{max-width:calc(100vw - min(300px,70vw) - 40px)}.lb-nav button{width:56px;height:52px}}
+
+.ttr b em.hard{font-style:normal;font-size:11px;font-weight:800;margin-left:6px;padding:1px 6px;border-radius:4px;background:#ff3b57;color:#fff;vertical-align:2px}
+
+/* online slot board: red row, blue row, names dragged between places */
+#netBoard{margin:10px 0 4px;user-select:none;-webkit-user-select:none;touch-action:none}
+#netBoard .nbr{display:grid;grid-template-columns:54px 1fr;align-items:center;gap:8px}
+#netBoard .nbt{font-weight:900;font-size:14px}#netBoard .nbt.r{color:#ff6b7a}#netBoard .nbt.b{color:#5cc0ff}
+#netBoard .nbs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#netBoard .nbline{height:2px;margin:8px 0;background:linear-gradient(90deg,#ff6b7a,#5cc0ff);opacity:.6;border-radius:2px}
+#netBoard .sl{min-height:44px;border-radius:9px;border:1.5px dashed rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;padding:3px;min-width:0}
+#netBoard .sl.can{cursor:grab}#netBoard .sl.sel{border:2px solid #ffd23f;background:rgba(255,210,63,.12)}#netBoard .sl.over{border:2px solid #fff;background:rgba(255,255,255,.1)}
+.ch{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:800;padding:6px 8px;border-radius:7px;text-align:center}
+.ch.hu{background:#2b3a55;color:#fff}.ch.hu.me{background:#ffd23f;color:#111}.ch.ai{color:#aab4c6;background:rgba(255,255,255,.06);font-weight:600}.ch.em{color:#6c7588;font-weight:600}
+.ch.ghost{position:fixed;z-index:999;pointer-events:none;transform:translate(-50%,-50%) scale(1.08);box-shadow:0 6px 18px rgba(0,0,0,.5);background:#ffd23f;color:#111}
+#netBoard .nbn{font-size:12.5px;margin:8px 0 0;line-height:1.4}#netBoard .nbn.fr{color:#ffb347}#netBoard .nbn.ok{color:#5fd38d}
+@media (max-width:520px){#netBoard .nbr{grid-template-columns:40px 1fr}.ch{font-size:11.5px;padding:5px 4px}}
+.res-ai{margin-top:6px;font-size:12.5px;color:#8fd3ff}

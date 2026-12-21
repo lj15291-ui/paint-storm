@@ -4,6 +4,8 @@ import {HX,HZ} from './world.js';
 import {OBS} from './layout.js';
 import {Body,FPArms,MUZZLE,muzzleOf} from './soldier.js';
 import {collide,blocked} from './physics.js';
+import {findPath,clear} from './nav.js';
+import {watch,watchStart,watchStop,watchKill,watchDeath,watchSpawn,spotValue,likelyFoe,styleOf} from './brain.js';
 import {fire,updatePaint,paintMat,TEAM_COL,resetPaint,setWind,EAR,WIND,WK} from './paint.js';
 import {keys,mouse,takeMouse,tapped,stick} from './input.js';
 import {DETAIL,loadModel,A} from './assets.js';
@@ -17,7 +19,7 @@ const $=id=>document.getElementById(id);
 
 export const MODES={
  elim:{name:'淘汰賽',tag:'5v5 · 回合制',art:'official',info:'不會重生。把對方整隊淘汰就贏下一回合，先贏 3 回合的隊伍獲勝。'},
- ctf:{name:'奪旗賽',tag:'5v5 · 搶旗',art:'ctf',info:'搶到對方的旗子、跑回自己的旗台，就贏下這回合（把對方整隊淘汰也算）。不會重生，先贏 3 回合獲勝。'},
+ ctf:{name:'奪旗賽',tag:'5v5 · 搶旗',art:'ctf',info:'一定要奪旗：搶到對方的旗子、跑回自己的旗台，才贏下這回合。把對方整隊淘汰不算贏，還是要去把旗子搶回來；時間到沒人奪旗就算平手。不會重生，先贏 3 回合獲勝（最多 5 回合）。'},
  arcade:{name:'街機',tag:'5v5 · 即時重生',art:'arcade',info:'3 分鐘內不停重生，淘汰對手比較多的隊伍獲勝。'},
  giant:{name:'巨人 10v1',tag:'10v1 · 巨人戰',art:'giant',info:'10 個人對抗 1 個巨人。打倒巨人就贏；隊友的重生次數用完，或時間到，巨人就贏。巨人很耐打，要大家一起集火。'}
 };
@@ -37,6 +39,9 @@ export const HOOK={};
 export const G={state:'menu',mode:'arcade',diff:1,side:'team',score:[0,0],time:180,fighters:[],player:null,sens:1,
  round:1,inter:0,over:null,flags:null,stats:{elims:0,hits:0,caps:0},onOver:null,winAt:null,gear:null};
 const winAt=()=>G.winAt||WIN_AT[G.mode];
+/* what a match counts for you: also the best streak, a round where you took out the whole other side alone (ace), and
+   rounds won as the last one standing against three or more (clutch) - for the hard permanent titles */
+export const newStats=()=>({elims:0,hits:0,caps:0,heads:0,shots:0,deaths:0,streak:0,best:0,rk:0,ace:0,clutch:0,tk:0,mt:''});
 /* the player's gear from the shop: marker (rate, spread, magazine, speed) and armour (damage taken, speed) */
 const GG=()=>G.gear||{gun:{rof:1,spr:1,mag:MAG,spd:1},arm:{dmg:1,spd:1}};const PMAG=()=>GG().gun.mag;
 
@@ -68,6 +73,8 @@ function buildCover(){
      row would hold a third of all spots (bots kept drifting to the side wall). One spot on every other segment, on the field side of it */
   if(o.tag==='snake'){if(Math.round(o.z/3)%2===0)continue;const x=o.x-Math.sign(o.x)*(o.w/2+.7);COVER[t].push({x,z:o.z,o,low:1});continue;}
   for(const ox of [-.6,.6]){const x=o.x+ox*o.w*.5,z=o.z+dir*(o.d/2+.75);if(Math.abs(x)<HX-1&&Math.abs(z)<HZ-1)COVER[t].push({x,z,o});}}}
+ /* a spot jammed against another bunker is moved to the nearest place a body fits */
+ for(const L of COVER)L.forEach((c,k)=>{c.k=k;const p={x:c.x,z:c.z};collide(p,.42);c.x=p.x;c.z=p.z;});
 }
 
 export function initGame(scene,cam){
@@ -110,15 +117,22 @@ export function startMatch(){tapped('ShiftLeft');tapped('ShiftRight');
  else if(M==='giant'){
   if(G.side==='giant'){P.team=1;P.giant=true;P.scale=GIANT;for(let k=0;k<10;k++)list.push(bot(0,k));}
   else{for(let k=0;k<9;k++)list.push(bot(0,k));list.push(giantBot());}
+ }else if(G.lineup){/* online room: the host's slot board decides who plays on which side; a friend takes a computer
+   player's place (net.js), 'ai' slots get a computer player, empty slots stay empty */
+  list.length=0;const k=[0,0];
+  for(const s of G.lineup){if(s.who==='host'){P.team=s.team;list.push(P);}
+   else if(s.who!=null){const b=bot(s.team,k[s.team]++);b.wantNet=s.who==='ai'?null:s.who;list.push(b);}}
  }else if(G.duel){list.push(bot(1,0));}/* online 1v1: just you and one friend */
  else{for(let k=0;k<4;k++)list.push(bot(0,k));for(let k=0;k<5;k++)list.push(bot(1,k));}
  list.forEach((f,i)=>{f.id=i;f.inMatch=true;});
  /* places on the start line, and the computer players' jobs in capture the flag (two runners per team) */
  for(const t of [0,1]){const tm=list.filter(f=>f.team===t&&!f.giant);let na=0;tm.forEach((f,k)=>{f.slot=k;f.nTeam=tm.length;if(f.ai){f.ai.role=M==='ctf'&&na<2?'att':'def';if(f.ai.role==='att')na++;}});}
  G.fighters=list;
- G.score=[0,0];G.round=1;G.inter=0;G.over=null;G.stats={elims:0,hits:0,caps:0,heads:0,shots:0,deaths:0,streak:0,mt:''};G.lives=LIVES;
+ G.score=[0,0];G.round=1;G.inter=0;G.over=null;G.stats=newStats();G.lives=LIVES;
  for(const F of G.flags){flagHome(F);F.g.visible=M==='ctf';F.ring.visible=M==='ctf';}
- if(C){G.time=0;C.start&&C.start();return;}
+ if(C){watchStop();G.time=0;C.start&&C.start();return;}
+ /* the bots learn from the people in real matches (the host's browser watches everyone in a room) */
+ if(['elim','ctf','arcade'].includes(M)&&!(G.net&&G.net.guest))watchStart();else watchStop();
  armBots();
  newRound();
  feed(MODES[M].name+' 開始！','#ffd23f');
@@ -134,7 +148,7 @@ function armBots(){
   if(A[gn.model])put();else{f.s.setGun('mk_std',null);loadModel(gn.model).then(put).catch(()=>{});}}
 }
 function newRound(){
- G.time=TIME[G.mode];G.inter=0;
+ G.time=TIME[G.mode];G.inter=0;G.stats.rk=0;G.clutchArm=0;G.wipeSaid=0;
  for(const f of G.fighters)spawn(f,true);
  for(const F of G.flags)flagHome(F);
  if(rounds())msg('第 '+G.round+' 回合','#ffd23f',1.6);
@@ -145,12 +159,13 @@ function spawn(f,fresh){
  if(G.mode==='giant'&&!fresh&&!f.giant)G.lives=Math.max(0,G.lives-1);
  const sg=f.team===0?1:-1;
  if(f.giant){f.x=(Math.random()-.5)*4;f.z=sg*(HZ-3.2);}
- else{const n=f.nTeam||5,gap=Math.min(4.2,38/Math.max(1,n-1));f.x=(f.slot-(n-1)/2)*gap+(Math.random()-.5)*Math.min(2.4,gap*.6);if(f.ai){const a=f.ai;a.lane=null;a.via=null;a.peek=false;a.hurtT=99;a.stand=0;a.goal=null;a.mode=null;}f.z=sg*(HZ-2.2);}
+ else{const n=f.nTeam||5,gap=Math.min(4.2,38/Math.max(1,n-1));f.x=(f.slot-(n-1)/2)*gap+(Math.random()-.5)*Math.min(2.4,gap*.6);if(f.ai){const a=f.ai;a.lane=null;a.via=null;a.peek=false;a.hurtT=99;a.stand=0;a.goal=null;a.mode=null;a.want=null;a.modeT=0;a.recent=[];a.bad=[];a.route=null;a.rkey=null;a.stk=0;a.seed=(Math.random()*1e9)|0;}f.z=sg*(HZ-2.2);}
  f.yaw=f.team===0?0:Math.PI;f.pitch=0;
  f.maxHp=f.giant?1500:100;f.hp=f.maxHp;f.alive=true;f.vx=f.vz=0;f.cr=0;f.rt=0;f.ammo=f.isPlayer?PMAG():9999;f.inv=1.5;f.carry=null;
  f.reload=0;f.shots=0;
  {const R=ruleOf(G.mode);f.pods=R.pods!=null?R.pods:Infinity;f.dry=false;f.plates=R.oneHit?(f.isPlayer&&G.gear?G.gear.arm.plates||0:f.plates0||0):0;f.platesMax=f.plates;}
  if(f.isPlayer){f.slide=0;f.vy=0;f.y=0;f.spec=null;}
+ watchSpawn(f);
  if(f.s){for(const m of f.splats){m.parent&&m.parent.remove(m);m.geometry.dispose();}f.splats=[];f.s.revive();f.ai.goal=null;f.ai.wait=.3+Math.random()*1.2;f.ai.tgt=null;f.ai.burst=0;}
 }
 /* who comes back: everyone in arcade; in giant 10v1 the team, while its shared lives last */
@@ -178,6 +193,7 @@ export function step(dt){
  }
  stepPlayer(G.player,dt);
  for(const f of G.fighters)if(!f.isPlayer)stepBot(f,dt);
+ if(G.inter<=0)watch(dt,G.fighters.filter(f=>f.isPlayer||f.net!=null));
  if(G.mode==='ctf')stepFlags(dt);
  const bodies=G.fighters.map(bodyOf);
  updatePaint(dt,bodies,onHit);
@@ -193,21 +209,30 @@ function reloadSfx(t0,t1){const at=x=>t0<x&&t1>=x;
 /* ---------------- how a match is won ---------------- */
 function timeUp(){
  const M=G.mode;
- if(rounds()){const a=alive(0),b=alive(1);roundOver(a>b?0:b>a?1:-1);}
+ if(M==='ctf'){msg('時間到，沒有人奪旗','#fff',1.6);roundOver(-1);}/* capture the flag is won only by a capture */
+ else if(rounds()){const a=alive(0),b=alive(1);roundOver(a>b?0:b>a?1:-1);}
  else if(M==='giant')endMatch(1,'時間到，巨人撐下來了');
  else endMatch(G.score[0]>G.score[1]?0:G.score[1]>G.score[0]?1:-1,'時間到');
 }
 function checkWipe(){
  if(G.inter>0)return;
  const M=G.mode;
- if(rounds()){if(!alive(0))roundOver(1);else if(!alive(1))roundOver(0);}
+ if(M==='ctf'){/* a wiped-out side does not lose the round: the others still have to bring the flag home */
+  const a=alive(0),b=alive(1);if(!a&&!b){roundOver(-1);return;}
+  if((!a||!b)&&!G.wipeSaid){G.wipeSaid=1;const w=a?0:1;feed(tname(1-w)+'全滅！'+tname(w)+'要把旗子搶回自己的旗台才算贏','#ffd23f');
+   if(G.player.team===w&&G.player.alive)msg('對手全滅！去搶旗、帶回旗台','#ffd23f',2.6);
+   else if(G.player.team!==w)msg('全隊被淘汰了…對面還得奪旗才算贏','#ff6b7a',2.6);}}
+ else if(rounds()){if(!alive(0))roundOver(1);else if(!alive(1))roundOver(0);}
  else if(M==='giant'){const gt=G.fighters.find(f=>f.giant);if(gt&&!gt.alive)endMatch(1-gt.team,'巨人倒下了');else if(!alive(gt?1-gt.team:0)&&G.lives<=0)endMatch(gt?gt.team:1,'隊友的重生次數用完了');}
 }
 function roundOver(w){
  if(w>=0)G.score[w]++;
- const done=w>=0&&G.score[w]>=winAt();
+ roundStats(w);
+ let done=w>=0&&G.score[w]>=winAt();
  msg(w<0?'這回合平手':tname(w)+' 贏下第 '+G.round+' 回合',w<0?'#fff':w===0?'#ff6b7a':'#5cc0ff',2.6);
  HOOK.rend&&HOOK.rend(w);
+ /* capture the flag has at most 5 rounds (rounds with no capture can be draws) */
+ if(!done&&G.mode==='ctf'&&G.round>=winAt()*2-1){const s=G.score,ww=s[0]>s[1]?0:s[1]>s[0]?1:-1;endMatch(ww,'打完 '+G.round+' 回合');return;}
  if(done)endMatch(w,tname(w)+' 先贏 '+winAt()+' 回合');else G.inter=3;
 }
 function endMatch(w,why){
@@ -270,29 +295,41 @@ function onHit(ball,body,head,P){
  if(R.oneHit&&!f.giant){/* match rules: a plate stops a body hit (it breaks), any other hit is out */
   if(!head&&f.plates>0){f.plates--;if(f.ai)f.ai.hurtT=0;if(f.isPlayer){sfx.hurt();flashDmg();msg('護板擋下一發！剩 '+f.plates+' 片','#ffd23f',1.4);}
    if(f.s){const sp=f.s.paintAt(P,ball.v.clone().normalize(),paintMat(ball.team),.18);if(sp)f.splats.push(sp);}
-   if(att&&att.isPlayer){sfx.hit();hitMarker();G.stats.hits++;}HOOK.hit&&HOOK.hit(f,att,P,ball,head,true);alarmed(f,att);return;}
+   if(att&&att.isPlayer){sfx.hit();hitMarker();if(att.team!==f.team)G.stats.hits++;}HOOK.hit&&HOOK.hit(f,att,P,ball,head,true);alarmed(f,att);return;}
   f.hp=0;}
  else{const dmg=f.giant?(head?20:10)*(ball.dmg||1):(head?100:(att&&att.giant?50:34)*(ball.dmg||1));/* the sniper hits harder *//* the giant soaks up paint: the whole team has to focus it */
  f.hp-=dmg*(f.isPlayer&&G.gear?G.gear.arm.dmg:(f.dmgK||1));}/* a friend's own armour on the host */
  if(f.s){/* paint stays on the suit, skinned to its bones */const sp=f.s.paintAt(P,ball.v.clone().normalize(),paintMat(ball.team),(head?.13:.18)*(f.scale||1));if(sp)f.splats.push(sp);}
  if(f.isPlayer){sfx.hurt();flashDmg();}
- if(att&&att.isPlayer){sfx.hit();hitMarker();G.stats.hits++;}
+ if(att&&att.isPlayer){sfx.hit();hitMarker();if(att.team!==f.team)G.stats.hits++;}
  HOOK.hit&&HOOK.hit(f,att,P,ball,head,false);alarmed(f,att);
  if(f.hp<=0){f.alive=false;f.rt=0;HOOK.elim&&HOOK.elim(f,att,head);
-  if(G.mode==='arcade')G.score[att?att.team:1-f.team]++;
-  if(att&&att.isPlayer)playerKill(f,head);
+  /* taking out your own teammate scores for the other side */
+  const tk=!!att&&att!==f&&att.team===f.team;
+  if(att&&!tk&&(att.isPlayer||att.net!=null))watchKill(att);if(f.isPlayer||f.net!=null)watchDeath(f);
+  if(G.mode==='arcade')G.score[att&&!tk?att.team:1-f.team]++;
+  if(att&&att.isPlayer){if(tk)teamKill(f);else playerKill(f,head);}
   if(f.isPlayer)playerDied();
-  feed(`<b style="color:${css(att?att.team:1-f.team)}">${att?att.name:'?'}</b> ${head?'爆頭':'擊中'} <b style="color:${css(f.team)}">${f.name}</b>`);
+  if(tk)feed(`<b style="color:${css(att.team)}">${att.name}</b> 誤傷隊友 <b style="color:${css(f.team)}">${f.name}</b>`+(G.mode==='arcade'?` · ${tname(1-f.team)} +1`:''),'#ffb347');
+  else feed(`<b style="color:${css(att?att.team:1-f.team)}">${att?att.name:'?'}</b> ${head?'爆頭':'擊中'} <b style="color:${css(f.team)}">${f.name}</b>`);
+  clutchCheck();
   if(f.isPlayer)msg(respawns(f)?'你被淘汰了':'你被淘汰了，觀戰中','#ff6b7a',2.4);
   checkWipe();
  }
 }
 const css=t=>t===0?'#ff6b7a':'#5cc0ff';
 /* your eliminations: the notice with head badges, the streak, the match titles */
-function playerKill(V,head){const s=G.stats;s.elims++;if(head)s.heads++;s.streak=(s.streak|0)+1;
+function playerKill(V,head){const s=G.stats;s.elims++;if(head)s.heads++;s.streak=(s.streak|0)+1;s.best=Math.max(s.best|0,s.streak);
+ if(rounds()){s.rk=(s.rk|0)+1;const foes=G.fighters.filter(f=>f.team!==G.player.team).length;if(foes>=5&&s.rk>=foes)s.ace=(s.ace|0)+1;}
  const t=matchTitle(s.elims),nt=t&&t!==s.mt?t:'';if(nt)s.mt=t;killNotice(V.name||'',css(V.team),!!head,s.streak,nt);}
 function playerDied(){G.stats.deaths=(G.stats.deaths|0)+1;G.stats.streak=0;}
-export {playerKill,playerDied,spawn,msg,feed,bodyOf,MAG,newRound,stepPlayer,stepFlags,hud,bot,flashDmg,hitMarker,respawns,endMatch,finish,css,tname,FLAG_HOME,TIME,flagHome};
+/* you took out a teammate: no credit, and the other side gets the point in arcade */
+function teamKill(V){G.stats.tk=(G.stats.tk|0)+1;sfx.hurt();msg('你誤傷了隊友 '+V.name+(G.mode==='arcade'?'！對手 +1':'！'),'#ff6b7a',2);}
+/* last one standing on your side against three or more: win the round from there and it counts as a clutch */
+function clutchCheck(){const P=G.player;if(!rounds()||!P||!P.alive||G.inter>0)return;
+ if(alive(P.team)===1&&alive(1-P.team)>=3)G.clutchArm=1;}
+function roundStats(w){const P=G.player;if(w>=0&&w===P.team&&G.clutchArm&&P.alive)G.stats.clutch=(G.stats.clutch|0)+1;G.clutchArm=0;}
+export {teamKill,clutchCheck,roundStats,playerKill,playerDied,spawn,msg,feed,bodyOf,MAG,newRound,stepPlayer,stepFlags,hud,bot,flashDmg,hitMarker,respawns,endMatch,finish,css,tname,FLAG_HOME,TIME,flagHome};
 
 /* ---------------- the player ---------------- */
 function stepPlayer(p,dt){
@@ -381,11 +418,16 @@ function stepPlayer(p,dt){
 function flagGoal(f){
  f.ai.adv=null;
  if(G.mode!=='ctf')return null;
- const own=G.flags[f.team],foe=G.flags[1-f.team];
+ const own=G.flags[f.team],foe=G.flags[1-f.team],clear=!alive(1-f.team);/* nobody left on the other side: all go for the flag */
  if(f.carry){/* bring it home: bunker to bunker, a dash for the last stretch */const H=FLAG_HOME[f.team];if(Math.hypot(H.x-f.x,H.z-f.z)<13)return H;f.ai.adv=H;return null;}
  if(own.state==='carried'){/* chase the thief: the two nearest */const th=own.carrier;if(th){const mates=G.fighters.filter(m=>m.team===f.team&&m.alive&&!m.isPlayer).sort((a,b)=>Math.hypot(a.x-th.x,a.z-th.z)-Math.hypot(b.x-th.x,b.z-th.z));if(mates.indexOf(f)<2)return own.pos;}}
  if(own.state==='dropped'&&Math.hypot(own.pos.x-f.x,own.pos.z-f.z)<26)return own.pos;/* pick our flag back up */
- if(f.ai.role==='att'){if(foe.state==='carried'&&foe.carrier){const c=foe.carrier;return _o.set(c.x+(f.slot%2?2:-2),0,c.z+(f.team===0?-2:2)).clone();}/* escort */
+ /* flag runners: two (the ones picked at the start first, then whoever is left), one more when ahead, everyone in the last
+    minute or when nobody is left to stop them */
+ let runner=clear;
+ if(!runner){const mine=G.fighters.filter(m=>m.team===f.team&&m.alive&&m.ai&&!m.carry).sort((a,b)=>(a.ai.role==='att'?0:1)-(b.ai.role==='att'?0:1)||a.slot-b.slot);
+  const lead=alive(f.team)-alive(1-f.team),need=G.time<60?99:2+(lead>=2?1:0);runner=mine.indexOf(f)<need;}
+ if(runner){if(foe.state==='carried'&&foe.carrier){const c=foe.carrier;return _o.set(c.x+(f.slot%2?2:-2),0,c.z+(f.team===0?-2:2)).clone();}/* escort */
   /* close enough: dash for it; farther out: hop from bunker to bunker toward it */
   if(Math.hypot(foe.pos.x-f.x,foe.pos.z-f.z)<12)return foe.pos;f.ai.adv=foe.pos;}
  return null;
@@ -449,39 +491,59 @@ const INTEL=[new Map(),new Map()];
 function seen(team,e){INTEL[team].set(e.id,{x:e.x,z:e.z,t:now()});}
 const PERSONA={rush:{push:1.6,hold:[.8,2.2],peek:[.6,1.3],flank:5,rand:3},bal:{push:1,hold:[2,4.5],peek:[1,2.2],flank:7,rand:2.6},
  anchor:{push:.45,hold:[4,8],peek:[1.4,3],flank:12,rand:2}};
-function persona(f){const r=Math.random(),k=f.gun&&f.gun.scope?'anchor':r<.3?'rush':r<.75?'bal':'anchor';return Object.assign({k},PERSONA[k]);}
+function persona(f){const r=Math.random(),k=f.gun&&f.gun.scope?'anchor':r<.3?'rush':r<.75?'bal':'anchor';
+ /* lean toward how people push and hold (learned): more of it the more matches have been watched */
+ const P=Object.assign({k},PERSONA[k]),st=styleOf();P.push*=st.push;P.hold=P.hold.map(v=>v*st.hold);return P;}
+const learnedSpot=(f,c)=>spotValue(f.team,c.x,c.z)*[.5,1,1.3][G.diff|0];
 function threats(f){const out=[],T=now(),ai=f.ai;
  if(ai.tgt&&ai.tgt.alive)out.push({x:ai.tgt.x,z:ai.tgt.z});
  for(const [id,v] of INTEL[f.team]){if(T-v.t>6){INTEL[f.team].delete(id);continue;}const e=G.fighters.find(x=>x.id===id);if(!e||!e.alive||e===ai.tgt)continue;out.push(v);}
  if(ai.mem)out.push(ai.mem);
+ /* no sighting at all: expect them where people usually are (learned) */
+ if(!out.length){const g=likelyFoe(f.team,f);if(g)out.push(g);}
  return out.slice(0,4);}
 function peekPoint(f,ai){const g=ai.goal,o=g.o;if(!o||o.h<1.15)return {x:g.x,z:g.z};/* a low bunker: just stand up */
  const th=threats(f)[0]||{x:g.x,z:g.z-(f.team===0?10:-10)};let dx=th.x-g.x,dz=th.z-g.z;const d=Math.hypot(dx,dz)||1;dx/=d;dz/=d;
  const hw=Math.max(o.w||0,o.d||0,(o.r||0)*2,1.2)/2,sd=ai.pside||(ai.pside=Math.random()<.5?1:-1);
  if(Math.random()<.3)ai.pside=-sd;
- const px=o.x+(-dz)*sd*(hw+.55)-dx*.35,pz=o.z+dx*sd*(hw+.55)-dz*.35;
- return Math.abs(px)<HX-1&&Math.abs(pz)<HZ-1?{x:px,z:pz}:{x:g.x,z:g.z};}
+ let px=o.x+(-dz)*sd*(hw+.55)-dx*.35,pz=o.z+dx*sd*(hw+.55)-dz*.35;
+ /* a peek is a short step out to the side (at most 1.4 m), never a run round the bunker; if that step is blocked, stand up */
+ const L=Math.hypot(px-g.x,pz-g.z);if(L>1.4){px=g.x+(px-g.x)/L*1.4;pz=g.z+(pz-g.z)/L*1.4;}
+ return Math.abs(px)<HX-1&&Math.abs(pz)<HZ-1&&clear(g.x,g.z,px,pz)?{x:px,z:pz,peek:1}:{x:g.x,z:g.z};}
+const rnd01=(a,b)=>{let h=(a*374761393+b*668265263)|0;h=(h^(h>>>13))*1274126177|0;return ((h^(h>>>16))>>>0)/4294967296;};
+/* a spot a bot could not reach: left out for the rest of that life */
+function avoid(ai,g){if(g&&g.c){(ai.bad||(ai.bad=[])).push(g.c);if(ai.bad.length>6)ai.bad.shift();}}
 function plan(f,dt,D){G.clk=now();
  const ai=f.ai,P=ai.P||(ai.P=persona(f));ai.hurtT=(ai.hurtT==null?99:ai.hurtT)+dt;
  const sg=f.team===0?1:-1,TH=threats(f),mates=G.fighters.filter(m=>m!==f&&m.alive&&m.team===f.team);
  const foes=G.fighters.filter(e=>e.alive&&e.team!==f.team).length,lead=mates.length+1-foes;
  const vis=ai.tgt?G.fighters.filter(e=>e.alive&&e.team!==f.team&&Math.hypot(e.x-f.x,e.z-f.z)<25&&seeing(f,e)>0).length:0;
- let mode='adv';
- if(ai.hurtT<2.5||vis>=3||(vis>=2&&P.k==='anchor'))mode='ret';
- else if(lead>=2||(G.mode==='elim'&&G.time<35)||P.k==='rush'&&lead>=0&&Math.random()<.002)mode='push';
- else if((ai.stand||0)>P.flank&&TH.length)mode='flank';
+ let want='adv';
+ if(ai.hurtT<2.5||vis>=3||(vis>=2&&P.k==='anchor'))want='ret';
+ else if(lead>=2||(G.mode==='elim'&&G.time<35)||P.k==='rush'&&lead>=0&&Math.random()<.002)want='push';
+ else if((ai.stand||0)>P.flank&&TH.length)want='flank';
+ /* a change of plan has to last a moment before it is acted on (falling back after a hit is at once), and falling back
+    lasts at least three seconds: no flipping between two ideas every few frames */
+ ai.modeT=(ai.modeT||0)+dt;
+ if(want!==ai.want){ai.want=want;ai.wantT=0;}else ai.wantT=(ai.wantT||0)+dt;
+ let mode=ai.mode||'adv';
+ if(want!==mode&&((want==='ret'&&ai.hurtT<2.5)||ai.wantT>1.2)&&!(mode==='ret'&&ai.modeT<3))mode=want;
  const arrived=ai.goal&&Math.hypot(ai.goal.x-f.x,ai.goal.z-f.z)<.6;
  /* caught in the open by a newly seen opponent: duck to the nearest good bunker (a rusher keeps going) */
  const caught=ai.tgt&&!arrived&&ai.goal&&!ai.goal.dive&&P.k!=='rush'&&Math.hypot(ai.goal.x-f.x,ai.goal.z-f.z)>4;
  const need=!ai.goal||ai.goal.job||(arrived&&ai.hold<=0&&!ai.peek)||(mode==='ret'&&ai.mode!=='ret')||(mode==='flank'&&ai.mode!=='flank')||caught;
  if(!need)return;
+ if(mode!==ai.mode)ai.modeT=0;
  if(ai.lane==null||Math.random()<.15)ai.lane=(Math.random()*3|0)-1;
  const lx=ai.lane*HX*.55,deep=G.mode==='ctf'&&ai.role==='def'?4:-99,list=COVER[f.team],th0=TH[0];
- let best=null,bs=-1e9;
+ let best=null,bs=-1e9;const top=[];
  for(const c of list){
   const d=Math.hypot(c.x-f.x,c.z-f.z);if(d<1.5||d>(caught?9:16))continue;if(sg*c.z<deep)continue;
   const prog=sg*(f.z-c.z);let s=0;
-  if(caught)s+=-d*1.2;
+  if((mode==='adv'||mode==='push')&&!caught&&prog<-1)continue;/* going forward means forward */
+  if(ai.recent&&ai.recent.some(q=>q.c===c||q.c.o===c.o))s-=6;/* a bunker it was at a moment ago: go somewhere new */
+  if(ai.bad&&ai.bad.includes(c))continue;
+  if(caught)s+=-d*1.2+Math.max(-3,Math.min(3,prog))*.8;/* ducking: the nearest cover, rather ahead or beside than back */
   else if(mode==='adv')s+=Math.max(-6,Math.min(9,prog))*.55*P.push-(prog<0?2:0);
   else if(mode==='push')s+=Math.min(12,prog)*1.1;
   else if(mode==='ret')s+=-prog*.7-(prog>0?6:0);
@@ -491,17 +553,24 @@ function plan(f,dt,D){G.clk=now();
   for(const m of mates){if(m.ai&&m.ai.goal&&Math.hypot(m.ai.goal.x-c.x,m.ai.goal.z-c.z)<2.5)s-=6;else if(Math.hypot(m.x-c.x,m.z-c.z)<2)s-=3;}
   s-=Math.abs(c.x-lx)/HX*2.2+d*.12;
   if(ai.goal&&c.x===ai.goal.x&&c.z===ai.goal.z)s-=mode==='ret'?0:3;
-  s+=Math.random()*P.rand;
-  if(s>bs){bs=s;best=c;}}
+  s+=rnd01(ai.seed,c.k)*P.rand+Math.random()*.6;/* a liking for some spots that lasts the whole life, plus a little chance */
+  s+=learnedSpot(f,c,mode);
+  top.push({c,s});}
+ /* the best few by that score, checked again with the real walking distance round the bunkers (a spot just across the
+    snake can be a long way round) */
+ top.sort((a,b)=>b.s-a.s);
+ for(const t of top.slice(0,3)){const R=findPath(f.x,f.z,t.c.x,t.c.z);let L=0,px=f.x,pz=f.z;for(const q of R){L+=Math.hypot(q.x-px,q.z-pz);px=q.x;pz=q.z;}
+  const straight=Math.hypot(t.c.x-f.x,t.c.z-f.z),s=t.s-(L-straight)*.5;if(s>bs){bs=s;best=t.c;}}
  if(!best){if(!ai.goal)ai.goal={x:f.x,z:f.z};ai.hold=1;return;}
- ai.goal={x:best.x,z:best.z,o:best.o,dive:caught};ai.mode=mode;ai.peek=false;ai.pside=0;ai.stand=0;
+ if(ai.goal&&ai.goal.c){(ai.recent||(ai.recent=[])).push({c:ai.goal.c,t:G.time});if(ai.recent.length>4)ai.recent.shift();}
+ ai.goal={x:best.x,z:best.z,o:best.o,dive:caught,c:best};ai.mode=mode;ai.peek=false;ai.pside=0;ai.stand=0;
  ai.hold=(caught||mode==='ret'?.6:1)*(P.hold[0]+Math.random()*(P.hold[1]-P.hold[0]))*(mode==='push'?.4:1);
  ai.peekT=P.peek[0]+Math.random()*(P.peek[1]-P.peek[0]);ai.wait=ai.hold;
  /* a bend in the run when the straight line is in someone's view */
  ai.via=null;const dx=best.x-f.x,dz=best.z-f.z,d=Math.hypot(dx,dz);
  if(d>6&&!caught&&(TH.some(t=>!blocked(t.x,t.z,(f.x+best.x)/2,(f.z+best.z)/2,1))||Math.random()<.35)){
   for(const o of [3,-3,5,-5]){const mx=(f.x+best.x)/2-dz/d*o,mz=(f.z+best.z)/2+dx/d*o;
-   if(Math.abs(mx)<HX-1.5&&Math.abs(mz)<HZ-1.5&&!blocked(f.x,f.z,mx,mz,.6)&&!TH.some(t=>!blocked(t.x,t.z,mx,mz,1))){ai.via={x:mx,z:mz};break;}}}
+   if(Math.abs(mx)<HX-1.5&&Math.abs(mz)<HZ-1.5&&clear(f.x,f.z,mx,mz)&&clear(mx,mz,best.x,best.z)&&!TH.some(t=>!blocked(t.x,t.z,mx,mz,1))){ai.via={x:mx,z:mz};break;}}}
 }
 function stepBot(f,dt){
  const ai=f.ai,D=DIFFS[G.diff]||DIFFS[1];
@@ -548,16 +617,21 @@ function stepBot(f,dt){
   /* a bend in the run: on longer moves go by a point off to one side of the straight line first */
   {const dx=pick.x-f.x,dz=pick.z-f.z,d=Math.hypot(dx,dz);ai.via=null;
    if(!ai.adv&&d>7&&Math.random()<.7){const o=(Math.random()-.5)*Math.min(8,d*.5),mx=(f.x+pick.x)/2-dz/d*o,mz=(f.z+pick.z)/2+dx/d*o;
-    if(Math.abs(mx)<HX-1.5&&Math.abs(mz)<HZ-1.5&&!blocked(f.x,f.z,mx,mz,.6))ai.via={x:mx,z:mz};}}ai.wait=ai.adv?(f.carry?.25+Math.random()*.4:.5+Math.random()*1.1):2+Math.random()*3;
+    if(Math.abs(mx)<HX-1.5&&Math.abs(mz)<HZ-1.5&&clear(f.x,f.z,mx,mz)&&clear(mx,mz,pick.x,pick.z))ai.via={x:mx,z:mz};}}ai.wait=ai.adv?(f.carry?.25+Math.random()*.4:.5+Math.random()*1.1):2+Math.random()*3;
  }}
  else plan(f,dt,D);
  /* a short sidestep when a bunker is in the way of a straight run */
- if(ai.via&&(ai.goal.job||Math.hypot(ai.via.x-f.x,ai.via.z-f.z)<1))ai.via=null;
- const W=(ai.peek&&ai.pk)||ai.via||ai.goal;let gx=W.x-f.x,gz=W.z-f.z;
+ if(ai.via&&(ai.goal.job||Math.hypot(ai.via.x-f.x,ai.via.z-f.z)<1.5||ai.stk>=1))ai.via=null;/* a bend is only a bend: dropped when near it or when it is awkward to reach */
+ /* run along a path round the bunkers (worked out on the walk grid) instead of straight into them */
+ const T=(ai.peek&&ai.pk)||ai.via||ai.goal;let W=T;
+ {const key=Math.round(T.x*4)+','+Math.round(T.z*4);
+  if(ai.rkey!==key||!ai.route){ai.route=T.peek?[{x:T.x,z:T.z}]:findPath(f.x,f.z,T.x,T.z);ai.rkey=key;}
+  const R=ai.route;while(R.length>1&&Math.hypot(R[0].x-f.x,R[0].z-f.z)<.5)R.shift();W=R[0]||T;}
+ let gx=W.x-f.x,gz=W.z-f.z;
  if(ai.det>0){ai.det-=dt;gx=ai.dx;gz=ai.dz;}
- const gd=Math.hypot(gx,gz);
+ const gd=Math.max(Math.hypot(gx,gz),Math.min(.41,Math.hypot(T.x-f.x,T.z-f.z)));/* arrived only at the end of the route */
  let vx=0,vz=0;
- const runV=(f.giant?3.6:ai.goal.job||ai.adv?5.6:ai.tgt?4.2:5.2)*(!f.giant&&f.net==null&&f.gun?f.gun.spd||1:1);
+ const runV=(f.giant?3.6:ai.peek?2.4:ai.goal.job||ai.adv?5.6:ai.tgt?4.2:5.2)*(!f.giant&&f.net==null&&f.gun?f.gun.spd||1:1);
  if(gd>.4){vx=gx/gd*runV;vz=gz/gd*runV;f.cr+=(0-f.cr)*Math.min(1,8*dt);
   /* caught in the open by someone it can see: weave side to side while running (not when walking out to peek) */
   if(ai.tgt&&!ai.peek&&!ai.goal.job&&ai.P&&ai.P.k!=='anchor'){const w=Math.sin((G.clk||0)*3.1+f.id*2.3)*2.2;vx+=-gz/gd*w;vz+=gx/gd*w;}}
@@ -568,14 +642,17 @@ function stepBot(f,dt){
   f.cr+=((up?0:1)-f.cr)*Math.min(1,6*dt);}
  if(!f.giant&&!ai.goal.job&&!ai.adv&&ai.P){const atC=Math.hypot(ai.goal.x-f.x,ai.goal.z-f.z)<.6||ai.peek;
   if(atC){ai.peekT-=dt;if(ai.peekT<=0){ai.peek=!ai.peek;
-    if(ai.peek){ai.pk=peekPoint(f,ai);ai.peekT=ai.tgt?1.4+Math.random()*1.6:.9+Math.random()*1.4;}
-    else ai.peekT=ai.P.peek[0]+Math.random()*(ai.P.peek[1]-ai.P.peek[0]);}
+    if(ai.peek){ai.pk=peekPoint(f,ai);ai.peekT=ai.tgt?1.4+Math.random()*1.6:1.2+Math.random()*1.4;}
+    else ai.peekT=(ai.P.peek[0]+Math.random()*(ai.P.peek[1]-ai.P.peek[0]))*(ai.tgt||ai.mem?1:1.8);}
    ai.stand=ai.tgt?0:(ai.stand||0)+dt;}
   else{ai.peek=false;}}
  const k=Math.min(1,8*dt);f.vx+=(vx-f.vx)*k;f.vz+=(vz-f.vz)*k;
  _o.set(f.x+f.vx*dt,0,f.z+f.vz*dt);collide(_o,.38*(f.scale||1));
  if(Math.hypot(_o.x-f.x-f.vx*dt,_o.z-f.z-f.vz*dt)>.02&&gd>.4)ai.stuck=(ai.stuck||0)+dt;else ai.stuck=0;
- if(ai.stuck>.5){ai.stuck=0;if(ai.goal.job||f.giant){/* step around the bunker */const sx=-gz/gd,sz=gx/gd,sd=Math.random()<.5?1:-1;ai.dx=sx*sd*3+gx/gd;ai.dz=sz*sd*3+gz/gd;ai.det=.7;}else{ai.goal=null;ai.via=null;}}
+ if(ai.stuck>.5){ai.stuck=0;ai.route=null;ai.stk=(ai.stk||0)+1;/* work the path out again from here; a sidestep if that keeps failing */
+  if(ai.stk>=2||f.giant){const sx=-gz/gd,sz=gx/gd,sd=Math.random()<.5?1:-1;ai.dx=sx*sd*3+gx/gd;ai.dz=sz*sd*3+gz/gd;ai.det=.6;}
+  if(ai.stk>=4&&!ai.goal.job){ai.stk=0;avoid(ai,ai.goal);ai.goal=null;ai.via=null;}}
+ else if(gd>.4&&Math.hypot(f.vx,f.vz)>2)ai.stk=Math.max(0,(ai.stk||0)-dt*.5);
  f.x=_o.x;f.z=_o.z;
  if(!ai.goal){f.aiming=false;return;}
  /* face: target if any, else where we run */
@@ -583,7 +660,9 @@ function stepBot(f,dt){
  if(ai.tgt){const t=ai.tgt;want=Math.atan2(-(t.x-f.x),-(t.z-f.z));const dy=(1.3-.45*t.cr)*(t.scale||1)-1.35*(f.scale||1),dist=Math.hypot(t.x-f.x,t.z-f.z);f.pitch+=(Math.atan2(dy,dist)-f.pitch)*Math.min(1,6*dt);}
  else if(ai.mem){want=Math.atan2(-(ai.mem.x-f.x),-(ai.mem.z-f.z));f.pitch*=1-Math.min(1,4*dt);}/* watch where it last saw or heard someone */
  else if(gd>.4){want=Math.atan2(-gx,-gz);f.pitch*=1-Math.min(1,4*dt);}
- else{want=f.team===0?0:Math.PI;want+=Math.sin(G.time*.6+f.id*1.7)*.7;}/* in cover: look out toward the other side, scanning a little */
+ else{/* in cover: look toward where people usually come from (learned), else out toward the other side, scanning a little */
+  if(!ai.gT||G.clk-ai.gT>2){ai.gT=G.clk;ai.guess=likelyFoe(f.team,f);}
+  want=ai.guess?Math.atan2(-(ai.guess.x-f.x),-(ai.guess.z-f.z)):f.team===0?0:Math.PI;want+=Math.sin(G.time*.6+f.id*1.7)*(ai.guess?.45:.7);}
  let da=((want-f.yaw)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;if(!isFinite(da))da=0;f.yaw+=THREE.MathUtils.clamp(da,-D.turn*dt,D.turn*dt);
  f.aiming=!!(ai.tgt&&Math.abs(da)<.6);/* marker up to the eye while a target is in front */
  /* shoot in bursts when facing the target */

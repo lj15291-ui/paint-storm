@@ -6,6 +6,7 @@ import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {checkPerm} from './titles.js';
+import {learn,sendShared,loadShared,brainN,watchStop} from './brain.js';
 import {lbSubmit,initBoards,lobbyTitle} from './boards.js';
 import {loadAll,streamDetail,streamGate,loadModel} from './assets.js';
 import {buildWorld,W as __W} from './world.js';
@@ -74,11 +75,17 @@ loadAll((g,t)=>{$('lbar').style.width=(100*g/t).toFixed(1)+'%';$('ltxt').textCon
  if(MIGRATED)setTimeout(()=>toast(`已從舊版搬來你的進度：金幣 ${MIGRATED.coins}${MIGRATED.refund?`（含舊配件退款 ${MIGRATED.refund}）`:''}、${MIGRATED.guns} 把槍、${MIGRATED.arms} 件護甲`,7000),1200);
  initLobby(scene,{onPlay:()=>netHosting()?startNet():netGuestWaiting()?toast('等房主按開戰'):start(),onResume:resume,onLobby:toLobby,qname,onQuality:q=>{try{localStorage.setItem('ps2_q2',q);}catch(e){}location.reload();}});
  /* after a match: coins, and for a story chapter its stars and the closing talk */
- G.onOver=r=>{try{document.exitPointerLock();}catch(e){}const coins=matchReward(r),titles=checkPerm(r,{diff:G.diff,gun:gear().gun.id});lbSubmit(r);lobbyTitle();if(titles.length)sfx.title&&sfx.title();
+ G.onOver=r=>{try{document.exitPointerLock();}catch(e){}
+  /* the bots fold in what they saw people do this match (and the shared brain on the game site learns it too) */
+  {const one=learn();if(one)sendShared(one);r.learnN=one?brainN():0;}
+  /* a friendly match in an online room (friends on both sides) gives no coins, titles or leaderboard points:
+     only rooms where every player is on the same team (together against the computer) count */
+  if(G.friendly){showResult(r,{coins:{rows:[['友誼賽：不計金幣、稱號和排行榜',0]],total:0},friendly:1});return;}
+  const coins=matchReward(r),titles=checkPerm(r,{diff:G.diff,gun:gear().gun.id,side:G.side,team:G.player.team});lbSubmit(r);lobbyTitle();if(titles.length)sfx.title&&sfx.title();
   if(G.story)storyOver(r,info=>showResult(r,{coins,story:info,titles}));else showResult(r,{coins,titles});};
  initShop({toast,show:g=>setShowGun(g||gear().gun),showArm:a=>setShowArmor((a||gear().arm).model),stand:setStandItem,shopping:setShopping,equip:applyGear});
  initStory({play:start});
- initBoards({toast});
+ initBoards({toast});loadShared();
  initTutorial(scene,{onMode:m=>{G.mode=m;try{localStorage.setItem('ps2_mode',m);}catch(e){}start();},onAgain:()=>{G.mode='tut';start();},onLobby:toLobby,
   onDone:()=>{if(SAVE.tut)return 0;SAVE.tut=1;persist();addCoins(100);return 100;}});
  $('navShop').onclick=openShop;$('coinBtn').onclick=openShop;$('navStory').onclick=openStory;
@@ -95,7 +102,7 @@ loadAll((g,t)=>{$('lbar').style.width=(100*g/t).toFixed(1)+'%';$('ltxt').textCon
 }).catch(showErr);
 
 /* 開戰 / 再來一局: a fresh match of the chosen mode */
-function start(){audioOn();try{const v=__W.video;if(v){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});}}catch(e){}
+function start(){audioOn();G.friendly=false;G.lineup=null;try{const v=__W.video;if(v){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});}}catch(e){}
  G.gear=gear();startMatch();uiPlay();}
 /* into the match: lobby and menus away, HUD on */
 function uiPlay(){audioOn();for(const id of ['result','daily','net','shop','story','pick','settings'])if($(id))$(id).hidden=true;hideLobby();hidePause();if(cam.view&&cam.view.enabled){cam.clearViewOffset();cam.updateProjectionMatrix();}$('hud').hidden=false;G.state='play';lock();}
@@ -103,7 +110,7 @@ function uiPlay(){audioOn();for(const id of ['result','daily','net','shop','stor
 async function startNet(){if(!(await hostPrepare()))return;G.story=null;G.winAt=null;G.gear=gear();startMatch();hostStarted();uiPlay();}
 function pause(){if(G.state!=='play')return;G.state='pause';showPause();}
 function resume(){hidePause();G.state='play';lock();}
-function toLobby(){try{document.exitPointerLock();}catch(e){}if(G.net)matchDone();leaveTutorial();clearField();showLobby();$('tutNew').hidden=!!SAVE.tut;}
+function toLobby(){try{document.exitPointerLock();}catch(e){}watchStop();if(G.net)matchDone();leaveTutorial();clearField();showLobby();$('tutNew').hidden=!!SAVE.tut;}
 /* the shop's choices: stats into the game; the marker model into your hands and the lobby soldier's (loaded on first use) */
 function applyGear(){const g=gear();G.gear=g;sendLoad();setShowArmor(g.arm.model);
  loadModel(g.gun.model).then(()=>{if(gear().gun.id!==g.gun.id)return;if(G.player&&G.player.arms)G.player.arms.setGun(g.gun.model,g.gun.gripL);setShowGun(g.gun);}).catch(e=>console.warn('gun',e));}

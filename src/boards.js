@@ -43,7 +43,7 @@ function openBoards(){
 /* ---------- titles panel ---------- */
 function openTitles(){
  const own=owned(),w=worn();
- $('ttList').innerHTML=PERM.map(t=>{const has=own.includes(t.id);return `<button class="ttr${has?'':' lock'}${w===t.id?' on':''}" data-id="${t.id}" ${has?'':'disabled'}><b>${t.n}</b><span>${t.d}</span><i>${w===t.id?'配戴中':has?'配戴':'未解鎖'}</i></button>`;}).join('')+
+ $('ttList').innerHTML=PERM.map(t=>{const has=own.includes(t.id);return `<button class="ttr${has?'':' lock'}${w===t.id?' on':''}" data-id="${t.id}" ${has?'':'disabled'}><b>${t.n}${t.hard?'<em class="hard">困難</em>':''}</b><span>${t.d}</span><i>${w===t.id?'配戴中':has?'配戴':'未解鎖'}</i></button>`;}).join('')+
   `<button class="ttr${w?'':' on'}" data-id=""><b>不配戴</b><span>名字前面不顯示稱號</span><i>${w?'選擇':'目前'}</i></button>`;
  $('ttCount').textContent=`已解鎖 ${own.length} / ${PERM.length}`;
  for(const b of $('ttList').querySelectorAll('button[data-id]'))b.onclick=()=>{wear(b.dataset.id);openTitles();lobbyTitle();};
