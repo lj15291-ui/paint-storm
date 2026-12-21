@@ -243,7 +243,8 @@ function board(){
   return `<div class="sl${NET.sel===i?' sel':''}${H?' can':''}" data-i="${i}">${hum?`<span class="ch hu${v===NET.id?' me':''}">${esc(name(v))}</span>`:v==='ai'?'<span class="ch ai">電腦</span>':'<span class="ch em">空</span>'}</div>`;};
  const row=t=>`<div class="nbr"><div class="nbt ${t?'b':'r'}">${t?'藍隊':'紅隊'}</div><div class="nbs">${[0,1,2,3,4].map(k=>cell(t*5+k)).join('')}</div></div>`;
  const fr=friendly();
- el.innerHTML=row(0)+'<div class="nbline"></div>'+row(1)+`<p class="nbn ${fr?'fr':'ok'}">${fr?'友誼賽：兩邊都有真人，不計金幣、稱號和排行榜':'大家同一隊對抗電腦：照常拿金幣和稱號'}</p>`;
+ const anyAI=NET.slots.some(v=>v==='ai');
+ el.innerHTML=row(0)+'<div class="nbline"></div>'+row(1)+(H?`<div class="nbai"><button data-ai="${anyAI?0:1}">${anyAI?'不要電腦（只有真人）':'空位都補電腦'}</button></div>`:'')+`<p class="nbn ${fr?'fr':'ok'}">${fr?'友誼賽：兩邊都有真人，不計金幣、稱號和排行榜':'大家同一隊對抗電腦：照常拿金幣和稱號'}</p>`;
 }
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function swap(a,b){const S=NET.slots;[S[a],S[b]]=[S[b],S[a]];NET.sel=-1;shareCfg();}
@@ -251,6 +252,9 @@ function swap(a,b){const S=NET.slots;[S[a],S[b]]=[S[b],S[a]];NET.sel=-1;shareCfg
    tapping an empty or computer place with nothing selected switches it between 電腦 and 空 */
 function boardInput(){
  const el=$('netBoard');if(!el)return;let drag=null;
+ /* one switch for all of them: every computer place emptied, or every empty place given a computer */
+ el.addEventListener('click',e=>{const b=e.target.closest('.nbai button');if(!b||!host())return;const on=b.dataset.ai==='1';
+  for(let i=0;i<10;i++)if(typeof NET.slots[i]!=='number')NET.slots[i]=on?'ai':null;NET.sel=-1;shareCfg();});
  el.addEventListener('pointerdown',e=>{if(!host())return;const c=e.target.closest('.sl');if(!c)return;e.preventDefault();
   drag={i:+c.dataset.i,x:e.clientX,y:e.clientY,moved:false,ghost:null,id:e.pointerId};});
  addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;
