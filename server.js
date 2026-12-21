@@ -33,7 +33,7 @@ const server=http.createServer((req,res)=>{
    are set, in an Upstash Redis database (survives redeploys and restarts; the disk copy does not on Render's free plan).
    GOOGLE_CLIENT_ID turns on "sign in with Google". */
 const DATA=path.join(ROOT,'data'),STORE=path.join(DATA,'store.json');
-const UP=process.env.UPSTASH_REDIS_REST_URL,UPT=process.env.UPSTASH_REDIS_REST_TOKEN,GID=process.env.GOOGLE_CLIENT_ID||'';
+const UP=process.env.UPSTASH_REDIS_REST_URL,UPT=process.env.UPSTASH_REDIS_REST_TOKEN,GID=(process.env.GOOGLE_CLIENT_ID||'').trim();
 let DB={p:{},s:{}};let dirty=false;   // p: player id -> record, s: google id -> save
 async function dbLoad(){
  try{if(UP){const r=await fetch(UP+'/get/ps_store',{headers:{Authorization:'Bearer '+UPT}});const j=await r.json();if(j&&j.result)DB=JSON.parse(j.result);}
