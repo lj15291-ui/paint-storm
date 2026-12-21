@@ -4,7 +4,7 @@ import {HX,HZ} from './world.js';
 import {OBS} from './layout.js';
 import {Body,FPArms,MUZZLE,muzzleOf} from './soldier.js';
 import {collide,blocked} from './physics.js';
-import {fire,updatePaint,paintMat,TEAM_COL,resetPaint,setWind,EAR} from './paint.js';
+import {fire,updatePaint,paintMat,TEAM_COL,resetPaint,setWind,EAR,WIND,WK} from './paint.js';
 import {keys,mouse,takeMouse,tapped,stick} from './input.js';
 import {DETAIL,loadModel,A} from './assets.js';
 import {GUNS} from './meta.js';
@@ -101,7 +101,7 @@ export function startMatch(){tapped('ShiftLeft');tapped('ShiftRight');
  resetPaint();
  const P=G.player,M=G.mode;
  /* a new wind every match: calm to fresh (0-4 m/s), any direction; none in the tutorial */
- {const calm=M==='tut'||M==='tutorial'||document.body.classList.contains('tutm'),sp=calm?0:Math.random()*4,a=Math.random()*Math.PI*2;setWind(Math.cos(a)*sp,Math.sin(a)*sp);}
+ {const calm=M==='tut'||M==='tutorial'||document.body.classList.contains('tutm'),sp=calm?0:.8+Math.random()*3.4,a=Math.random()*Math.PI*2;setWind(Math.cos(a)*sp,Math.sin(a)*sp);}
  for(const b of [...POOL[0],...POOL[1],GIANT_BOT])if(b){b.inMatch=false;b.s.setVisible(false);}
  P.team=0;P.giant=false;P.scale=1;
  const list=[P];
@@ -597,7 +597,9 @@ function stepBot(f,dt){
    const t=ai.tgt,dist=Math.hypot(t.x-f.x,t.z-f.z),ts=t.scale||1;
    f.s.muzzle(_v);
    const err=(.035+dist*.0025)*D.err*(bg?bg.spr:1);
-   _d.set(t.x+(Math.random()-.5)*err*dist,(1.25-.45*t.cr)*ts+dist*dist*.0006*(bal?bal.g/(bal.v*bal.v):1)+(Math.random()-.5)*err*dist,t.z+(Math.random()-.5)*err*dist).sub(_v).normalize();
+   /* aim off into the wind by most of what it will carry the ball (bots read the wind, not perfectly) */
+   const ft=dist/(85*(bal?bal.v:1)),wd=.5*WK*(bal?bal.g:1)*ft*ft*(.55+.35*Math.random());
+   _d.set(t.x-WIND.x*wd+(Math.random()-.5)*err*dist,(1.25-.45*t.cr)*ts+dist*dist*.0006*(bal?bal.g/(bal.v*bal.v):1)+(Math.random()-.5)*err*dist,t.z-WIND.z*wd+(Math.random()-.5)*err*dist).sub(_v).normalize();
    fire(f.team,f.id,_v,_d,null,bal);HOOK.fire&&HOOK.fire(f,_v,_d,bal);heard(f);
    const pd=Math.hypot(G.player.x-f.x,G.player.z-f.z);if(pd<40)sfx.shoot(.5*(1-pd/40));
    f.shots=(f.shots||0)+1;const bm=bg?bg.mag:MAG;if(!f.giant&&f.shots>=bm*(.45+Math.random()*.3)){f.rlFrac=Math.max(0,1-f.shots/bm);f.shots=0;ai.burst=-1;

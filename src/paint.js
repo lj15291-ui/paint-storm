@@ -9,7 +9,7 @@ export const BALL_V=85,GRAV=7.5,DRAG=.28;
    gusting +-35% around the match's wind */
 /* where the listener is (the camera), for the sound of balls bursting nearby */
 export const EAR=new THREE.Vector3();
-export const WIND={x:0,z:0,bx:0,bz:0,t:0};const WK=1.15;
+export const WIND={x:0,z:0,bx:0,bz:0,t:0};export const WK=3.2;
 export function setWind(x,z){WIND.bx=WIND.x=x;WIND.bz=WIND.z=z;WIND.t=0;}
 export const TEAM_COL=[0xff2a86,0x1fc4ff];/* fluorescent pink-red and sky blue: they stand out on the red, blue, yellow and orange bunkers */
 const balls=[],decals=[],MAXD=220;
@@ -37,10 +37,16 @@ const _ballGeo=new THREE.SphereGeometry(.034,10,8);
 
 /* fire one ball: shooter object (team, id), origin, direction (unit), extra velocity */
 /* bal (optional): a marker's own ballistics, as multipliers of muzzle speed (v) and of drop and air drag (g) */
+const TRN=7;let trailMat=null;
+function dropBall(b){scene.remove(b.m);if(b.tr){scene.remove(b.tr);b.tr.geometry.dispose();}}
 export function fire(team,owner,o,d,inherit,bal){
+ if(!trailMat)trailMat=[0,1].map(t=>new THREE.LineBasicMaterial({color:TEAM_COL[t],transparent:true,opacity:.55,depthWrite:false}));
  const m=new THREE.Mesh(_ballGeo,ballMesh[team]);m.position.copy(o);scene.add(m);
  const v=d.clone().multiplyScalar(BALL_V*(bal&&bal.v||1));if(inherit)v.add(inherit);
- balls.push({team,owner,p:o.clone(),v,m,t:0,g:bal&&bal.g||1,dmg:bal&&bal.dmg||1});
+ /* a short faint streak of where the ball has just been, so its curve (drop, wind) can be seen in flight */
+ const tp=new Float32Array(TRN*3);for(let i=0;i<TRN;i++){tp[i*3]=o.x;tp[i*3+1]=o.y;tp[i*3+2]=o.z;}
+ const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(tp,3));const tr=new THREE.Line(tg,trailMat[team]);tr.frustumCulled=false;scene.add(tr);
+ balls.push({team,owner,p:o.clone(),v,m,tr,t:0,g:bal&&bal.g||1,dmg:bal&&bal.dmg||1});
 }
 
 const _v1=new THREE.Vector3(),_v2=new THREE.Vector3(),_p0=new THREE.Vector3(),_d=new THREE.Vector3(),_ray=new THREE.Raycaster(),_box=new THREE.Box3(),_n=new THREE.Vector3(),_m3=new THREE.Matrix3(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),_look=new THREE.Matrix4(),_up=new THREE.Vector3(0,1,0);
@@ -78,10 +84,11 @@ export function updatePaint(dt,bodies,onHit){
    const P=_p0.clone().addScaledVector(_d,best);
    if(hit.kind==='body')onHit&&onHit(b,hit.body,hit.head,P);
    else{splat(b.team,hit,P,_d);const dd=EAR.distanceTo(P);if(dd<25)sfx.splat(Math.min(1,2.2/(dd+1.2)));}
-   scene.remove(b.m);balls.splice(i,1);continue;
+   dropBall(b);balls.splice(i,1);continue;
   }
-  if(b.t>3||b.p.y<-1){scene.remove(b.m);balls.splice(i,1);continue;}
+  if(b.t>3||b.p.y<-1){dropBall(b);balls.splice(i,1);continue;}
   b.m.position.copy(b.p);
+  {const a=b.tr.geometry.attributes.position,q=a.array;q.copyWithin(3,0,(TRN-1)*3);q[0]=b.p.x;q[1]=b.p.y;q[2]=b.p.z;a.needsUpdate=true;}
  }
 }
 
@@ -142,5 +149,5 @@ function segCapsule(o,d,len,a,b,r){
 }
 export function ballCount(){return balls.length;}
 /* a clean field for a new match */
-export function resetPaint(){for(const b of balls)scene.remove(b.m);balls.length=0;for(const d of decals){scene.remove(d);if(d.geometry!==_plane)d.geometry.dispose();}decals.length=0;}
+export function resetPaint(){for(const b of balls)dropBall(b);balls.length=0;for(const d of decals){scene.remove(d);if(d.geometry!==_plane)d.geometry.dispose();}decals.length=0;}
 export function decalInfo(){const d=decals[decals.length-1];return {n:decals.length,last:d?d.geometry.attributes.position.count:0};}
