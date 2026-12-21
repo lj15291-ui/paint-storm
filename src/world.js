@@ -1,6 +1,6 @@
 /* the indoor arena: concrete hall with the neon-strip wall panels, steel roof, light panels, turf field with boards and nets, inflatable bunkers */
 import * as THREE from 'three';
-import {A,lodObject,modelBounds} from './assets.js';
+import {A,lodObject,modelBounds,loadModel} from './assets.js';
 import {HX,HZ,BUNKERS,OBS} from './layout.js';
 
 export const HALL={X:HX+4,Z:HZ+5,H:10};
@@ -137,6 +137,7 @@ export function buildWorld(scene,Q){
  {const t=canvasTex(128,128,(g)=>{const gr=g.createRadialGradient(64,64,8,64,64,64);gr.addColorStop(0,'rgba(0,0,0,.75)');gr.addColorStop(.55,'rgba(0,0,0,.3)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,128,128);});
   const m=new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,opacity:.5,polygonOffset:true,polygonOffsetFactor:-2}),g=new THREE.PlaneGeometry(1,1);
   for(const o of OBS){const s=new THREE.Mesh(g,m);s.rotation.x=-Math.PI/2;s.position.set(o.x,.012,o.z);s.scale.set(o.w+1.4,o.d+1.4,1);s.renderOrder=1;scene.add(s);}}
+ hvac(scene);
  return {sun};
 }
 
@@ -154,4 +155,36 @@ function placeBunker(scene,id,x,z,w,h,d,ry,opt){
  let col=null;m.levels[1].object.traverse(o=>{if(o.isMesh&&!col)col=o;});
  grp.userData.col=col;grp.userData.id=id;grp.userData.box=new THREE.Box3().setFromObject(m.levels[0].object);grp.userData.lod=m;
  W.bunkers.push(grp);
+}
+
+/* central air conditioning (the user's duct and diffuser models), loaded after the hall is up:
+   two main ducts run the length of the roof between the light rows, joined by a cross duct near one end that is fed through
+   the end wall; square diffusers hang under the ducts, one per roof bay, blowing down onto the field */
+function hvac(scene){
+ Promise.all(['hv_pipe','hv_duct','hv_vent'].map(n=>loadModel(n))).then(()=>{
+  const g=new THREE.Group();g.name='hvac';
+  const Y=8.95,PS=1.6,PH=.298*PS,SEG=3,TX=9,ZW=HALL.Z,ES=.95,VS=.62;
+  /* a straight run: the pipe model is 1 m long on z, .374 wide, .298 high (bottom at 0) */
+  const run=(x0,z0,x1,z1)=>{const len=Math.hypot(x1-x0,z1-z0),n=Math.max(1,Math.ceil(len/SEG)),ry=Math.atan2(x1-x0,z1-z0);
+   for(let i=0;i<n;i++){const a=(i+.5)/n,m=lodObject('hv_pipe',[0,24,48]);m.userData.hv='hv_pipe';m.scale.set(PS,PS,len/n+.02);m.rotation.y=ry;
+    m.position.set(x0+(x1-x0)*a,Y-PH/2,z0+(z1-z0)*a);g.add(m);}};
+  const zEnd=ZW-4.5;
+  for(const sx of [-1,1])run(sx*TX,-ZW,sx*TX,zEnd);
+  /* the 90-degree bends: the elbow model turns from an opening facing +z (centre x -.19) to one facing +x (centre z -.235) */
+  for(const sx of [-1,1]){const m=lodObject('hv_duct',[0,24,48]);m.userData.hv='hv_duct';m.scale.set(-sx*ES,ES,ES);m.rotation.y=Math.PI;
+   m.position.set(sx*(TX-.19*ES),Y-.315*ES,zEnd+.5*ES);g.add(m);}
+  const zc=zEnd+.735*ES,xc=TX-.68*ES;
+  run(-xc,zc,xc,zc);
+  run(0,zc+PS*.187,0,ZW);/* the feed through the end wall */
+  /* diffusers: face down, collar up into the duct; one per roof bay */
+  for(let z=-ZW+3.5;z<zEnd-1;z+=7)for(const sx of [-1,1]){const m=lodObject('hv_vent',[0,22,44]);m.userData.hv='hv_vent';m.scale.setScalar(VS);m.rotation.x=Math.PI/2;
+   m.position.set(sx*TX,Y-PH/2+.17*VS-.06,z-.5*VS);g.add(m);}
+  /* the far levels were simplified by merging points, which scrambles their texture coordinates: they get a plain finish instead */
+  const plain={hv_pipe:new THREE.MeshStandardMaterial({color:0x34383e,roughness:.45,metalness:.55}),hv_duct:null,hv_vent:new THREE.MeshStandardMaterial({color:0xdfe2e6,roughness:.7})};plain.hv_duct=plain.hv_pipe;
+  for(const lod of g.children)if(lod.isLOD)lod.levels.forEach((L,i)=>{if(i>0)L.object.traverse(o=>{if(o.isMesh)o.material=plain[lod.userData.hv];});});
+  g.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;}});
+  /* the diffusers face the floor, away from the roof lights: a little glow keeps them reading as white */
+  for(const lod of g.children)if(lod.userData.hv==='hv_vent')lod.traverse(o=>{if(o.isMesh&&o.material&&o.material.emissive&&!o.material.userData.vg){o.material.userData.vg=1;o.material.emissive.setHex(0x3a3d42);}});
+  scene.add(g);
+ }).catch(e=>console.warn('hvac',e));
 }
