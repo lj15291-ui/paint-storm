@@ -33,15 +33,22 @@ const server=http.createServer((req,res)=>{
    are set, in an Upstash Redis database (survives redeploys and restarts; the disk copy does not on Render's free plan).
    GOOGLE_CLIENT_ID turns on "sign in with Google". */
 const DATA=path.join(ROOT,'data'),STORE=path.join(DATA,'store.json');
-const UP=process.env.UPSTASH_REDIS_REST_URL,UPT=process.env.UPSTASH_REDIS_REST_TOKEN,GID=(process.env.GOOGLE_CLIENT_ID||'').trim();
-let DB={p:{},s:{}};let dirty=false;   // p: player id -> record, s: google id -> save
+const UP=(process.env.UPSTASH_REDIS_REST_URL||'').trim().replace(/^"|"$/g,'').replace(/\/+$/,''),UPT=(process.env.UPSTASH_REDIS_REST_TOKEN||'').trim().replace(/^"|"$/g,''),GID=(process.env.GOOGLE_CLIENT_ID||'').trim();
+let DB={p:{},s:{}};let dirty=false,loaded=false;   // p: player id -> record, s: google id -> save
+// Writes made before the stored copy has loaded are merged into it, and nothing is written back until a load has
+// succeeded, so a bad token or a network hiccup at start-up can never wipe the saved data.
 async function dbLoad(){
- try{if(UP){const r=await fetch(UP+'/get/ps_store',{headers:{Authorization:'Bearer '+UPT}});const j=await r.json();if(j&&j.result)DB=JSON.parse(j.result);}
-  else if(fs.existsSync(STORE))DB=JSON.parse(fs.readFileSync(STORE,'utf8'));}catch(e){console.log('store load failed',e.message);}
+ try{let got=null;
+  if(UP){const r=await fetch(UP+'/get/ps_store',{headers:{Authorization:'Bearer '+UPT}});const j=await r.json();
+   if(!r.ok||j.error)throw new Error('upstash '+r.status+' '+(j.error||''));if(j.result)got=JSON.parse(j.result);}
+  else if(fs.existsSync(STORE))got=JSON.parse(fs.readFileSync(STORE,'utf8'));
+  if(got){got.p=got.p||{};got.s=got.s||{};Object.assign(got.p,DB.p);Object.assign(got.s,DB.s);DB=got;}
+  loaded=true;console.log('store loaded from',UP?'upstash':'disk',Object.keys(DB.p).length,'players');
+ }catch(e){console.log('store load failed, retrying in 10 s:',e.message);setTimeout(dbLoad,10000);}
  DB.p=DB.p||{};DB.s=DB.s||{};
 }
-async function dbSave(){if(!dirty)return;dirty=false;const txt=JSON.stringify(DB);
- try{if(UP)await fetch(UP+'/set/ps_store',{method:'POST',headers:{Authorization:'Bearer '+UPT},body:txt});
+async function dbSave(){if(!dirty||!loaded)return;dirty=false;const txt=JSON.stringify(DB);
+ try{if(UP){const r=await fetch(UP+'/set/ps_store',{method:'POST',headers:{Authorization:'Bearer '+UPT},body:txt});if(!r.ok)throw new Error('upstash '+r.status);}
   else{fs.mkdirSync(DATA,{recursive:true});fs.writeFileSync(STORE+'.tmp',txt);fs.renameSync(STORE+'.tmp',STORE);}}catch(e){console.log('store save failed',e.message);dirty=true;}}
 dbLoad();setInterval(dbSave,15000);process.on('SIGTERM',()=>{dbSave().finally(()=>process.exit(0));});
 function body(req,max=200000){return new Promise((ok,no)=>{let n=0,b=[];req.on('data',c=>{n+=c.length;if(n>max){no(new Error('big'));req.destroy();}else b.push(c);});req.on('end',()=>{try{ok(JSON.parse(Buffer.concat(b).toString('utf8')||'{}'));}catch(e){no(e);}});req.on('error',no);});}
