@@ -36,7 +36,18 @@ export function initPaint(sc){
 const _ballGeo=new THREE.SphereGeometry(.034,10,8);
 
 /* fire one ball: shooter object (team, id), origin, direction (unit), extra velocity */
-/* bal (optional): a marker's own ballistics, as multipliers of muzzle speed (v) and of drop and air drag (g) */
+/* bal (optional): a marker's own ballistics (see balOf in meta.js); without one a ball has no range limit */
+/* how much stronger drop, drag and wind are after x metres of flight: 1 inside the effective range, then up to k */
+const tired=(b,x)=>b.r?Math.min(1,Math.max(0,(x-b.r)/8)):0;
+/* what a level shot does by a given distance: [drop in m, flight time in s], from the same steps the real ball takes */
+const FL=new Map();
+export function flight(bal,dist){
+ const B=bal||{v:1,g:1,r:0,k:1};let T=FL.get(bal||0);
+ if(!T){T=[[0,0]];let x=0,y=0,v=BALL_V*B.v,vy=0,t=0;const dt=1/60;
+  while(T.length<=64&&t<3){const f=B.g*(1+(B.k-1)*tired(B,x)),m=1-DRAG*f*dt;v*=m;vy=vy*m-GRAV*f*dt;x+=v*dt;y+=vy*dt;t+=dt;while(T.length<=x&&T.length<=64)T.push([-y,t]);}
+  FL.set(bal||0,T);}
+ return T[Math.min(T.length-1,Math.max(0,Math.round(dist)))];
+}
 const TRN=7;let trailMat=null;
 function dropBall(b){scene.remove(b.m);if(b.tr){scene.remove(b.tr);b.tr.geometry.dispose();}}
 export function fire(team,owner,o,d,inherit,bal){
@@ -46,7 +57,9 @@ export function fire(team,owner,o,d,inherit,bal){
  /* a short faint streak of where the ball has just been, so its curve (drop, wind) can be seen in flight */
  const tp=new Float32Array(TRN*3);for(let i=0;i<TRN;i++){tp[i*3]=o.x;tp[i*3+1]=o.y;tp[i*3+2]=o.z;}
  const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(tp,3));const tr=new THREE.Line(tg,trailMat[team]);tr.frustumCulled=false;scene.add(tr);
- balls.push({team,owner,p:o.clone(),v,m,tr,t:0,g:bal&&bal.g||1,dmg:bal&&bal.dmg||1});
+ /* the side a tired ball is pushed to comes from its direction, so everyone in an online room sees the same thing */
+ let w=null;if(bal&&bal.w){const h=n=>{const q=Math.sin(n)*43758.5453;return (q-Math.floor(q))*2-1;},n=Math.round(d.x*1000)*12.9898+Math.round(d.y*1000)*78.233+Math.round(d.z*1000)*37.719;w=[h(n)*bal.w,h(n+1.7)*bal.w*.6];}
+ balls.push({team,owner,p:o.clone(),v,m,tr,t:0,g:bal&&bal.g||1,dmg:bal&&bal.dmg||1,r:bal&&bal.r||0,k:bal&&bal.k||1,w,x:0});
 }
 
 const _v1=new THREE.Vector3(),_v2=new THREE.Vector3(),_p0=new THREE.Vector3(),_d=new THREE.Vector3(),_ray=new THREE.Raycaster(),_box=new THREE.Box3(),_n=new THREE.Vector3(),_m3=new THREE.Matrix3(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),_look=new THREE.Matrix4(),_up=new THREE.Vector3(0,1,0);
@@ -57,7 +70,10 @@ export function updatePaint(dt,bodies,onHit){
  for(let i=balls.length-1;i>=0;i--){
   const b=balls[i];b.t+=dt;
   _p0.copy(b.p);
-  b.v.multiplyScalar(1-DRAG*b.g*dt);b.v.y-=GRAV*b.g*dt;b.v.x+=WIND.x*WK*b.g*dt;b.v.z+=WIND.z*WK*b.g*dt;
+  const td=tired(b,b.x),gk=b.g*(1+(b.k-1)*td);
+  b.v.multiplyScalar(1-DRAG*gk*dt);b.v.y-=GRAV*gk*dt;b.v.x+=WIND.x*WK*gk*dt;b.v.z+=WIND.z*WK*gk*dt;
+  if(b.w&&td>0){const hl=Math.hypot(b.v.x,b.v.z)||1,sx=-b.v.z/hl,sz=b.v.x/hl;b.v.x+=sx*b.w[0]*td*dt;b.v.z+=sz*b.w[0]*td*dt;b.v.y+=b.w[1]*td*dt;}
+  b.x+=Math.hypot(b.v.x,b.v.z)*dt;
   b.p.addScaledVector(b.v,dt);
   _d.subVectors(b.p,_p0);const len=_d.length();_d.divideScalar(len||1);
   let best=len,hit=null;

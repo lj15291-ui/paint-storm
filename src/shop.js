@@ -8,7 +8,7 @@ let H=null,tab='gun',sel={gun:SAVE.eq.gun,arm:SAVE.eq.arm};
 const bar=(label,v,lo,hi,good)=>{const t=Math.max(.04,Math.min(1,(v-lo)/(hi-lo)));return `<div class="sb"><span>${label}</span><i><b style="width:${t*100}%"></b></i><em class="${good>0?'up':good<0?'dn':''}">${good>0?'▲':good<0?'▼':''}</em></div>`;};
 const pct=(v,inv)=>{const d=inv?(1/v-1):(v-1);return Math.abs(d)<.005?0:d>0?1:-1;};
 function stats(it){
- if(tab==='gun')return bar('射速',it.rof,.7,1.45,pct(it.rof))+bar('精準',1/it.spr,.7,1.75,pct(it.spr,1))+bar('彈匣',it.mag,55,100,Math.sign(it.mag-75))+bar('機動',it.spd,.8,1.05,pct(it.spd));
+ if(tab==='gun')return bar('射速',it.rof,.7,1.45,pct(it.rof))+bar('精準',1/it.spr,.7,1.75,pct(it.spr,1))+bar('射程',Math.min(it.rng,50),5,50,Math.sign(it.rng-26))+bar('彈匣',it.mag,55,100,Math.sign(it.mag-75))+bar('機動',it.spd,.8,1.05,pct(it.spd));
  return bar('防護',1/it.dmg,.8,1.45,pct(it.dmg,1))+bar('機動',it.spd,.8,1.15,pct(it.spd));
 }
 function paint(){

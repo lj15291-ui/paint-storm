@@ -6,10 +6,10 @@ import {Body,FPArms,MUZZLE,muzzleOf} from './soldier.js';
 import {collide,blocked} from './physics.js';
 import {findPath,clear} from './nav.js';
 import {watch,watchStart,watchStop,watchKill,watchDeath,watchSpawn,spotValue,likelyFoe,styleOf} from './brain.js';
-import {fire,updatePaint,paintMat,TEAM_COL,resetPaint,setWind,EAR,WIND,WK} from './paint.js';
+import {fire,updatePaint,paintMat,TEAM_COL,resetPaint,setWind,EAR,WIND,WK,flight,GRAV} from './paint.js';
 import {keys,mouse,takeMouse,tapped,stick} from './input.js';
 import {DETAIL,loadModel,A} from './assets.js';
-import {GUNS} from './meta.js';
+import {GUNS,balOf} from './meta.js';
 import {matchTitle,killNotice} from './titles.js';
 import {sfx} from './sound.js';
 import {RL,ammoAt,ballsOut,podCount} from './reload.js';
@@ -402,13 +402,13 @@ function stepPlayer(p,dt){
   _d.set(0,0,-1).applyQuaternion(cam.quaternion);
   /* through the scope a shot goes almost exactly where the crosshair is (moving still spoils it a little) */
   const spread=(.012+sp*.002)*(1-.55*a)*(p.giant?1:GN.spr)*(scoped?.1+.04*Math.min(sp,6):1);_d.x+=(Math.random()-.5)*spread*2;_d.y+=(Math.random()-.5)*spread*2+(scoped?0:.004);_d.z+=(Math.random()-.5)*spread*2;_d.normalize();
-  const bal=GN.vel||GN.dmg?{v:GN.vel||1,g:GN.drop||1,dmg:GN.dmg||1}:null;
+  const bal=p.giant?null:balOf(GN);
   let dir;
   if(scoped){/* scoped: the ball leaves just below the eye along the line of sight, so it lands on the reticle far away */
    _v.copy(cam.position).addScaledVector(_d,.6);_v.y-=.04;dir=_d.clone();}
-  else{/* from the muzzle, aimed so it crosses the crosshair at ~15 m (a fast long marker: at ~30 m) */
+  else{/* from the muzzle, aimed so it crosses the crosshair at the distance the marker is made for (12 m close-range, 30 m sniper) */
    _v.copy(muzzleOf(p.arms.gun.userData.model)).applyMatrix4(p.arms.gun.matrixWorld);
-   const aim=cam.position.clone().addScaledVector(_d,GN.vel?30:15);dir=aim.sub(_v).normalize();}
+   const aim=cam.position.clone().addScaledVector(_d,GN.zero||15);dir=aim.sub(_v).normalize();}
   fire(p.team,p.id,_v,dir,null,bal);HOOK.fire&&HOOK.fire(p,_v,dir,bal);heard(p);G.stats.shots=(G.stats.shots|0)+1;
   if(p.ammo===0){if(p.pods>0){p.pods--;p.reload=RL.T;p.rlFrom=0;p.rlFrac=0;}else msg('彈藥用完了！','#ff6b7a',2);}
  }
@@ -491,7 +491,9 @@ const INTEL=[new Map(),new Map()];
 function seen(team,e){INTEL[team].set(e.id,{x:e.x,z:e.z,t:now()});}
 const PERSONA={rush:{push:1.6,hold:[.8,2.2],peek:[.6,1.3],flank:5,rand:3},bal:{push:1,hold:[2,4.5],peek:[1,2.2],flank:7,rand:2.6},
  anchor:{push:.45,hold:[4,8],peek:[1.4,3],flank:12,rand:2}};
-function persona(f){const r=Math.random(),k=f.gun&&f.gun.scope?'anchor':r<.3?'rush':r<.75?'bal':'anchor';
+/* how far a bot will shoot with its marker, and the distance it likes to fight from */
+const reach=g=>g.scope?99:g.rng*1.5,likes=g=>g.scope?28:g.rng*.75;
+function persona(f){const g=f.gun&&!f.giant?f.gun:null,r=Math.random(),ru=!g?.3:g.rng<20?.6:g.rng>30?.1:.3,k=g&&g.scope?'anchor':r<ru?'rush':r<ru+.45?'bal':'anchor';/* close-range markers push, long ones hang back */
  /* lean toward how people push and hold (learned): more of it the more matches have been watched */
  const P=Object.assign({k},PERSONA[k]),st=styleOf();P.push*=st.push;P.hold=P.hold.map(v=>v*st.hold);return P;}
 const learnedSpot=(f,c)=>spotValue(f.team,c.x,c.z)*[.5,1,1.3][G.diff|0];
@@ -518,6 +520,7 @@ function plan(f,dt,D){G.clk=now();
  const sg=f.team===0?1:-1,TH=threats(f),mates=G.fighters.filter(m=>m!==f&&m.alive&&m.team===f.team);
  const foes=G.fighters.filter(e=>e.alive&&e.team!==f.team).length,lead=mates.length+1-foes;
  const vis=ai.tgt?G.fighters.filter(e=>e.alive&&e.team!==f.team&&Math.hypot(e.x-f.x,e.z-f.z)<25&&seeing(f,e)>0).length:0;
+ const gn=f.net==null&&!f.giant?f.gun:null,far=!!(gn&&TH[0]&&Math.hypot(TH[0].x-f.x,TH[0].z-f.z)>reach(gn));
  let want='adv';
  if(ai.hurtT<2.5||vis>=3||(vis>=2&&P.k==='anchor'))want='ret';
  else if(lead>=2||(G.mode==='elim'&&G.time<35)||P.k==='rush'&&lead>=0&&Math.random()<.002)want='push';
@@ -531,6 +534,7 @@ function plan(f,dt,D){G.clk=now();
  const arrived=ai.goal&&Math.hypot(ai.goal.x-f.x,ai.goal.z-f.z)<.6;
  /* caught in the open by a newly seen opponent: duck to the nearest good bunker (a rusher keeps going) */
  const caught=ai.tgt&&!arrived&&ai.goal&&!ai.goal.dive&&P.k!=='rush'&&Math.hypot(ai.goal.x-f.x,ai.goal.z-f.z)>4;
+ if(far&&arrived&&mode!=='ret')ai.hold-=dt*2;/* nobody within range of its marker: do not sit here long */
  const need=!ai.goal||ai.goal.job||(arrived&&ai.hold<=0&&!ai.peek)||(mode==='ret'&&ai.mode!=='ret')||(mode==='flank'&&ai.mode!=='flank')||caught;
  if(!need)return;
  if(mode!==ai.mode)ai.modeT=0;
@@ -551,6 +555,7 @@ function plan(f,dt,D){G.clk=now();
   for(const t of TH){if(blocked(t.x,t.z,c.x,c.z,1.0))s+=3;else s-=mode==='push'?2:4;
    const mx=(f.x+c.x)/2,mz=(f.z+c.z)/2;if(!blocked(t.x,t.z,mx,mz,1.0))s-=1.5;}
   for(const m of mates){if(m.ai&&m.ai.goal&&Math.hypot(m.ai.goal.x-c.x,m.ai.goal.z-c.z)<2.5)s-=6;else if(Math.hypot(m.x-c.x,m.z-c.z)<2)s-=3;}
+  if(gn&&th0&&!caught&&mode!=='ret')s-=Math.min(3,Math.abs(Math.hypot(th0.x-c.x,th0.z-c.z)-likes(gn))*.18);/* a spot at the distance its marker is good at */
   s-=Math.abs(c.x-lx)/HX*2.2+d*.12;
   if(ai.goal&&c.x===ai.goal.x&&c.z===ai.goal.z)s-=mode==='ret'?0:3;
   s+=rnd01(ai.seed,c.k)*P.rand+Math.random()*.6;/* a liking for some spots that lasts the whole life, plus a little chance */
@@ -671,14 +676,14 @@ function stepBot(f,dt){
  if(f.reload>0){f.reload-=dt;if(f.reload<=0)f.reload=0;return;}
  if(ai.tgt&&Math.abs(da)<.25&&!f.dry){
   if(ai.burst<=-(1.2+Math.random()*1.5)*D.rest*(f.giant?.5:1))ai.burst=(f.giant?1.1:.5)+Math.random()*.6;
-  const bg=!f.giant&&f.net==null&&f.gun||null,bal=bg&&bg.scope?{v:bg.vel||1,g:bg.drop||1,dmg:bg.dmg||1}:null;
-  if(ai.burst>0&&f.cd<=0){f.cd=f.giant?1/12:1/8/(bg?bg.rof:1);
+  const bg=!f.giant&&f.net==null&&f.gun||null,bal=bg?balOf(bg):null,td=Math.hypot(ai.tgt.x-f.x,ai.tgt.z-f.z);
+  if(ai.burst>0&&f.cd<=0&&(!bal||td<reach(bg))){/* too far for this marker: no wasted paint, it moves up instead (plan) */f.cd=f.giant?1/12:1/8/(bg?bg.rof:1);
    const t=ai.tgt,dist=Math.hypot(t.x-f.x,t.z-f.z),ts=t.scale||1;
    f.s.muzzle(_v);
    const err=(.035+dist*.0025)*D.err*(bg?bg.spr:1);
    /* aim off into the wind by most of what it will carry the ball (bots read the wind, not perfectly) */
-   const ft=dist/(85*(bal?bal.v:1)),wd=.5*WK*(bal?bal.g:1)*ft*ft*(.55+.35*Math.random());
-   _d.set(t.x-WIND.x*wd+(Math.random()-.5)*err*dist,(1.25-.45*t.cr)*ts+dist*dist*.0006*(bal?bal.g/(bal.v*bal.v):1)+(Math.random()-.5)*err*dist,t.z-WIND.z*wd+(Math.random()-.5)*err*dist).sub(_v).normalize();
+   const [fall]=flight(bal,dist),wd=fall/GRAV*WK*(.55+.35*Math.random());/* wind carries a ball sideways the way gravity pulls it down */
+   _d.set(t.x-WIND.x*wd+(Math.random()-.5)*err*dist,(1.25-.45*t.cr)*ts+fall*1.05+(Math.random()-.5)*err*dist,t.z-WIND.z*wd+(Math.random()-.5)*err*dist).sub(_v).normalize();
    fire(f.team,f.id,_v,_d,null,bal);HOOK.fire&&HOOK.fire(f,_v,_d,bal);heard(f);
    const pd=Math.hypot(G.player.x-f.x,G.player.z-f.z);if(pd<40)sfx.shoot(.5*(1-pd/40));
    f.shots=(f.shots||0)+1;const bm=bg?bg.mag:MAG;if(!f.giant&&f.shots>=bm*(.45+Math.random()*.3)){f.rlFrac=Math.max(0,1-f.shots/bm);f.shots=0;ai.burst=-1;

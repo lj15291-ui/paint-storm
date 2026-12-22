@@ -2,11 +2,17 @@
    Also the shop's goods: the four markers (the user's own models) and the vests. */
 const KEY='ps2_save',DAILY=[50,60,70,80,100,120,200];
 export const GUNS=[
- {id:'std',model:'mk_std',name:'標準款',price:0,rof:1,spr:1,mag:75,spd:1,desc:'比賽標準槍，各項均衡，新手最好上手。'},
- {id:'rapid',model:'mk_rapid',name:'霓虹速射',price:600,rof:1.35,spr:1.12,mag:90,spd:1,desc:'電子扳機加大彈斗：射速 +35%、彈匣 90 發，但準度 -12%。'},
- {id:'tact',model:'mk_tact',name:'戰術長槍',price:800,gripL:[0,-.17,-.35,-.3,.3],rof:1.15,spr:.75,mag:80,spd:.95,desc:'突擊型：長槍管加槍托，射速 +15%、準度 +25%、彈匣 80 發，移動 -5%。中距離最好用。'},
- {id:'snp',model:'mk_snp',name:'長距狙擊槍',price:1200,gripL:[0,-.164,-.057,-.3,.3],rof:.32,spr:.35,mag:40,spd:.88,scope:4,vel:1.6,drop:.4,dmg:1.8,desc:'狙擊型：按住右鍵（手機按瞄準）開鏡放大 4 倍，子彈幾乎不偏、飛最快最遠，一發傷害 +80%。但射速很慢、彈斗 40 發、移動 -12%。'},
- {id:'heavy',model:'mk_heavy',name:'重裝雙瓶',price:500,gripL:[0,-.149,-.25,-.3,.3],rof:1.2,spr:1.25,mag:100,spd:.88,desc:'雙氣瓶加大彈斗：100 發、射速 +20%，但準度 -25%、移動 -12%。'}];
+ {id:'std',model:'mk_std',name:'標準款',price:0,rof:1,spr:1,mag:75,spd:1,rng:26,far:4,zero:15,desc:'比賽標準槍，各項均衡，新手最好上手。有效射程 26 公尺，再遠子彈會慢慢往下掉。'},
+ {id:'rapid',model:'mk_rapid',name:'霓虹速射',price:600,rof:1.35,spr:1.12,mag:90,spd:1,vel:.92,drop:1.1,rng:16,far:6,zero:12,desc:'近距離專用：射速 +35%、彈匣 90 發，但準度 -12%。有效射程只有 16 公尺，再遠子彈很快沒力、直接掉下去。'},
+ {id:'tact',model:'mk_tact',name:'戰術長槍',price:800,gripL:[0,-.17,-.35,-.3,.3],rof:1.15,spr:.75,mag:80,spd:.95,vel:1.15,drop:.8,rng:36,far:3,zero:22,desc:'中遠距離：長槍管加槍托，射速 +15%、準度 +25%、彈匣 80 發，移動 -5%。子彈飛得比較平，有效射程 36 公尺。'},
+ {id:'snp',model:'mk_snp',name:'長距狙擊槍',price:1200,gripL:[0,-.164,-.057,-.3,.3],rof:.32,spr:.35,mag:40,spd:.88,scope:4,vel:1.6,drop:.4,dmg:1.8,rng:60,far:1,zero:30,desc:'全場都打得到。狙擊型：按住右鍵（手機按瞄準）開鏡放大 4 倍，子彈幾乎不偏、飛最快最遠，一發傷害 +80%。但射速很慢、彈斗 40 發、移動 -12%。'},
+ {id:'heavy',model:'mk_heavy',name:'重裝雙瓶',price:500,gripL:[0,-.149,-.25,-.3,.3],rof:1.2,spr:1.25,mag:100,spd:.88,rng:22,far:3.5,wob:45,zero:15,desc:'近中距離壓制：100 發、射速 +20%，但準度 -25%、移動 -12%。有效射程 22 公尺，再遠子彈會亂飄。'}];
+/* how a marker's balls fly (used by paint.js): v, g = muzzle speed and drop / drag / wind as multipliers; r = effective range in
+   metres; past it drop and drag grow to k times over the next 8 m, and w pushes each ball off to a random side.
+   i = its number in the list + 1, which is what an online room sends with a shot */
+const BAL=GUNS.map((g,i)=>({v:g.vel||1,g:g.drop||1,dmg:g.dmg||1,r:g.rng,k:g.far,w:g.wob||0,i:i+1}));
+export const balOf=gun=>BAL[GUNS.indexOf(gun)]||BAL[GUNS.findIndex(g=>gun&&g.id===gun.id)]||null;
+export const balNo=i=>BAL[(i|0)-1]||null;
 export const ARMORS=[
  {id:'std',model:'ar_std',plates:0,name:'標準戰術背心',price:0,dmg:1,spd:1,desc:'比賽用的基本背心，各項均衡。'},
  {id:'lite',model:'ar_lite',plates:0,name:'輕便胸帶',price:400,dmg:1.15,spd:1.12,desc:'只有背帶和彈管袋：移動 +12%，但被打中時多受 15% 傷害。適合跑位繞側翼。'},

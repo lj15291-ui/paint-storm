@@ -9,12 +9,11 @@ import {fire,updatePaint,paintMat,resetPaint,setWind,WIND} from './paint.js';
 import {sfx} from './sound.js';
 import {RL} from './reload.js';
 import {loadModel} from './assets.js';
-import {gear,ARMORS,GUNS} from './meta.js';
+import {gear,ARMORS,GUNS,balNo} from './meta.js';
 import {S,saveSettings} from './settings.js';
 
 const $=id=>document.getElementById(id);
 const OK_MODES=['elim','ctf','arcade'];
-const LONG=(()=>{const g=GUNS.find(x=>x.scope)||{vel:1.6,drop:.4,dmg:1.8};return {v:g.vel,g:g.drop,dmg:g.dmg||1};})();/* the sniper's ballistics, from the marker list */
 export const NET={names:{},on:false,role:null,id:-1,ws:null,code:'',peers:[],loads:{},name:'',slots:[0,'ai','ai','ai','ai','ai','ai','ai','ai','ai'],sel:-1,gs:{},fx:[],ev:[],tickAt:0,sendAt:0,busy:false,snap:null,shots:[],me:-1,inMatch:false};
 const host=()=>NET.on&&NET.role==='host',guest=()=>NET.on&&NET.role==='guest';
 const r2=v=>Math.round(v*100)/100,r3=v=>Math.round(v*1000)/1000;
@@ -103,7 +102,7 @@ export function hostStarted(){
  NET.fx=[];NET.ev=[];NET.inMatch=true;installHost();
 }
 function installHost(){
- HOOK.fire=(f,o,d,bal)=>{NET.fx.push([f.id,r3(o.x),r3(o.y),r3(o.z),r3(d.x),r3(d.y),r3(d.z),bal?1:0]);};
+ HOOK.fire=(f,o,d,bal)=>{NET.fx.push([f.id,r3(o.x),r3(o.y),r3(o.z),r3(d.x),r3(d.y),r3(d.z),bal?bal.i:0]);};
  HOOK.hit=(f,a,P,ball,head,plate)=>{const v=ball.v.clone().normalize();NET.ev.push({k:'h',v:f.id,a:a?a.id:-1,p:[r3(P.x),r3(P.y),r3(P.z)],d:[r3(v.x),r3(v.y),r3(v.z)],tm:ball.team,h:head?1:0,pl:plate?1:0,hp:Math.round(f.hp),n:f.plates||0});};
  HOOK.elim=(f,a,head)=>{NET.ev.push({k:'e',v:f.id,a:a?a.id:-1,h:head?1:0});};
  HOOK.feed=(html,col)=>{NET.ev.push({k:'f',html,col:col||null});};
@@ -125,8 +124,8 @@ function drive(f,dt){
 function shotFrom(id,s){
  const f=G.fighters.find(x=>x.net===id);if(!f||!f.alive||G.state==='over'||G.inter>0||!NET.inMatch)return;
  const o=new THREE.Vector3(s[0],s[1],s[2]),d=new THREE.Vector3(s[3],s[4],s[5]).normalize();
- const bal=s[6]?LONG:null;/* a friend's 戰術長槍 shot flies fast and flat */
- fire(f.team,f.id,o,d,null,bal);NET.fx.push([f.id,s[0],s[1],s[2],s[3],s[4],s[5],s[6]?1:0]);
+ const bal=balNo(s[6]);/* a friend's shot flies the way their marker shoots */
+ fire(f.team,f.id,o,d,null,bal);NET.fx.push([f.id,s[0],s[1],s[2],s[3],s[4],s[5],bal?bal.i:0]);
  const pd=Math.hypot(G.player.x-f.x,G.player.z-f.z);if(pd<40)sfx.shoot(.5*(1-pd/40));
 }
 /* 20 times a second: where everyone is, the flags, the clock and score, and what happened since the last one */
@@ -166,7 +165,7 @@ async function guestStart(d){
 function installGuest(){
  for(const k of Object.keys(HOOK))delete HOOK[k];
  HOOK.guest=guestStep;
- HOOK.fire=(f,o,d,bal)=>{if(f===G.player)NET.shots.push([r3(o.x),r3(o.y),r3(o.z),r3(d.x),r3(d.y),r3(d.z),bal?1:0]);};
+ HOOK.fire=(f,o,d,bal)=>{if(f===G.player)NET.shots.push([r3(o.x),r3(o.y),r3(o.z),r3(d.x),r3(d.y),r3(d.z),bal?bal.i:0]);};
  HOOK.back=p=>!!(NET.snap&&NET.snap.f[NET.me]&&NET.snap.f[NET.me][8]);/* come back when the host has brought me back */
 }
 /* the host's news, in order */
@@ -176,7 +175,7 @@ function onSnap(s){
  G.time=s.tm;G.score=s.sc;G.inter=s.it;
  for(const e of s.ev)event(e);
  for(const x of s.fx){if(x[0]===NET.me)continue;const f=G.fighters[x[0]];if(!f)continue;
-  fire(f.team,f.id,new THREE.Vector3(x[1],x[2],x[3]),new THREE.Vector3(x[4],x[5],x[6]),null,x[7]?LONG:null);
+  fire(f.team,f.id,new THREE.Vector3(x[1],x[2],x[3]),new THREE.Vector3(x[4],x[5],x[6]),null,balNo(x[7]));
   const pd=Math.hypot(G.player.x-x[1],G.player.z-x[3]);if(pd<40)sfx.shoot(.5*(1-pd/40));}
  if(s.fl)s.fl.forEach((a,i)=>{const F=G.flags[i];if(!F)return;F.state=a[0]===0?'home':a[0]===1?'carried':'dropped';F.carrier=a[1]>=0?G.fighters[a[1]]:null;F.pos.set(a[2],0,a[3]);});
  for(const f of G.fighters)f.carry=null;for(const F of G.flags)if(F.state==='carried'&&F.carrier)F.carrier.carry=F;
