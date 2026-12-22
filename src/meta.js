@@ -7,7 +7,8 @@ export const GUNS=[
  {id:'tact',model:'mk_tact',name:'戰術長槍',price:800,gripL:[0,-.17,-.35,-.3,.3],rof:1.15,spr:.75,mag:80,spd:.95,vel:1.15,drop:.8,rng:36,far:3,zero:22,desc:'中遠距離：長槍管加槍托，射速 +15%、準度 +25%、彈匣 80 發，移動 -5%。子彈飛得比較平，有效射程 36 公尺。'},
  {id:'snp',model:'mk_snp',name:'長距狙擊槍',price:1200,gripL:[0,-.164,-.057,-.3,.3],rof:.32,spr:.35,mag:40,spd:.88,scope:4,vel:1.6,drop:.4,dmg:1.8,rng:60,far:1,zero:30,desc:'全場都打得到。狙擊型：按住右鍵（手機按瞄準）開鏡放大 4 倍，子彈幾乎不偏、飛最快最遠，一發傷害 +80%。但射速很慢、彈斗 40 發、移動 -12%。'},
  {id:'heavy',model:'mk_heavy',name:'重裝雙瓶',price:500,gripL:[0,-.149,-.25,-.3,.3],rof:1.2,spr:1.25,mag:100,spd:.88,rng:22,far:3.5,wob:45,zero:15,desc:'近中距離壓制：100 發、射速 +20%，但準度 -25%、移動 -12%。有效射程 22 公尺，再遠子彈會亂飄。'},
- {id:'shot',model:'mk_shot',name:'橡木三管',price:900,isNew:1,gripL:[0,-.09,-.3,-.3,.3],n:5,cone:.052,rof:.15,spr:1.5,mag:60,spd:1.02,vel:.88,drop:1.25,dmg:.8,rng:11,far:7,zero:10,desc:'新槍！近距離噴射型：一次噴出 5 顆漆彈，打完自動拉一下木頭護木。貼臉一槍就能淘汰，超過 11 公尺就散掉、掉下去。60 發等於 12 次噴射，適合樹林和衝鋒。'}];
+ {id:'shot',model:'mk_shot',name:'橡木三管',price:900,isNew:1,gripL:[0,-.09,-.3,-.3,.3],n:5,cone:.052,rof:.15,spr:1.5,mag:60,spd:1.02,vel:.88,drop:1.25,dmg:.8,rng:11,far:7,zero:10,desc:'新槍！近距離噴射型：一次噴出 5 顆漆彈，打完自動拉一下木頭護木。貼臉一槍就能淘汰，超過 11 公尺就散掉、掉下去。60 發等於 12 次噴射，適合樹林和衝鋒。'},
+ {id:'xmas',model:'mk_xmas',name:'聖誕雪球槍',price:0,sea:'xmas26',rar:3,rof:1,spr:1,mag:75,spd:1,rng:26,far:4,zero:15,desc:'聖誕寶箱限定！糖果手杖槍管、真的會下雪的雪花球彈斗。數值和標準款一模一樣，只是比較好看，不會比較強。'}];
 /* how a marker's balls fly (used by paint.js): v, g = muzzle speed and drop / drag / wind as multipliers; r = effective range in
    metres; past it drop and drag grow to k times over the next 8 m, and w pushes each ball off to a random side.
    i = its number in the list + 1, which is what an online room sends with a shot */

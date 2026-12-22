@@ -2,6 +2,7 @@
    crouch, slide, fall), used unchanged, plus:
    - Body: a computer player's body (updates less often when far away or behind the camera)
    - FPArms: the player's own forearms and hands holding the marker in first person */
+import {santaHat} from './hat.js';
 import * as THREE from 'three';
 import {DecalGeometry} from 'three/addons/geometries/DecalGeometry.js';
 import {A,onHD,loadModel} from './assets.js';
@@ -263,7 +264,7 @@ function podBalls(pod,m,shift){const B=pod.userData.balls;B.count=m;_bs.set(1,1,
 /* The hopper lid. Each marker model is one solid piece, so the lid is cut out of it here: the triangles of the top skin
    inside the lid's outline become a separate part turning on a hinge at the lid's front edge. Underneath it a dark well
    (the hopper's inside, with the balls already in it) fills the opening. Outlines in the model's own space (x across, -z forward). */
-const LID={mk_std:{c:0,cx:0,cz:.08,hx:.035,hz:.026},mk_shot:{c:0,cx:0,cz:.08,hx:.035,hz:.026},mk_rapid:{c:1,cx:0,cz:.045,r:.055},mk_tact:{c:1,cx:0,cz:.045,r:.057},mk_heavy:{c:1,cx:0,cz:.047,r:.051},mk_snp:{c:1,make:1,cx:.09,cz:-.07,r:.026,y0:.096,y1:.118,t:.008}};/* the sniper's drum hopper has no lid of its own in the model: a feed port with a flip cap is built on top of the drum (make:1) */
+const LID={mk_std:{c:0,cx:0,cz:.08,hx:.035,hz:.026},mk_shot:{c:0,cx:0,cz:.08,hx:.035,hz:.026},mk_xmas:{c:1,make:1,cx:0,cz:-.046,r:.021,y0:.168,y1:.182,t:.008},mk_rapid:{c:1,cx:0,cz:.045,r:.055},mk_tact:{c:1,cx:0,cz:.045,r:.057},mk_heavy:{c:1,cx:0,cz:.047,r:.051},mk_snp:{c:1,make:1,cx:.09,cz:-.07,r:.026,y0:.096,y1:.118,t:.008}};/* the sniper's drum hopper has no lid of its own in the model: a feed port with a flip cap is built on top of the drum (make:1) */
 const LID_A=1.95;/* how far it swings open (rad) */
 function lidShape(L){const c=L.c,rx=c?L.r:L.hx,rz=c?L.r:L.hz;
  return {inside:(x,z,m=0)=>c?Math.hypot(x-L.cx,z-L.cz)<L.r+m:Math.abs(x-L.cx)<L.hx+m&&Math.abs(z-L.cz)<L.hz+m,
@@ -1501,6 +1502,7 @@ function armorPaint(AR,P,dir,mat,size,skel){
  const bone=mesh.skeleton.bones[bj];bone.updateMatrixWorld(true);dg.applyMatrix4(_arM.copy(bone.matrixWorld).invert());
  const d=new THREE.Mesh(dg,mat);d.userData.isDecal=true;d.renderOrder=2;d.frustumCulled=false;bone.add(d);return d;
 }
+const HAT=window.__HAT||{y:.128,z:-.012,rx:-.16,rz:.06,s:.97};
 export class Body{
  constructor(team,scene,H=1.8,field=false){
   const L=soldierLib();this.L=L;
@@ -1545,6 +1547,8 @@ export class Body{
  /* back in play at the start line: standing at once (the fall pose must not blend out over the first second of the new life,
     which looked like a body sliding along the floor), the dropped marker back in the hands, no stale foot anchors */
  revive(){const S=this.S;S.dead=0;S.drop=null;S.gsReset=true;S.fl=null;if(S.hb)S.hb.length=0;S.cr=0;S.w=[1,0,0];this.was='';this.rel=null;}
+ /* a Santa hat on the head bone: upright on the helmet in the rest pose, then it goes wherever the head goes */
+ setHat(on){if(!on){if(this.hat)this.hat.visible=false;return;}if(!this.hat){const H=this.S.B.Head,q=this.S.hb0.clone().invert(),k=this.S.H/1.8,ws=H.getWorldScale(new THREE.Vector3()).x;this.hat=santaHat();this.hat.quaternion.copy(q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(HAT.rx,0,HAT.rz)));this.hat.position.set(0,HAT.y,HAT.z).multiplyScalar(k/ws).applyQuaternion(q);this.hat.scale.setScalar(k*HAT.s/ws);H.add(this.hat);}this.hat.visible=true;}
  headPos(v){return this.S.B.Head.getWorldPosition(v);}
  /* paint on the suit: find the suit's surface along the ball's path, wrap a splat onto the body's own shape (in the bind pose)
     and skin it to the same bones, so it stays on the suit through every animation. P: where the ball met the hit volume.

@@ -136,7 +136,7 @@ export function startMatch(){tapped('ShiftLeft');tapped('ShiftRight');
    else if(s.who!=null){const b=bot(s.team,k[s.team]++);b.wantNet=s.who==='ai'?null:s.who;list.push(b);}}
  }else if(G.duel){list.push(bot(1,0));}/* online 1v1: just you and one friend */
  else{for(let k=0;k<4;k++)list.push(bot(0,k));for(let k=0;k<5;k++)list.push(bot(1,k));}
- list.forEach((f,i)=>{f.id=i;f.inMatch=true;f.st={k:0,d:0,h:0,c:0};});clearHud();P.col=G.gear&&G.gear.paint||null;for(const f of list){if(!f.isPlayer)f.col=null;if(M==='snow')f.col=SNOW_COL[f.team];f.frozen=false;f.sv=0;}clearSnow();setBallSize(M==='snow'?2.1:1);
+ list.forEach((f,i)=>{f.id=i;f.inMatch=true;f.st={k:0,d:0,h:0,c:0};});clearHud();P.col=G.gear&&G.gear.paint||null;for(const f of list){if(!f.isPlayer)f.col=null;if(M==='snow')f.col=SNOW_COL[f.team];f.frozen=false;f.sv=0;}clearSnow();setBallSize(M==='snow'?2.1:1);for(const f of list)if(f.s)f.s.setHat(M==='snow'||M==='mis'&&G.map==='snow');
  /* places on the start line, and the computer players' jobs in capture the flag (two runners per team) */
  for(const t of [0,1]){const tm=list.filter(f=>f.team===t&&!f.giant);let na=0;tm.forEach((f,k)=>{f.slot=k;f.nTeam=tm.length;if(f.ai){f.ai.role=M==='ctf'&&na<2?'att':'def';if(f.ai.role==='att')na++;}});}
  G.fighters=list;
@@ -163,7 +163,7 @@ const BOT_GUN_W={std:.27,rapid:.18,tact:.18,heavy:.14,snp:.12,shot:.11};
 function armBots(){
  INTEL[0].clear();INTEL[1].clear();
  for(const f of G.fighters){if(f.isPlayer||f.giant||f.net!=null)continue;
-  let r=Math.random(),gn=GUNS[0];for(const g of GUNS){r-=BOT_GUN_W[g.id]||0;if(r<=0){gn=g;break;}}if(f.mgun)gn=GUNS.find(q=>q.id===f.mgun)||gn;
+  let r=Math.random(),gn=GUNS[0];for(const g of GUNS){r-=BOT_GUN_W[g.id]||0;if(r<=0){gn=g;break;}}if(G.mode==='snow'&&Math.random()<.3)gn=GUNS.find(q=>q.id==='xmas')||gn;if(f.mgun)gn=GUNS.find(q=>q.id===f.mgun)||gn;
   f.gun=gn;const lk=Math.random()<.45?SKINS[1+Math.random()*16|0].id:'none';const put=()=>{if(f.gun===gn&&f.net==null){f.s.setGun(gn.model,gn.gripL||null);f.s.setLook(lk,'none');}};
   if(A[gn.model])put();else{f.s.setGun('mk_std',null);loadModel(gn.model).then(put).catch(()=>{});}}
 }

@@ -3,7 +3,7 @@
    closes, and what you won stays yours. The next season is another entry in SEASONS. */
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {SAVE,persist,addCoins,gunOf} from './meta.js';
+import {SAVE,persist,addCoins,gunOf,GUNS} from './meta.js';
 import {SKINS,CHARMS,RAR,skinOf,charmOf,makeCharm,dressMesh} from './cosmetics.js';
 import {owned} from './titles.js';
 import {A,loadModel} from './assets.js';
@@ -17,7 +17,7 @@ export const daysLeft=s=>Math.max(1,Math.ceil((day(s.to)-Date.now())/864e5));
 const bag=()=>SAVE.sea||(SAVE.sea={});
 export const flakes=()=>bag().n|0;
 /* everything in this season's box */
-export function pool(s){const L=[];for(const k of SKINS)if(k.sea===s.id)L.push({k:'skin',id:k.id,n:k.n,r:k.rar});for(const c of CHARMS)if(c.sea===s.id)L.push({k:'charm',id:c.id,n:c.n,r:c.rar});L.push({k:'title',id:'santa',n:'稱號「聖誕老人」',r:3});return L;}
+export function pool(s){const L=[];for(const k of SKINS)if(k.sea===s.id)L.push({k:'skin',id:k.id,n:k.n,r:k.rar});for(const g of GUNS)if(g.sea===s.id)L.push({k:'gun',id:g.id,n:g.name,r:g.rar});for(const c of CHARMS)if(c.sea===s.id)L.push({k:'charm',id:c.id,n:c.n,r:c.rar});L.push({k:'title',id:'santa',n:'稱號「聖誕老人」',r:3});return L;}
 const has=i=>i.k==='title'?owned().includes(i.id):(SAVE.own[i.k]||[]).includes(i.id);
 /* after a match: how many snowflakes */
 export function seasonReward(r){const s=season();if(!s)return 0;let n=3+(r.win>0?3:r.win===0?1:0)+Math.min(4,Math.floor((r.stats.elims|0)/3));if(r.mode===s.mode)n=Math.ceil(n*1.5);bag().n=flakes()+n;persist();badge();return n;}
@@ -28,7 +28,7 @@ function draw(s){const {miss,p}=chances(s);if(!miss.length)return null;let x=Mat
 let H=null,V=null,busy=false;
 export function badge(){const s=season(),b=$('seaBtn');if(!b)return;b.hidden=!s;if(!s)return;$('seaN').textContent=flakes();$('seaD').textContent='還有 '+daysLeft(s)+' 天';b.classList.toggle('can',flakes()>=s.cost&&pool(s).some(i=>!has(i)));}
 export function initSeason(h){H=h;$('seaBtn').onclick=openSeason;$('seaX').onclick=closeSeason;$('seaOpen').onclick=openBox;$('seaPlay').onclick=()=>{closeSeason();H.play(season().mode);};badge();}
-const row=(s)=>pool(s).sort((a,b)=>b.r-a.r).map(i=>`<div class="si${has(i)?'':' no'}" style="--rc:${RAR[i.r].c}"><b>${i.n}</b><small>${i.k==='skin'?'槍皮':i.k==='charm'?'吊飾':'稱號'} · ${RAR[i.r].n}${has(i)?' · 已擁有':''}</small></div>`).join('');
+const row=(s)=>pool(s).sort((a,b)=>b.r-a.r).map(i=>`<div class="si${has(i)?'':' no'}" style="--rc:${RAR[i.r].c}"><b>${i.n}</b><small>${i.k==='gun'?'漆彈槍':i.k==='skin'?'槍皮':i.k==='charm'?'吊飾':'稱號'} · ${RAR[i.r].n}${has(i)?' · 已擁有':''}</small></div>`).join('');
 function paint(){const s=season();if(!s)return;const {miss,p}=chances(s),done=!miss.length;$('seaCnt').textContent=flakes();$('seaLeft').textContent='還有 '+daysLeft(s)+' 天';$('seaList').innerHTML=row(s);
  $('seaGot').textContent=`已收集 ${pool(s).length-miss.length} / ${pool(s).length}`;
  const o=$('seaOpen');o.disabled=busy||done||flakes()<s.cost;o.innerHTML=done?'全部收集完了！':`打開寶箱 <i class="fl"></i>${s.cost}`;
@@ -74,7 +74,7 @@ function tick(V,dt){
 async function showItem(i){
  const g=V.it;while(g.children.length)g.remove(g.children[0]);g.userData.r=i.r;g.rotation.y=0;let o=null;
  if(i.k==='charm'){o=new THREE.Group();const c=makeCharm(i.id,9.5);c.position.y=.34;o.add(c);}
- else if(i.k==='skin'){const gun=gunOf(SAVE.eq.gun);try{await loadModel(gun.model);const m=A[gun.model].scene.children[0].clone(true);o=new THREE.Group();const f=new THREE.Group();f.add(m);m.traverse(q=>{if(q.isMesh){const c=q.material.clone();c.userData={};q.material=c;dressMesh(q,f,skinOf(i.id));}});const b=new THREE.Box3().setFromObject(f),c=b.getCenter(new THREE.Vector3()),k=1.15/b.getSize(new THREE.Vector3()).length();f.position.copy(c).multiplyScalar(-k);f.scale.setScalar(k);o.add(f);o.rotation.y=Math.PI/2;}catch(e){}}
+ else if(i.k==='skin'||i.k==='gun'){const gun=gunOf(i.k==='gun'?i.id:SAVE.eq.gun);try{await loadModel(gun.model);const m=A[gun.model].scene.children[0].clone(true);o=new THREE.Group();const f=new THREE.Group();f.add(m);m.traverse(q=>{if(q.isMesh){const c=q.material.clone();c.userData={};q.material=c;if(i.k==='skin')dressMesh(q,f,skinOf(i.id));}});const b=new THREE.Box3().setFromObject(f),c=b.getCenter(new THREE.Vector3()),k=1.15/b.getSize(new THREE.Vector3()).length();f.position.copy(c).multiplyScalar(-k);f.scale.setScalar(k);o.add(f);o.rotation.y=Math.PI/2;}catch(e){}}
  else{const cv=document.createElement('canvas');cv.width=512;cv.height=128;const x=cv.getContext('2d');x.fillStyle='#ffcf24';x.beginPath();x.roundRect(4,18,504,92,46);x.fill();x.fillStyle='#241700';x.font='900 58px "Noto Sans TC",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('聖誕老人',256,66);const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;o=new THREE.Mesh(new THREE.PlaneGeometry(1.1,.275),new THREE.MeshBasicMaterial({map:t,transparent:true,side:THREE.DoubleSide,toneMapped:false}));}
  if(o)g.add(o);
 }

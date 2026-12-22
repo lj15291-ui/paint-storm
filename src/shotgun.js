@@ -45,19 +45,43 @@ function parts(sg){
  /* oak pump under the barrels: slides back after every shot */
  {const p=(k,g,x)=>P.push([k,g,x]);p('wood',grain(bar(.063,.05,.15,.016,n),6),at(0,Y-.05,-.315));if(n>10)for(let i=0;i<6;i++)p('black',bar(.0652,.0515,.0032,.0165,4),at(0,Y-.05,-.365+i*.02));for(const x of [-.027,.027])p('steel',new THREE.CylinderGeometry(.0045,.0045,.2,Math.max(5,n>>1)),at(x,Y-.018,-.31,-lay));}
  return [L,P];}
-function build(list){const by={},g=new THREE.Group(),M=mats();for(const [k,g0,x] of list){const q=g0.index?g0.toNonIndexed():g0;if(x)q.applyMatrix4(x);(by[k]=by[k]||[]).push(q);}
+function build(list,M=mats(),skinned=k=>k==='steel'){const by={},g=new THREE.Group();for(const [k,g0,x] of list){const q=g0.index?g0.toNonIndexed():g0;if(x)q.applyMatrix4(x);(by[k]=by[k]||[]).push(q);}
  for(const k in by){const pos=[],nor=[],uv=[];for(const q of by[k]){pos.push(...q.attributes.position.array);nor.push(...q.attributes.normal.array);uv.push(...q.attributes.uv.array);}const o=new THREE.BufferGeometry();o.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));o.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));o.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-  const m=new THREE.Mesh(o,M[k]);m.castShadow=m.receiveShadow=true;m.userData.isLid=true;/* leave it alone when the hopper lid is cut */m.userData.keep=k!=='steel';/* finishes cover the steel, the oak stays oak */g.add(m);}
+  const m=new THREE.Mesh(o,M[k]);m.castShadow=m.receiveShadow=true;m.userData.isLid=true;/* leave it alone when the hopper lid is cut */m.userData.keep=!skinned(k);if(M[k].transparent)m.renderOrder=2;/* finishes cover the steel, the oak stays oak */g.add(m);}
  return g;}
+/* ---------- 聖誕雪球槍: a candy-cane barrel, a snow globe for a hopper, a Christmas bauble for a tank ---------- */
+let MX=null;
+function xmats(){if(MX)return MX;const cane=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#f8f5ef';g.fillRect(0,0,w,h);for(let k=-2;k<6;k++){const p=(x0,x1,c)=>{g.fillStyle=c;g.beginPath();g.moveTo(x0,0);g.lineTo(x1,0);g.lineTo(x1+w,h);g.lineTo(x0+w,h);g.fill();};const x=k*128-w;p(x,x+58,'#d0142c');p(x+74,x+82,'#d0142c');}});cane.wrapS=cane.wrapT=THREE.RepeatWrapping;cane.repeat.set(1,4.5);
+ const E=(c,k)=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:k,roughness:.35});
+ return MX={cane:new THREE.MeshStandardMaterial({map:cane,roughness:.16,envMapIntensity:1.1}),gold:new THREE.MeshStandardMaterial({color:0xf2bd42,roughness:.22,metalness:1,envMapIntensity:1.3}),red:new THREE.MeshStandardMaterial({color:0xc50f28,roughness:.14,metalness:.35,envMapIntensity:1.3}),ribbon:new THREE.MeshStandardMaterial({color:0xc4142c,roughness:.6}),green:new THREE.MeshStandardMaterial({color:0x1d6b35,roughness:.85}),tree:new THREE.MeshStandardMaterial({color:0x2f8a48,roughness:.8}),snow:new THREE.MeshStandardMaterial({color:0xf5f9ff,roughness:.9}),wood:new THREE.MeshStandardMaterial({color:0x6b4425,roughness:.8}),
+  glass:new THREE.MeshStandardMaterial({color:0xcfe8ff,roughness:.04,metalness:0,transparent:true,opacity:.2,envMapIntensity:2.4,depthWrite:false}),b0:E(0xff3344,1.6),b1:E(0xffc21a,1.6),b2:E(0x2fd46a,1.4),b3:E(0x33a8ff,1.6),star:E(0xffd23f,1.8)};}
+function xparts(n){const L=[],m=(k,g,x)=>L.push([k,g,x]),hi=n>10;
+ m('cane',new THREE.CylinderGeometry(.0225,.0225,.35,n,1,true),at(0,Y,-.373,-lay));m('gold',new THREE.TorusGeometry(.0195,.0066,hi?10:5,n),at(0,Y,-.55));m('gold',new THREE.CylinderGeometry(.0262,.0262,.018,n),at(0,Y,-.528,-lay));m('wood',new THREE.CircleGeometry(.014,n),at(0,Y,-.5525,0,Math.PI));m('gold',new THREE.CylinderGeometry(.0285,.0285,.03,n),at(0,Y,-.205,-lay));
+ /* a little wreath with a bow where the barrel meets the body */
+ {const N=hi?26:9;for(let i=0;i<N;i++){const a=i/N*6.283,r=.043+.003*Math.sin(i*5);m('green',new THREE.IcosahedronGeometry(.0125+.002*Math.sin(i*7),hi?1:0),at(Math.cos(a)*r,Y+Math.sin(a)*r,-.243+.003*Math.sin(i*3),i,i*2));if(hi&&i%4===1)m('b0',new THREE.SphereGeometry(.0052,8,6),at(Math.cos(a)*(r+.002),Y+Math.sin(a)*(r+.002),-.2565));}
+  for(const s of [-1,1]){const t=new THREE.TorusGeometry(.0125,.0052,6,hi?14:7);t.scale(1.25,.8,1);m('ribbon',t,at(s*.0135,Y+.05,-.252,0,0,s*.5));m('ribbon',bar(.008,.026,.004,.002,4),at(s*.008,Y+.031,-.255,0,0,s*.35));}m('ribbon',new THREE.SphereGeometry(.0068,8,6),at(0,Y+.0465,-.255));}
+ /* fairy lights along the barrel */
+ for(let i=0;i<(hi?7:4);i++){const z=-.29-i*(hi?.034:.06);m('b'+i%4,new THREE.SphereGeometry(.0072,hi?10:6,hi?8:4),at(Math.sin(i*1.9)*.008,Y+.0265,z));}
+ /* the snow globe */
+ const gx=0,gy=.103,gz=-.046,R0=.073;m('gold',new THREE.CylinderGeometry(.044,.05,.018,n),at(gx,gy-.069,gz));m('red',new THREE.CylinderGeometry(.05,.034,.02,n),at(gx,gy-.087,gz));
+ {const s=new THREE.SphereGeometry(R0-.004,n,hi?14:6,0,6.2832,Math.PI*.68,Math.PI*.32);m('snow',s,at(gx,gy,gz));m('snow',new THREE.CircleGeometry(Math.sin(Math.PI*.68)*(R0-.004),n),at(gx,gy+Math.cos(Math.PI*.68)*(R0-.004),gz,-Math.PI/2));const y0=gy-.037;
+  m('wood',new THREE.CylinderGeometry(.005,.006,.014,8),at(gx,y0+.006,gz));for(let k=0;k<3;k++){m('tree',new THREE.ConeGeometry(.03-.0075*k,.03,hi?14:7),at(gx,y0+.026+k*.0175,gz));if(hi)m('snow',new THREE.ConeGeometry(.017-.0045*k,.0135,12),at(gx,y0+.0352+k*.0175,gz));}m('star',new THREE.OctahedronGeometry(.0072),at(gx,y0+.083,gz));
+  if(hi){sd=17;for(let i=0;i<34;i++){const a=rr(0,6.28),b=Math.acos(rr(-.55,1)),r=rr(.035,.064);m('snow',new THREE.SphereGeometry(.0021,5,4),at(gx+Math.sin(b)*Math.cos(a)*r,gy+Math.cos(b)*r,gz+Math.sin(b)*Math.sin(a)*r));}for(const [x,z,k] of [[.026,.012,'b0'],[-.022,.02,'b3'],[.01,-.03,'b1']])m(k,new THREE.BoxGeometry(.013,.012,.013),at(gx+x,y0+.004,gz+z,0,x*40));}
+  m('glass',new THREE.SphereGeometry(R0,hi?36:n,hi?24:8),at(gx,gy,gz));}
+ /* the bauble */
+ {m('red',new THREE.SphereGeometry(.066,n,hi?20:8),at(0,-.258,.252));m('gold',new THREE.TorusGeometry(.0662,.0042,hi?8:4,hi?40:12),at(0,-.258,.252,lay));if(hi)for(let i=0;i<14;i++){const a=i/14*6.283;m('gold',new THREE.OctahedronGeometry(.0062),at(Math.cos(a)*.0605,-.258+(i%2?.031:-.031),.252+Math.sin(a)*.0605));}m('gold',new THREE.CylinderGeometry(.017,.02,.02,n),at(0,-.258,.182,-lay));}
+ return L;}
+export const buildXmas=std=>assemble(std,v=>v.z>-.212&&!(v.z>.172)&&!(v.y>.014)&&!(v.z>-.01&&v.y>-.022),n=>build(xparts(n),xmats(),k=>false));
 /* std: the loaded mk_std; returns the same kind of object */
-export function buildShotgun(std){
+export const buildShotgun=std=>assemble(std,v=>v.z>-.212&&!(v.z>.172),n=>{const [L,Pp]=parts(n),add=build(L),pump=build(Pp);pump.userData.pump=true;add.add(pump);return add;});
+function assemble(std,keepIt,make){
  const scene=new THREE.Group(),v=new THREE.Vector3();
  std.scene.children.forEach((c,li)=>{const o=c.clone(true);o.updateMatrix();
   const g0=c.geometry,P=g0.attributes.position,I=g0.index.array,keep=[],ok=new Uint8Array(P.count);
-  for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i).applyMatrix4(o.matrix);ok[i]=v.z>-.212&&!(v.z>.172)?1:0;}
+  for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i).applyMatrix4(o.matrix);ok[i]=keepIt(v)?1:0;}
   for(let t=0;t<I.length;t+=3)if(ok[I[t]]&&ok[I[t+1]]&&ok[I[t+2]])keep.push(I[t],I[t+1],I[t+2]);
   const g=new THREE.BufferGeometry();for(const k in g0.attributes)g.setAttribute(k,g0.attributes[k]);g.setIndex(new THREE.BufferAttribute(new I.constructor(keep),1));o.geometry=g;
-  const [L,Pp]=parts(li===0?26:li===1?14:7),add=build(L),pump=build(Pp);pump.userData.pump=true;add.add(pump);
+  const add=make(li===0?26:li===1?14:7);
   o.matrix.clone().invert().decompose(add.position,add.quaternion,add.scale);o.add(add);scene.add(o);});
  return {scene,userData:{osn:false}};
 }

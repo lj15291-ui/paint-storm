@@ -7,18 +7,21 @@ let grp=null,snowMat=null,turfMat=null,on=false;
 const BULB=[0xff3344,0xffc21a,0x2fd46a,0x33a8ff];
 /* a wrapped layer of one tree: a cone with a scalloped, snow-tipped edge */
 function treeGeo(){
- const pos=[],col=[],nor=[],c=new THREE.Color(),L=5;
- for(let k=0;k<L;k++){const y0=.12+k*.17,h=.3-.02*k,r=.36*(1-k/(L+.6)),n=22;
-  for(let i=0;i<n;i++){const a0=i/n*6.2832,a1=(i+1)/n*6.2832,am=(a0+a1)/2,R=i%2?r:r*.8,R2=i%2?r*.8:r,dy=i%2?-.035:0,dy2=i%2?0:-.035;
-   const A=[Math.cos(a0)*R,y0+dy,Math.sin(a0)*R],B=[Math.cos(a1)*R2,y0+dy2,Math.sin(a1)*R2],Tt=[0,y0+h,0];
-   for(const [p,w] of [[A,1],[Tt,0],[B,1]]){pos.push(...p);nor.push(Math.cos(am)*.8,.6,Math.sin(am)*.8);const s=w?(Math.random()<.4?.95:.1):0;c.setRGB(.06+.8*s,.27+.6*s,.13+.76*s,THREE.SRGBColorSpace);col.push(c.r,c.g,c.b);}}}
+ const pos=[],col=[],nor=[],L=8,n=34,rn=i=>{const s=Math.sin(i*127.1)*43758.5;return s-Math.floor(s);},c=new THREE.Color();
+ const put=(p,am,s,d)=>{pos.push(...p);nor.push(Math.cos(am)*.82,.57,Math.sin(am)*.82);c.setRGB((.05+.03*d)*(1-s)+.93*s,(.2+.15*d)*(1-s)+.96*s,(.1+.06*d)*(1-s)+s,THREE.SRGBColorSpace);col.push(c.r,c.g,c.b);};
+ for(let k=0;k<L;k++){const y0=.11+k*.108,h=.24-.013*k,r=.36*(1-k/(L+.9)),tw=k*.7;
+  for(let i=0;i<n;i++){const f=j=>{const q=(j%n+n)%n,a=q/n*6.2832+tw,o=q%2?1:.84,v=rn(q+k*41);return {a,R:r*o*(.95+.1*v),y:y0+(q%2?-.03:.004)+(v-.5)*.014,s:.35+.65*rn(q*3+k*17)};};
+   const A=f(i),B=f(i+1),am=(A.a+B.a)/2,P=(q,t)=>[Math.cos(q.a)*q.R*t,q.y+(1-t)*h,Math.sin(q.a)*q.R*t],T=[0,y0+h,0],d=rn(i+k*9);
+   const A1=P(A,.68),B1=P(B,.68),A0=P(A,1),B0=P(B,1);
+   put(A1,am,0,d);put(T,am,0,d*.4);put(B1,am,0,d);
+   put(A0,am,A.s,1);put(A1,am,0,d);put(B1,am,0,d);put(A0,am,A.s,1);put(B1,am,0,d);put(B0,am,B.s,1);}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));return g;
 }
 /* decorated trees at the given spots [x, z, height], lights slung over the field, presents under the trees */
 export function decorate(grp,spots,H=5.95){const o=new THREE.Object3D(),c=new THREE.Color();
  {const T1=new THREE.InstancedMesh(treeGeo(),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,side:THREE.DoubleSide}),spots.length),K=new THREE.InstancedMesh(new THREE.CylinderGeometry(.05,.06,.16,8),new THREE.MeshStandardMaterial({color:0x5a3a22,roughness:.9}),spots.length),star=new THREE.InstancedMesh(new THREE.OctahedronGeometry(.055),new THREE.MeshBasicMaterial({color:new THREE.Color(0xffd44a).multiplyScalar(1.8),toneMapped:false}),spots.length),B=[];
-  spots.forEach(([x,z,h],i)=>{o.position.set(x,0,z);o.rotation.set(0,Math.random()*6,0);o.scale.setScalar(h);o.updateMatrix();T1.setMatrixAt(i,o.matrix);o.position.y=.08*h;o.updateMatrix();K.setMatrixAt(i,o.matrix);o.position.y=1.14*h;o.scale.set(h,h*1.3,h*.5);o.updateMatrix();star.setMatrixAt(i,o.matrix);
-   const n=Math.round(14+h*4);for(let k=0;k<n;k++){const y=.14+.86*(k/n),r=.35*(1-y/1.12)+.015,a=k*2.4;B.push([x+Math.cos(a)*r*h,y*h,z+Math.sin(a)*r*h,.05+.008*h,k]);}});
+  spots.forEach(([x,z,h],i)=>{o.position.set(x,0,z);o.rotation.set(0,Math.random()*6,0);o.scale.setScalar(h);o.updateMatrix();T1.setMatrixAt(i,o.matrix);o.position.y=.08*h;o.updateMatrix();K.setMatrixAt(i,o.matrix);o.position.y=1.05*h;o.scale.set(h,h*1.3,h*.5);o.updateMatrix();star.setMatrixAt(i,o.matrix);
+   const n=Math.round(14+h*4);for(let k=0;k<n;k++){const y=.14+.86*(k/n),r=.345*(1-y/1.05)+.012,a=k*2.4;B.push([x+Math.cos(a)*r*h,y*h,z+Math.sin(a)*r*h,.05+.008*h,k]);}});
   /* strings of lights slung across the hall */
   for(let z=-HZ+4;z<HZ;z+=8.2){const n=44;for(let i=0;i<=n;i++){const u=i/n,x=(u*2-1)*HX,sag=((u*4)%1);B.push([x,H-.05-Math.sin(sag*Math.PI)*.62,z,.055,i]);}}
   const bulbs=new THREE.InstancedMesh(new THREE.SphereGeometry(1,6,5),new THREE.MeshBasicMaterial({toneMapped:false}),B.length);B.forEach(([x,y,z,r,k],i)=>{o.position.set(x,y,z);o.rotation.set(0,0,0);o.scale.setScalar(r);o.updateMatrix();bulbs.setMatrixAt(i,o.matrix);bulbs.setColorAt(i,c.set(BULB[k%4]).multiplyScalar(1.5));});

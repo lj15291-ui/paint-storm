@@ -33,7 +33,7 @@ export function initLobby(scene,{onPlay,onResume,onLobby,onQuality,qname,shadows
  G.mode=store.get('ps2_mode','arcade');if(!MODES[G.mode]||MODES[G.mode].hidden||G.mode==='snow'&&!season())G.mode='arcade';
  G.diff=+store.get('ps2_diff','1');if(!DIFFS[G.diff])G.diff=1;
  G.side=store.get('ps2_side','team')==='giant'?'giant':'team';
- show=new Body(0,scene);scene.add(show.root);show.setVisible(false);window.__show=show;
+ show=new Body(0,scene);scene.add(show.root);show.setVisible(false);if(season())show.setHat(true);window.__show=show;
  buildStand(scene);initStage(scene,shown.x,shown.z,shadows);
  /* mode list in the picker */
  $('modes').innerHTML=Object.entries(MODES).filter(([k,m])=>!m.hidden&&(k!=='snow'||season())).sort((a,b)=>(b[0]==='snow')-(a[0]==='snow')).map(([k,m])=>`<button data-m="${k}" class="mc mc-${m.art}">${modeCard(m)}</button>`).join('');

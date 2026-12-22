@@ -130,6 +130,7 @@ export function skinUrl(sk){if(sk.id==='none')return '';const t=skinTexOf(sk);if
 /* put a finish on one mesh of a marker. The pattern is projected from the side, the top and the front in the marker's own frame
    (so it lies straight along the body), and the light and dark of the original surface is kept: panel lines, screws, wear */
 export function dressMesh(o,frame,sk){
+ if(o.userData.keep)return;/* oak and candy canes stay as they are */
  const m=o.material;if(!m||!m.isMeshStandardMaterial||!m.map)return;
  let u=m.userData.sk;
  if(!u){if(!sk||sk.id==='none')return;
