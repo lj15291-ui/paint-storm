@@ -7,6 +7,7 @@ import {ARTS} from './arts.js';
 import {initStage,stageStep,stageOff} from './lobbybg.js';
 import {settingsOpen} from './settings.js';
 import {season,badge as seaBadge} from './season.js';
+import {MAPS,mapsFor} from './world.js';
 /* mode cards: wide scene art behind, gold emblem on the left, name and tag over the dark side */
 const MIMG={snow:'snow',official:'elim',ctf:'ctf',arcade:'arcade',giant:'giant'};
 const EMB_SVG={/* stand-ins in the same gold-on-steel look until the drawn emblem for that mode is in */
@@ -40,6 +41,7 @@ export function initLobby(scene,{onPlay,onResume,onLobby,onQuality,qname,shadows
  for(const b of $('modes').children)b.onclick=()=>{G.mode=b.dataset.m;store.set('ps2_mode',G.mode);paint();};
  for(const b of $('diff').children)b.onclick=()=>{G.diff=+b.dataset.d;store.set('ps2_diff',G.diff);paint();};
  for(const b of $('side').children)b.onclick=()=>{G.side=b.dataset.s;store.set('ps2_side',G.side);paint();};
+ G.mapPick=store.get('ps2_map','rnd');
  $('modeCur').onclick=()=>{$('pick').hidden=false;};
  $('pickDone').onclick=()=>{$('pick').hidden=true;};
  $('play').onclick=()=>onPlay();
@@ -62,14 +64,22 @@ export function initLobby(scene,{onPlay,onResume,onLobby,onQuality,qname,shadows
  addEventListener('pointerup',()=>{drag=null;});
  paint();
 }
+/* the fields this mode can be played on, with a random one last; a pick that this mode does not have counts as its usual field */
+const mapSel=()=>G.mapPick==='rnd'||mapsFor(G.mode).includes(G.mapPick)?G.mapPick:G.mode==='snow'?'snow':'arena';
+export const mapName=()=>{const s=mapSel();return s==='rnd'?'隨機地圖':MAPS[s].name;};
+function paintMaps(){
+ const L=[...mapsFor(G.mode),'rnd'],sel=mapSel();
+ $('maps').innerHTML=L.map(k=>k==='rnd'?`<button data-k="rnd" class="mp rnd${sel===k?' on':''}"><span class="mq">?</span><b>隨機</b><small>每場換一張</small></button>`:`<button data-k="${k}" class="mp${sel===k?' on':''}" style="background-image:url(assets/ui/map_${k}.webp)"><b>${MAPS[k].name}</b><small>${MAPS[k].tag}</small></button>`).join('');
+ for(const b of $('maps').children)b.onclick=()=>{G.mapPick=b.dataset.k;store.set('ps2_map',G.mapPick);paint();};
+}
 function paint(){
- const m=MODES[G.mode];
+ const m=MODES[G.mode];paintMaps();
  for(const b of $('modes').children)b.classList.toggle('on',b.dataset.m===G.mode);
  for(const b of $('diff').children)b.classList.toggle('on',+b.dataset.d===G.diff);
  $('side').hidden=G.mode!=='giant';
  for(const b of $('side').children)b.classList.toggle('on',b.dataset.s===G.side);
  $('pinfo').textContent=m.info+(G.mode==='giant'?(G.side==='giant'?' 你當巨人。':' 你是 10 人隊的一員。'):'');
- const c=$('modeCur');c.className='mcur mc-'+m.art;c.innerHTML=modeCard({...m,tag:m.tag+' · '+DIFFS[G.diff].name})+'<i class="chev">⌄</i>';
+ const c=$('modeCur');c.className='mcur mc-'+m.art;c.innerHTML=modeCard({...m,tag:mapName()+' · '+DIFFS[G.diff].name})+'<i class="chev">⌄</i>';
 }
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let toastT=0;

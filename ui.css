@@ -217,4 +217,14 @@ body.shopping .lb-badge{visibility:hidden}
 .mc-snow{--bg:linear-gradient(115deg,#0d2a5c,#3b8fd6)}#modes .mc-snow{grid-column:1/-1;aspect-ratio:6/1}#modes .mc-snow .mbg{background-position:50% 62%}
 #modes .mc-snow::after{content:"限定";position:absolute;right:14px;top:12px;font-size:13px;font-weight:900;color:#fff;background:#d2243c;border-radius:7px;padding:3px 10px}
 @media (max-width:760px){#modes .mc-snow{aspect-ratio:3/1}}
-.card{box-sizing:border-box}#pick .mc{aspect-ratio:3.5/1}#pick .mc-snow{aspect-ratio:7.6/1}#pick .card{gap:11px;padding:16px 20px 20px}@media (max-width:760px){#pick .mc,#pick .mc-snow{aspect-ratio:3/1}}
+.card{box-sizing:border-box}#pick .mc{aspect-ratio:4.5/1}#pick .mc-snow{aspect-ratio:9.3/1}#pick .card{gap:11px;padding:16px 20px 20px}@media (max-width:760px){#pick .mc,#pick .mc-snow{aspect-ratio:3/1}}
+
+/* map cards in the picker */
+.lb-h2{font:700 13px/1 'Barlow Condensed','Noto Sans TC',sans-serif;letter-spacing:.08em;color:#93a0b8;margin:2px 0 -4px;text-align:left;width:100%}
+.maps{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;width:100%}
+.mp{position:relative;min-width:0;aspect-ratio:2.5/1;border:2px solid transparent;border-radius:10px;background:#1b2436 center/cover no-repeat;color:#fff;text-align:left;padding:0 10px 7px;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;cursor:pointer;isolation:isolate}
+.mp::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,14,24,0) 30%,rgba(10,14,24,.88));z-index:-1}
+.mp b{font-size:15px;line-height:1.2;white-space:nowrap}.mp small{font-size:11px;color:#c3cde0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp.on{border-color:#ffc21a;box-shadow:0 0 0 3px rgba(255,194,26,.22)}.mp:focus-visible{outline:3px solid #7fc4ff;outline-offset:2px}
+.mp .mq{position:absolute;right:12px;top:2px;font:900 44px/1 'Barlow Condensed',sans-serif;color:rgba(255,255,255,.16)}
+@media (max-width:760px){.maps{gap:7px}.mp{aspect-ratio:1.9/1;padding:0 7px 5px}.mp b{font-size:12.5px}.mp small{display:none}}

@@ -9,9 +9,9 @@ import {checkPerm} from './titles.js';
 import {learn,sendShared,loadShared,brainN,brainMap,watchStop} from './brain.js';
 import {lbSubmit,initBoards,lobbyTitle} from './boards.js';
 import {loadAll,streamDetail,streamGate,loadModel} from './assets.js';
-import {buildWorld,setMap,hasMap,loadMap,MAPS,W as __W} from './world.js';
+import {buildWorld,setMap,hasMap,loadMap,mapsFor,MAPS,W as __W} from './world.js';
 import {navReset} from './nav.js';
-import {dressXmas,stepXmas} from './xmas.js';
+import {dressXmas} from './xmas.js';
 import {initPaint} from './paint.js';
 import {initGame,step,G,startMatch,clearField,mapChanged} from './game.js';
 import {initLobby,showLobby,hideLobby,lobbyStep,showPause,hidePause,showResult,setShowGun,setShowLook,setShowArmor,setStandItem,setShopping,toast} from './lobby.js';
@@ -115,8 +115,8 @@ export async function useMap(id){
  if(G.map!==id||__W.map!==id){setMap(id);G.map=id;navReset();mapChanged();brainMap(id);renderer.shadowMap.needsUpdate=true;}
  return id;
 }
-/* which field a mode is played on: the story, the tutorial and the training range stay indoors */
-const mapFor=()=>{const id=G.mode==='tut'?'arena':G.mode==='snow'?'snow':G.story&&G.story.map?G.story.map:G.story?'arena':G.mapPick||'arena';return MAPS[id]&&MAPS[id].ready?id:'arena';};
+/* which field a mode is played on: the tutorial and the training range stay indoors, a story mission brings its own */
+const mapFor=()=>{if(G.mode==='tut')return 'arena';if(G.story)return MAPS[G.story.map]?G.story.map:'arena';const L=mapsFor(G.mode);return L.includes(G.mapPick)?G.mapPick:G.mapPick==='rnd'?L[Math.floor(Math.random()*L.length)]:G.mode==='snow'?'snow':'arena';};
 function start(){audioOn();const id=mapFor();if(hasMap(id)){useMap(id);startNow();}else useMap(id).then(startNow);}
 function startNow(){dressXmas(G.mode==='snow'&&G.map==='arena');G.friendly=false;G.lineup=null;try{const v=__W.video;if(v){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});}}catch(e){}
  G.gear=gear();startMatch();uiPlay();}
@@ -145,7 +145,7 @@ function adapt(dt){if(G.state!=='play'||dt<=0)return;if(dt>.2){fAcc=0;fN=0;retur
 let last=performance.now();
 function frame(now){
  const raw=(now-last)/1000,dt=Math.max(0,Math.min(.05,raw));last=now;
- try{if(G.state==='lobby')lobbyStep(dt,cam);else{step(dt);stepXmas(dt,cam);}}catch(e){showErr(e);G.state='error';}
+ try{if(G.state==='lobby')lobbyStep(dt,cam);else step(dt);}catch(e){showErr(e);G.state='error';}
  draw();
  adapt(raw);
  requestAnimationFrame(frame);
