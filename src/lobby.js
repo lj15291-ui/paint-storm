@@ -4,6 +4,7 @@ import {Body} from './soldier.js';
 import {G,MODES,DIFFS} from './game.js';
 import {HZ} from './world.js';
 import {ARTS} from './arts.js';
+import {initStage,stageStep,stageOff} from './lobbybg.js';
 import {settingsOpen} from './settings.js';
 /* mode cards: wide scene art behind, gold emblem on the left, name and tag over the dark side */
 const MIMG={official:'elim',ctf:'ctf',arcade:'arcade',giant:'giant'};
@@ -23,12 +24,13 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v;}c
 let stand=null,standPivot=null,standItem=null,standKey='',shopOn=false,itemSpin=0,itemSpinV=0,standSpot=null;
 let show=null,shown={x:-.25,z:HZ-1.7,yaw:0,vx:0,vz:0,cr:0,pitch:0,alive:true,aiming:false,slide:0},spin=0,spinV=0,drag=null,T=0;
 
-export function initLobby(scene,{onPlay,onResume,onLobby,onQuality,qname}){
+let _cam=null;
+export function initLobby(scene,{onPlay,onResume,onLobby,onQuality,qname,shadows}){
  G.mode=store.get('ps2_mode','arcade');if(!MODES[G.mode])G.mode='arcade';
  G.diff=+store.get('ps2_diff','1');if(!DIFFS[G.diff])G.diff=1;
  G.side=store.get('ps2_side','team')==='giant'?'giant':'team';
  show=new Body(0,scene);scene.add(show.root);show.setVisible(false);window.__show=show;
- buildStand(scene);
+ buildStand(scene);initStage(scene,shown.x,shown.z,shadows);
  /* mode list in the picker */
  $('modes').innerHTML=Object.entries(MODES).map(([k,m])=>`<button data-m="${k}" class="mc mc-${m.art}">${modeCard(m)}</button>`).join('');
  $('diff').innerHTML=DIFFS.map((d,i)=>`<button data-d="${i}">${d.name}</button>`).join('');
@@ -137,7 +139,7 @@ function renderView(dt){
  VR.render(VS,VC);
 }
 export function setShopping(on){shopOn=on;if(stand){stand.visible=on;standSpot.intensity=on?15:0;}if(on)initView();if(!on){standKey='';if(standItem&&VP)VP.remove(standItem);standItem=null;}}
-export function hideLobby(){$('lobby').hidden=true;$('pick').hidden=true;$('settings').hidden=true;show.setVisible(false);}
+export function hideLobby(){stageOff(_cam);$('lobby').hidden=true;$('pick').hidden=true;$('settings').hidden=true;show.setVisible(false);}
 
 /* every frame in the lobby: the soldier idles, turned by the drag (it coasts a little after a flick); the camera sways */
 export function lobbyStep(dt,cam){
@@ -156,8 +158,9 @@ export function lobbyStep(dt,cam){
   if(pr.width<W*.75){cx=(Math.max(pr.right-cv.left,0)+W)/2;}else if(pr.top-cv.top>H*.25){cy=(pr.top-cv.top)/2;}
   cam.setViewOffset(W,H,W/2-cx,H/2-cy,W,H);
  }else if(cam.view&&cam.view.enabled)cam.clearViewOffset();
- if(!shopOn){cam.position.set(shown.x+.55+s,1.32,shown.z-3.25);cam.lookAt(shown.x+.5+s*.5,1.0,shown.z);}
- cam.updateProjectionMatrix();
+ if(!shopOn){const ox=cam.aspect<1?.16:.55;/* he stands right of the middle; on an upright phone nearly in it */cam.position.set(shown.x+ox+s*(cam.aspect<1?.4:1),1.32,shown.z-3.25);cam.lookAt(shown.x+ox-.05+s*.5*(cam.aspect<1?.4:1),1.0,shown.z);}
+ cam.updateProjectionMatrix();_cam=cam;
+ stageStep(dt,cam,[show.root,show.gun,stand]);
 }
 
 export function showPause(){$('pause').hidden=false;}

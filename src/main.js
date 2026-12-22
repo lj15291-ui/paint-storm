@@ -73,7 +73,7 @@ loadAll((g,t)=>{$('lbar').style.width=(100*g/t).toFixed(1)+'%';$('ltxt').textCon
  initTouch(()=>pause());
  /* the old version's progress came across: say so once */
  if(MIGRATED)setTimeout(()=>toast(`已從舊版搬來你的進度：金幣 ${MIGRATED.coins}${MIGRATED.refund?`（含舊配件退款 ${MIGRATED.refund}）`:''}、${MIGRATED.guns} 把槍、${MIGRATED.arms} 件護甲`,7000),1200);
- initLobby(scene,{onPlay:()=>netHosting()?startNet():netGuestWaiting()?toast('等房主按開戰'):start(),onResume:resume,onLobby:toLobby,qname,onQuality:q=>{try{localStorage.setItem('ps2_q2',q);}catch(e){}location.reload();}});
+ initLobby(scene,{onPlay:()=>netHosting()?startNet():netGuestWaiting()?toast('等房主按開戰'):start(),onResume:resume,onLobby:toLobby,qname,shadows:Q.shadows,onQuality:q=>{try{localStorage.setItem('ps2_q2',q);}catch(e){}location.reload();}});
  /* after a match: coins, and for a story chapter its stars and the closing talk */
  G.onOver=r=>{try{document.exitPointerLock();}catch(e){}
   /* the bots fold in what they saw people do this match (and the shared brain on the game site learns it too) */
@@ -93,6 +93,9 @@ loadAll((g,t)=>{$('lbar').style.width=(100*g/t).toFixed(1)+'%';$('ltxt').textCon
  $('resNext').onclick=()=>{const i=G.story?G.story.i+1:0;$('result').hidden=true;toLobby();startChapter(i);};
  initNet({toast,toLobby,startUI:()=>{uiPlay();toast('點一下畫面開始');}});
  applyGear();
+ /* the lobby no longer draws the arena, so draw it once from both ends now, behind the loading screen: its textures are then
+    already on the graphics card when the first match starts */
+ for(const z of [27,-27]){cam.position.set(0,1.6,z);cam.rotation.set(0,z>0?0:Math.PI,0);cam.updateMatrixWorld(true);draw();}
  $('load').hidden=true;toLobby();setTimeout(()=>{if(G.state==='lobby')offerDaily();},700);
  /* the LED boards behind the lobby soldier: muted video may start without a click */
  try{const v=__W.video;if(v){v.autoplay=true;const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});}}catch(e){}

@@ -5,7 +5,7 @@ import {mouse} from './input.js';
 import {setVolume} from './sound.js';
 
 const KEY='ps2_set',VER='2.0',BUILD='2026-12-19';
-export const S={nick:'',sens:1,inv:false,adsm:0,assist:false,af:0,bright:1,fov:75,recoil:1,shake:true,sfx:.8,tbs:1,tbo:.85,tbl:{},touchInit:false};
+export const S={nick:'',sens:1,inv:false,adsm:0,assist:false,af:0,bright:1,fov:75,recoil:1,shake:true,sfx:.8,tbs:1,tbo:.85,tbl:{},touchInit:false,lobg:0};
 const $=id=>document.getElementById(id);
 function load(){
  try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'));}catch(e){}
@@ -43,6 +43,7 @@ const ROWS=[
  {k:'fov',t:'視角',type:'range',min:60,max:100,step:1,fmt:v=>v+'°'},
  {k:'recoil',t:'後座力',type:'range',min:0,max:2,step:.1,fmt:v=>v.toFixed(1)+'x',note:'開槍時畫面上跳的幅度'},
  {k:'shake',t:'畫面震動',type:'check',note:'被打中時畫面晃動'},
+ {k:'lobg',t:'大廳背景',type:'seg',opts:[[0,'準備室'],[1,'球場入口']]},
  {k:'fs',t:'全螢幕',type:'fs'},
  {h:'聲音'},
  {k:'sfx',t:'音效',type:'range',min:0,max:1,step:.05,fmt:v=>Math.round(v*100)+'%'},
