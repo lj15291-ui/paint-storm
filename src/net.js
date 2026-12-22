@@ -4,8 +4,9 @@
    with the shots, hits, outs and round events since the last one. */
 import * as THREE from 'three';
 import {titleName,worn} from './titles.js';
-import {G,HOOK,MODES,spawn,msg,feed,bodyOf,newRound,stepPlayer,stepFlags,hud,bot,flashDmg,hitMarker,finish,css,playerKill,playerDied,teamKill,clutchCheck,roundStats,newStats} from './game.js';
-import {fire,updatePaint,paintMat,resetPaint,setWind,WIND} from './paint.js';
+import {G,HOOK,MODES,countdown,mvp,showPing,obeyPing,spawn,msg,feed,bodyOf,newRound,stepPlayer,stepFlags,hud,bot,flashDmg,hitMarker,finish,css,playerKill,playerDied,teamKill,clutchCheck,roundStats,newStats} from './game.js';
+import {fire,updatePaint,paintMat,resetPaint,setWind,WIND,TEAM_COL} from './paint.js';
+import {clearHud} from './hudx.js';
 import {sfx} from './sound.js';
 import {RL} from './reload.js';
 import {loadModel} from './assets.js';
@@ -58,7 +59,7 @@ function sendLoad(){if(!guest())return;const g=gear();send({t:'load',name:NET.na
 function recv(from,d){
  if(host()){
   if(d.t==='load'){NET.loads[from]=d;loadModel(d.gun).catch(()=>{});loadModel(d.arm).catch(()=>{});info();shareCfg();}
-  else if(d.t==='st'){NET.gs[from]=d;if(d.fx)for(const s of d.fx)shotFrom(from,s);}
+  else if(d.t==='st'){NET.gs[from]=d;if(d.fx)for(const s of d.fx)shotFrom(from,s);if(d.pg)friendPing(from,d.pg);}
   return;
  }
  if(d.t==='cfg'){if(d.slots)NET.slots=d.slots;NET.names=d.names||{};info();}
@@ -103,14 +104,16 @@ export function hostStarted(){
 }
 function installHost(){
  HOOK.fire=(f,o,d,bal)=>{NET.fx.push([f.id,r3(o.x),r3(o.y),r3(o.z),r3(d.x),r3(d.y),r3(d.z),bal?bal.i:0]);};
- HOOK.hit=(f,a,P,ball,head,plate)=>{const v=ball.v.clone().normalize();NET.ev.push({k:'h',v:f.id,a:a?a.id:-1,p:[r3(P.x),r3(P.y),r3(P.z)],d:[r3(v.x),r3(v.y),r3(v.z)],tm:ball.team,h:head?1:0,pl:plate?1:0,hp:Math.round(f.hp),n:f.plates||0});};
+ HOOK.hit=(f,a,P,ball,head,plate)=>{const v=ball.v.clone().normalize();NET.ev.push({k:'h',v:f.id,a:a?a.id:-1,p:[r3(P.x),r3(P.y),r3(P.z)],d:[r3(v.x),r3(v.y),r3(v.z)],tm:ball.team,c:ball.col,h:head?1:0,pl:plate?1:0,hp:Math.round(f.hp),n:f.plates||0});};
  HOOK.elim=(f,a,head)=>{NET.ev.push({k:'e',v:f.id,a:a?a.id:-1,h:head?1:0});};
  HOOK.feed=(html,col)=>{NET.ev.push({k:'f',html,col:col||null});};
  HOOK.round=n=>{NET.ev.push({k:'r',n});};
  HOOK.rend=w=>{NET.ev.push({k:'re',w});};
  HOOK.over=(w,why)=>{NET.ev.push({k:'o',w,why});};
+ HOOK.pinged=q=>{NET.ev.push({k:'p',q:pingOut(q)});};
  HOOK.drive=drive;HOOK.tick=tick;
 }
+const pingOut=q=>({kind:q.kind,x:r2(q.x),z:r2(q.z),e:q.e==null?-1:q.e,team:q.team,by:q.by,name:String(q.name||'').slice(0,12)});
 /* a friend's fighter on the host follows what their own browser reports */
 function drive(f,dt){
  const g=NET.gs[f.net];if(!g)return;
@@ -120,21 +123,25 @@ function drive(f,dt){
  f.pitch=g.pitch;f.cr=g.cr;f.vx=g.vx;f.vz=g.vz;f.aiming=!!g.ad;f.slide=g.sl?.5:0;
  if(g.rl>0&&!(f.reload>0)){f.reload=g.rl;f.rlFrac=g.rf||0;}else if(!(g.rl>0))f.reload=0;else f.reload=Math.max(0,f.reload-dt);
 }
+/* a friend marks a place or an opponent for their side: only their own team is told */
+function friendPing(id,q){const f=G.fighters.find(x=>x.net===id);if(!f||!NET.inMatch||!q||!isFinite(q.x)||!isFinite(q.z))return;
+ const p={kind:q.kind==='foe'?'foe':'go',x:+q.x,z:+q.z,e:q.e|0,team:f.team,by:f.id,name:f.name};obeyPing(p);if(f.team===G.player.team)showPing(p);NET.ev.push({k:'p',q:pingOut(p)});}
 /* a shot a friend fired: the host makes the real ball (so it decides the hit) */
 function shotFrom(id,s){
- const f=G.fighters.find(x=>x.net===id);if(!f||!f.alive||G.state==='over'||G.inter>0||!NET.inMatch)return;
+ const f=G.fighters.find(x=>x.net===id);if(!f||!f.alive||G.state==='over'||G.inter>0||G.cd>0||!NET.inMatch)return;
  const o=new THREE.Vector3(s[0],s[1],s[2]),d=new THREE.Vector3(s[3],s[4],s[5]).normalize();
  const bal=balNo(s[6]);/* a friend's shot flies the way their marker shoots */
- fire(f.team,f.id,o,d,null,bal);NET.fx.push([f.id,s[0],s[1],s[2],s[3],s[4],s[5],bal?bal.i:0]);
- const pd=Math.hypot(G.player.x-f.x,G.player.z-f.z);if(pd<40)sfx.shoot(.5*(1-pd/40));
+ f.shotAt=G.time;fire(f.team,f.id,o,d,null,bal,f.col);NET.fx.push([f.id,s[0],s[1],s[2],s[3],s[4],s[5],bal?bal.i:0]);
+ sfx.shoot(.62,gunId(bal),o);
 }
+const gunId=bal=>bal&&GUNS[bal.i-1]?GUNS[bal.i-1].id:'std';
 /* 20 times a second: where everyone is, the flags, the clock and score, and what happened since the last one */
 function tick(dt){
  if(!host()||!NET.inMatch)return;
  NET.tickAt+=dt;if(NET.tickAt<.05)return;NET.tickAt=0;
  const f=G.fighters.map(f=>[r2(f.x),r2(f.y||0),r2(f.z),r3(f.yaw),r2(f.pitch),r2(f.cr||0),r2(f.vx||0),r2(f.vz||0),f.alive?1:0,f.aiming||f.ads>.5?1:0,r2(f.reload||0),r2(f.rlFrac||0),f.slide>0?1:0]);
  const fl=G.mode==='ctf'?G.flags.map(F=>[F.state==='home'?0:F.state==='carried'?1:2,F.carrier?F.carrier.id:-1,r2(F.pos.x),r2(F.pos.z)]):null;
- send({t:'s',f,fl,tm:r2(G.time),sc:G.score,rd:G.round,it:r2(G.inter),fx:NET.fx,ev:NET.ev});
+ send({t:'s',f,fl,tm:r2(G.time),sc:G.score,rd:G.round,it:r2(G.inter),cd:r2(G.cd||0),fx:NET.fx,ev:NET.ev});
  NET.fx=[];NET.ev=[];
 }
 
@@ -152,10 +159,10 @@ async function guestStart(d){
   let f;if(i===d.me){f=P;P.giant=false;P.scale=1;}
   else{f=bot(R.team,cnt[R.team]++);f.net=null;f.name0=f.name0||f.name;
    if(R.gun)f.s.setGun(R.gun,R.gripL);else f.s.setGun('mk_std',null);f.s.setArmor(R.arm||'ar_std');}
-  f.team=R.team;f.slot=R.slot;f.nTeam=R.n;f.name=R.name;f.id=i;f.inMatch=true;f.htag=i!==d.me&&R.net!=null&&R.net>=0;f.title=R.title||'';list.push(f);
+  f.team=R.team;f.slot=R.slot;f.nTeam=R.n;f.name=R.name;f.id=i;f.inMatch=true;f.st={k:0,d:0,h:0,c:0};f.col=null;f.htag=i!==d.me&&R.net!=null&&R.net>=0;f.title=R.title||'';list.push(f);
  });
  P.name=NET.name||'你';
- G.fighters=list;G.score=[0,0];G.round=1;G.inter=0;G.over=null;G.stats=newStats();G.lives=15;
+ G.fighters=list;G.score=[0,0];G.round=1;G.inter=0;G.over=null;G.stats=newStats();G.lives=15;clearHud();
  for(const F of G.flags){F.state='home';F.carrier=null;F.g.visible=G.mode==='ctf';F.ring.visible=G.mode==='ctf';}
  NET.me=d.me;NET.snap=null;NET.shots=[];NET.inMatch=true;NET.overT=0;
  installGuest();newRound();
@@ -166,34 +173,36 @@ function installGuest(){
  for(const k of Object.keys(HOOK))delete HOOK[k];
  HOOK.guest=guestStep;
  HOOK.fire=(f,o,d,bal)=>{if(f===G.player)NET.shots.push([r3(o.x),r3(o.y),r3(o.z),r3(d.x),r3(d.y),r3(d.z),bal?bal.i:0]);};
+ HOOK.ping=q=>{NET.pg={kind:q.kind,x:r2(q.x),z:r2(q.z),e:q.e==null?-1:q.e};};
  HOOK.back=p=>!!(NET.snap&&NET.snap.f[NET.me]&&NET.snap.f[NET.me][8]);/* come back when the host has brought me back */
 }
 /* the host's news, in order */
 function onSnap(s){
  if(!NET.inMatch)return;
  NET.snap=s;
- G.time=s.tm;G.score=s.sc;G.inter=s.it;
+ G.time=s.tm;G.score=s.sc;G.inter=s.it;if(s.cd!=null&&(s.cd>0||G.cd>0)){G.cd=s.cd;if(!(G.cd>0))countdown();}
  for(const e of s.ev)event(e);
  for(const x of s.fx){if(x[0]===NET.me)continue;const f=G.fighters[x[0]];if(!f)continue;
-  fire(f.team,f.id,new THREE.Vector3(x[1],x[2],x[3]),new THREE.Vector3(x[4],x[5],x[6]),null,balNo(x[7]));
-  const pd=Math.hypot(G.player.x-x[1],G.player.z-x[3]);if(pd<40)sfx.shoot(.5*(1-pd/40));}
+  fire(f.team,f.id,new THREE.Vector3(x[1],x[2],x[3]),new THREE.Vector3(x[4],x[5],x[6]),null,balNo(x[7]),f.col);f.shotAt=G.time;
+  sfx.shoot(.62,gunId(balNo(x[7])),{x:x[1],y:x[2],z:x[3]});}
  if(s.fl)s.fl.forEach((a,i)=>{const F=G.flags[i];if(!F)return;F.state=a[0]===0?'home':a[0]===1?'carried':'dropped';F.carrier=a[1]>=0?G.fighters[a[1]]:null;F.pos.set(a[2],0,a[3]);});
  for(const f of G.fighters)f.carry=null;for(const F of G.flags)if(F.state==='carried'&&F.carrier)F.carrier.carry=F;
 }
 function event(e){
  const P=G.player,V=G.fighters[e.v],A=G.fighters[e.a];
  if(e.k==='h'){if(!V)return;
-  if(V===P){sfx.hurt();flashDmg();P.hp=e.hp;P.plates=e.n;if(e.pl)msg('護板擋下一發！剩 '+e.n+' 片','#ffd23f',1.4);}
-  else if(V.s){V.hp=e.hp;const sp=V.s.paintAt(new THREE.Vector3(...e.p),new THREE.Vector3(...e.d),paintMat(e.tm),(e.h?.13:.18)*(V.scale||1));if(sp)V.splats.push(sp);}
-  if(A===P){sfx.hit();hitMarker();if(A.team!==V.team)G.stats.hits++;}}
- else if(e.k==='e'){if(!V)return;V.alive=false;V.rt=0;V.hp=0;
+  const col=e.c||TEAM_COL[e.tm];if(V===P){sfx.hurt();flashDmg(A,col,e.hp<=0?4:2);P.hp=e.hp;P.plates=e.n;if(e.pl)msg('護板擋下一發！剩 '+e.n+' 片','#ffd23f',1.4);}
+  else if(V.s){V.hp=e.hp;const sp=V.s.paintAt(new THREE.Vector3(...e.p),new THREE.Vector3(...e.d),paintMat(col),(e.h?.13:.18)*(V.scale||1));if(sp)V.splats.push(sp);}
+  if(A===P){hitMarker(e.pl?'p':e.hp<=0&&A.team!==V.team?'k':e.h?'h':'b');if(A.team!==V.team)G.stats.hits++;}}
+ else if(e.k==='p'){if(e.q&&e.q.team===P.team&&e.q.by!==P.id)showPing(e.q);}
+ else if(e.k==='e'){if(!V)return;V.alive=false;V.rt=0;V.hp=0;if(V.st)V.st.d++;if(A&&A.st&&A.team!==V.team){A.st.k++;if(e.h)A.st.h++;}
   if(A===P){if(A.team===V.team)teamKill(V);else playerKill(V,e.h);}if(V===P)playerDied();clutchCheck();
   if(V===P)msg(G.mode==='arcade'?'你被淘汰了':'你被淘汰了，觀戰中','#ff6b7a',2.4);}
  else if(e.k==='f')feed(e.html,e.col||undefined,true);
  else if(e.k==='r'){G.round=e.n;if(e.n>1)newRound();}
  else if(e.k==='re'){roundStats(e.w);const w=e.w,tn=w===0?'紅隊':'藍隊';msg(w<0?'這回合平手':tn+' 贏下第 '+G.round+' 回合',w<0?'#fff':w===0?'#ff6b7a':'#5cc0ff',2.6);}
  else if(e.k==='o'){const w=e.w,win=w<0?0:(w===P.team?1:-1);
-  G.over={w,why:e.why,win,mode:G.mode,score:G.score.slice(),stats:{...G.stats}};
+  G.over={w,why:e.why,win,mode:G.mode,score:G.score.slice(),stats:{...G.stats},mvp:mvp()};setTimeout(()=>win>0?sfx.win():win<0?sfx.lose():0,250);
   msg(win>0?'勝利！':win<0?'落敗':'平手',win>0?'#ffd23f':win<0?'#ff6b7a':'#fff',2.2);NET.overT=2.2;}
 }
 /* each frame on a friend's browser: my own player moves and shoots; everyone else glides to where the host says */
@@ -210,6 +219,7 @@ function guestStep(dt){
   if(!f.alive)f.rt+=dt;}
   /* my own place only when the host moved me (round start, respawn) */
   const me=s.f[NET.me];if(me&&P.alive&&Math.hypot(me[0]-P.x,me[2]-P.z)>6&&G.inter>0){P.x=me[0];P.z=me[2];}}
+ if(G.cd>0){G.cd=Math.max(0,G.cd-dt);countdown();}
  stepPlayer(P,dt);
  if(G.mode==='ctf')stepFlags(dt);
  updatePaint(dt,G.fighters.map(bodyOf),()=>{});/* the host decides hits; here a ball that meets a body just ends */
@@ -217,7 +227,7 @@ function guestStep(dt){
  hud(dt);
  NET.sendAt+=dt;
  if(NET.sendAt>=1/30){NET.sendAt=0;
-  send({t:'st',x:r2(P.x),y:r2(P.y),z:r2(P.z),yaw:r3(P.yaw),pitch:r2(P.pitch),cr:r2(P.cr||0),vx:r2(P.vx),vz:r2(P.vz),ad:P.ads>.5?1:0,sl:P.slide>0?1:0,rl:r2(P.reload>0?P.reload:0),rf:r2(P.rlFrac||0),fx:NET.shots},'host');
+  send({t:'st',x:r2(P.x),y:r2(P.y),z:r2(P.z),yaw:r3(P.yaw),pitch:r2(P.pitch),cr:r2(P.cr||0),vx:r2(P.vx),vz:r2(P.vz),ad:P.ads>.5?1:0,sl:P.slide>0?1:0,rl:r2(P.reload>0?P.reload:0),rf:r2(P.rlFrac||0),fx:NET.shots,pg:NET.pg||undefined},'host');NET.pg=null;
   NET.shots=[];}
 }
 

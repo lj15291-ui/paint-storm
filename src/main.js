@@ -21,7 +21,7 @@ import {initSettings} from './settings.js';
 import {initTouch} from './touch.js';
 import {initNet,hostPrepare,hostStarted,matchDone,netGuestWaiting,netHosting,sendLoad} from './net.js';
 import {initInput,lock,mouse} from './input.js';
-import {audioOn,sfx} from './sound.js';
+import {audioOn,sfx,ambience,surface} from './sound.js';
 import {initSoldierTex,setFpTilt} from './soldier.js';
 import * as PAINT from './paint.js';
 import * as INPUT from './input.js';
@@ -108,12 +108,14 @@ loadAll((g,t)=>{$('lbar').style.width=(100*g/t).toFixed(1)+'%';$('ltxt').textCon
 function start(){audioOn();G.friendly=false;G.lineup=null;try{const v=__W.video;if(v){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});}}catch(e){}
  G.gear=gear();startMatch();uiPlay();}
 /* into the match: lobby and menus away, HUD on */
-function uiPlay(){audioOn();for(const id of ['result','daily','net','shop','story','pick','settings'])if($(id))$(id).hidden=true;hideLobby();hidePause();if(cam.view&&cam.view.enabled){cam.clearViewOffset();cam.updateProjectionMatrix();}$('hud').hidden=false;G.state='play';lock();}
+/* every button in the menus clicks */
+addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(!b||b.disabled||G.state==='play')return;audioOn();sfx.ui(b.id==='play'||b.id==='again'?'go':b.id==='dlyGo'?'coin':'tap');});
+function uiPlay(){audioOn();surface(G.map);ambience(G.map);for(const id of ['result','daily','net','shop','story','pick','settings'])if($(id))$(id).hidden=true;hideLobby();hidePause();if(cam.view&&cam.view.enabled){cam.clearViewOffset();cam.updateProjectionMatrix();}$('hud').hidden=false;G.state='play';lock();}
 /* hosting a room: everyone's gear loaded, the match built, friends put in bots' places, then they get the roster */
 async function startNet(){if(!(await hostPrepare()))return;G.story=null;G.winAt=null;G.gear=gear();startMatch();hostStarted();uiPlay();}
 function pause(){if(G.state!=='play')return;G.state='pause';showPause();}
 function resume(){hidePause();G.state='play';lock();}
-function toLobby(){try{document.exitPointerLock();}catch(e){}watchStop();if(G.net)matchDone();leaveTutorial();clearField();showLobby();$('tutNew').hidden=!!SAVE.tut;}
+function toLobby(){try{document.exitPointerLock();}catch(e){}watchStop();ambience(null);if(G.net)matchDone();leaveTutorial();clearField();showLobby();$('tutNew').hidden=!!SAVE.tut;}
 /* the shop's choices: stats into the game; the marker model into your hands and the lobby soldier's (loaded on first use) */
 function applyGear(){const g=gear();G.gear=g;sendLoad();setShowArmor(g.arm.model);
  loadModel(g.gun.model).then(()=>{if(gear().gun.id!==g.gun.id)return;if(G.player&&G.player.arms)G.player.arms.setGun(g.gun.model,g.gun.gripL);setShowGun(g.gun);}).catch(e=>console.warn('gun',e));}

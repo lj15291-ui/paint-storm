@@ -13,7 +13,8 @@ const BTN=[
  {id:'tJump',t:'跳',x:.94,y:.84,s:58},
  {id:'tCr',t:'蹲',x:.6,y:.88,s:56},
  {id:'tSl',t:'滑',x:.5,y:.88,s:52},
- {id:'tRl',t:'換彈',x:.94,y:.36,s:56}
+ {id:'tRl',t:'換彈',x:.94,y:.36,s:56},
+ {id:'tPing',t:'標記',x:.84,y:.32,s:46}
 ];
 /* the little pictures on the buttons (48 x 48, drawn in white lines; .f = filled) */
 const ICON={
@@ -27,6 +28,8 @@ const ICON={
  tCr:'<circle class="f" cx="20" cy="9.5" r="5"/><path class="b" d="M19.5 18.5 18 30"/><path d="M20 20 30 22M18 30 30 30 30 42M18 30 19 41.5 8 41.5"/><path d="M26 19.5h16"/>',
  /* feet first along the ground */
  tSl:'<circle class="f" cx="13" cy="13" r="5"/><path class="b" d="M15 21.5 21 32"/><path d="M15 22 7 31M15.5 22 26 22M21 32 42 37M21 32 31 26.5 35 34"/><path class="t" d="M6 43h11M22 43h20"/>',
+ /* a place marked for the team */
+ tPing:'<path d="M24 43C15.500 32.500 11 26 11 19a13 13 0 0 1 26 0c0 7-4.500 13.500-13 24z"/><circle class="f" cx="24" cy="19" r="4.800"/>',
  /* a pod of paint, and round again */
  tRl:'<path d="M39.5 19A16.5 16.5 0 1 0 40.5 26"/><path class="f" d="M43.5 10.5v11.5h-11.5z"/><circle class="f" cx="19" cy="27.5" r="3.9"/><circle class="f" cx="28.5" cy="27.5" r="3.9"/><circle class="f" cx="23.8" cy="19.5" r="3.9"/>'
 };
@@ -72,6 +75,8 @@ const btnOf=t=>{const e=t.target&&t.target.closest?t.target.closest('.tb'):null;
 function down(e){
  e.preventDefault();
  for(const t of e.changedTouches){
+  /* a tap on the score: the scoreboard (this layer lies over it) */
+  if(!editing){const r=$('score').getBoundingClientRect();if(t.clientX>r.left&&t.clientX<r.right&&t.clientY<r.bottom+6){$('score').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));continue;}}
   const b=btnOf(t);
   if(editing){if(b&&b.id!=='tPause'){pick(b.id);fingers.set(t.identifier,{kind:'drag',id:b.id});}continue;}
   if(b){const id=b.id;fingers.set(t.identifier,{kind:'btn',id,x:t.clientX,y:t.clientY});pressBtn(id,true);continue;}
@@ -105,6 +110,7 @@ function pressBtn(id,on){
  else if(id==='tRl'){keys.KeyR=on;e.classList.toggle('on',on);}
  else if(on&&id==='tAds'){mouse.ads=!mouse.ads;e.classList.toggle('on',mouse.ads);}/* tap on, tap off */
  else if(on&&id==='tCr'){keys.KeyC=!keys.KeyC;e.classList.toggle('on',!!keys.KeyC);}
+ else if(on&&id==='tPing'){press('KeyZ');e.classList.add('on');setTimeout(()=>e.classList.remove('on'),200);}
  else if(on&&id==='tSl'){press('ShiftLeft');e.classList.add('on');setTimeout(()=>e.classList.remove('on'),200);}
  else if(on&&id==='tPause'){releaseAll();fingers.clear();joyOff();onPause&&onPause();}
 }

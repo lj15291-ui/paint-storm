@@ -6,6 +6,9 @@ import * as THREE from 'three';
 import {DecalGeometry} from 'three/addons/geometries/DecalGeometry.js';
 import {A,onHD,loadModel} from './assets.js';
 import {RL,launchT,ballsOut,lidAt,rlSmooth,podCount,fillAt} from './reload.js';
+/* the two sides' colours on the field: vests, and a rim of light round everyone */
+const TEAM_LIN=[new THREE.Color(0xff1f6e),new THREE.Color(0x159cff)];
+const rimGLSL='totalEmissiveRadiance+=uTeam*pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),2.6)*uRim;';
 
 let LIB=null;
 export function soldierLib(){if(!LIB)LIB=makeLib(A.soldierData);return LIB;}
@@ -485,19 +488,23 @@ function armorGeo(S,model,lv){
 /* the armour's material: its baked normals are in the model's own space, so the shader turns them by the fit and by each
    vertex's skinning before lighting (three's object-space normal maps ignore skinning) */
 const _armorMat=new Map();
-function armorMat(model){
- let m=_armorMat.get(model);if(m)return m;
+function armorMat(model,team=-1){
+ const key=model+':'+team;let m=_armorMat.get(key);if(m)return m;
  let src=null;A[model].scene.traverse(o=>{if(o.isMesh&&!src)src=o.material;});
  m=src.clone();const fit={value:_armorFit.get(model)||new THREE.Matrix3()};
  m.onBeforeCompile=sh=>{fit.value=_armorFit.get(model)||fit.value;sh.uniforms.uFit=fit;
+  if(team>=0){sh.uniforms.uTeam={value:TEAM_LIN[team]};sh.uniforms.uRim={value:.36};
+   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uTeam;uniform float uRim;')
+    .replace('#include <map_fragment>','#include <map_fragment>\n{float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,uTeam*min(1.4,l*3.2+.06),.82);}')
+    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n'+rimGLSL);}
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vSk0;varying vec3 vSk1;varying vec3 vSk2;')
    .replace('#include <skinnormal_vertex>','#include <skinnormal_vertex>\n#ifdef USE_SKINNING\n vSk0=skinMatrix[0].xyz;vSk1=skinMatrix[1].xyz;vSk2=skinMatrix[2].xyz;\n#else\n vSk0=vec3(1.,0.,0.);vSk1=vec3(0.,1.,0.);vSk2=vec3(0.,0.,1.);\n#endif');
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vSk0;varying vec3 vSk1;varying vec3 vSk2;uniform mat3 uFit;')
    .replace('#include <normal_fragment_maps>',THREE.ShaderChunk.normal_fragment_maps.replace('normal = normalize( normalMatrix * normal );','normal = normalize( normalMatrix * ( mat3( vSk0, vSk1, vSk2 ) * ( uFit * normal ) ) );'));};
- m.customProgramCacheKey=()=>'armorSkin';
+ m.customProgramCacheKey=()=>'armorSkin'+(team>=0?'T':'');
  /* the sharper baked normals arrive later (high quality) */
  onHD(model+':osn',t=>{m.normalMap=t;m.needsUpdate=true;});
- _armorMat.set(model,m);return m;
+ _armorMat.set(key,m);return m;
 }
 class Soldier{
  constructor(mat,makeGun,H){
@@ -626,7 +633,7 @@ class Soldier{
  setArmor(model,detail='lod'){
   if(this.armor){this.armor.parent&&this.armor.parent.remove(this.armor);this.armor=null;}
   this.armorModel=model;if(!model||!A[model])return;
-  const mat=armorMat(model),mesh=this.mesh;
+  const mat=armorMat(model,this.team==null?-1:this.team),mesh=this.mesh;
   const mk=lv=>{const m=new THREE.SkinnedMesh(armorGeo(this,model,lv),mat);m.position.copy(mesh.position);m.quaternion.copy(mesh.quaternion);m.scale.copy(mesh.scale);
    m.bind((ARMOR_FIT[model]||{}).pads?this.padSetup():this.skel,mesh.bindMatrix);m.frustumCulled=false;m.castShadow=true;m.receiveShadow=true;m.userData.armor=model;return m;};
   let o;if(detail==='hi')o=mk(0);else{o=new THREE.LOD();o.addLevel(mk(0),0);o.addLevel(mk(1),2.5);o.addLevel(mk(2),8);}
@@ -1380,7 +1387,9 @@ export async function initSoldierTex(aniso){
    o[i]=r+((R+m)*255-r)*w;o[i+1]=g+((G+m)*255-g)*w;o[i+2]=b+((B+m)*255-b)*w;}
   ctx.putImageData(img,0,0);const t=new THREE.CanvasTexture(cv);t.flipY=false;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=aniso;TEX.team[ti]=t;});
 }
-function soldierMat(team){return new THREE.MeshStandardMaterial({map:TEX.team[team?1:0],normalMap:TEX.nrm,roughnessMap:TEX.mr,metalnessMap:TEX.mr,roughness:1,metalness:1,side:THREE.DoubleSide,envMapIntensity:.6});}
+function soldierMat(team,rim){const m=new THREE.MeshStandardMaterial({map:TEX.team[team?1:0],normalMap:TEX.nrm,roughnessMap:TEX.mr,metalnessMap:TEX.mr,roughness:1,metalness:1,side:THREE.DoubleSide,envMapIntensity:.6});
+ if(rim){m.onBeforeCompile=sh=>{sh.uniforms.uTeam={value:TEAM_LIN[team?1:0]};sh.uniforms.uRim={value:.38};sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uTeam;uniform float uRim;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n'+rimGLSL);};m.customProgramCacheKey=()=>'suitT';}
+ return m;}
 
 /* ---------- the marker in the frame the test world's grips were tuned for ----------
    The game's marker (made from the original model) matches the test world's marker after x1.1 and this shift. */
@@ -1478,10 +1487,10 @@ function armorPaint(AR,P,dir,mat,size,skel){
  const d=new THREE.Mesh(dg,mat);d.userData.isDecal=true;d.renderOrder=2;d.frustumCulled=false;bone.add(d);return d;
 }
 export class Body{
- constructor(team,scene,H=1.8){
+ constructor(team,scene,H=1.8,field=false){
   const L=soldierLib();this.L=L;
   this.gun=gunForSoldier('lod');scene.add(this.gun);/* the rig places the marker in world space */
-  this.S=new L.Soldier(soldierMat(team),()=>this.gun,H);
+  this.S=new L.Soldier(soldierMat(team,field),()=>this.gun,H);if(field)this.S.team=team;
   this.root=new THREE.Group();this.root.rotation.order='YXZ';
   this.root.add(this.S.place);this.root.add(this.S.pod,this.S.pod.userData.stream);this.S.pod.userData.ballMat.color.set(team===0?0xff2a86:0x1fc4ff);
   this.st=baseState();this.st.gunS*=H/1.8;this.st.bodyH=H;this.n=Math.random()*4|0;this.acc=0;this.rel=null;this.was='';

@@ -2,10 +2,10 @@
    graphics quality, which reloads the page. */
 import {G} from './game.js';
 import {mouse} from './input.js';
-import {setVolume} from './sound.js';
+import {setVolume,setAmbience} from './sound.js';
 
-const KEY='ps2_set',VER='2.0',BUILD='2026-12-19';
-export const S={nick:'',sens:1,inv:false,adsm:0,assist:false,af:0,bright:1,fov:75,recoil:1,shake:true,sfx:.8,tbs:1,tbo:.85,tbl:{},touchInit:false,lobg:0};
+const KEY='ps2_set',VER='2.1',BUILD='2026-12-22';
+export const S={nick:'',sens:1,inv:false,adsm:0,assist:false,af:0,bright:1,fov:75,recoil:1,shake:true,sfx:.8,tbs:1,tbo:.85,tbl:{},touchInit:false,lobg:0,radar:true,gog:true,fps:false,amb:.7};
 const $=id=>document.getElementById(id);
 function load(){
  try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'));}catch(e){}
@@ -20,7 +20,7 @@ function apply(){
  G.S=S;G.sens=S.sens;
  mouse.adsToggle=S.adsm===1;if(!mouse.adsToggle)mouse.ads=false;
  if(R)R.toneMappingExposure=S.bright;
- setVolume(S.sfx);
+ setVolume(S.sfx);setAmbience(S.amb);
 }
 
 /* the rows of the panel */
@@ -43,10 +43,14 @@ const ROWS=[
  {k:'fov',t:'視角',type:'range',min:60,max:100,step:1,fmt:v=>v+'°'},
  {k:'recoil',t:'後座力',type:'range',min:0,max:2,step:.1,fmt:v=>v.toFixed(1)+'x',note:'開槍時畫面上跳的幅度'},
  {k:'shake',t:'畫面震動',type:'check',note:'被打中時畫面晃動'},
+ {k:'radar',t:'雷達',type:'check'},
+ {k:'gog',t:'護目鏡沾漆',type:'check',note:'被打中時畫面邊緣沾到漆'},
+ {k:'fps',t:'顯示幀數',type:'check'},
  {k:'lobg',t:'大廳背景',type:'seg',opts:[[0,'準備室'],[1,'球場入口']]},
  {k:'fs',t:'全螢幕',type:'fs'},
  {h:'聲音'},
  {k:'sfx',t:'音效',type:'range',min:0,max:1,step:.05,fmt:v=>Math.round(v*100)+'%'},
+ {k:'amb',t:'環境音',type:'range',min:0,max:1,step:.05,fmt:v=>Math.round(v*100)+'%'},
  {h:'關於'},
  {type:'about'}
 ];

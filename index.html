@@ -8,15 +8,22 @@
 <link rel="preload" as="image" href="assets/ui/kv_land.webp" media="(orientation:landscape)">
 <link rel="preload" as="image" href="assets/ui/kv_port.webp" media="(orientation:portrait)">
 <meta name="claude:search" content="A first-person 3D paintball game in an indoor arena with inflatable bunkers, playable on computers and phones (joystick and touch buttons you can move). Play online with classmates in a room with a 4-letter code, or against computer players. Pick a mode from picture cards (elimination, capture the flag, arcade, giant 10v1), try the training range or the story, buy markers and armour in the shop, and tune many settings. Reload by pouring a pod of paintballs into the hopper.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="ui.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="hud" hidden>
- <div id="score"><span class="r">紅隊 <b id="sr">0</b></span><span id="clock">3:00</span><span class="b"><b id="sb">0</b> 藍隊</span></div>
+ <div id="gog" aria-hidden="true"></div>
+ <canvas id="radar" width="300" height="300" hidden aria-label="雷達"></canvas>
+ <div id="score"><span class="r"><i id="pr" class="pips"></i><b id="sr">0</b></span><span id="clock">3:00</span><span class="b"><b id="sb">0</b><i id="pb" class="pips"></i></span></div>
  <div id="minfo"></div>
  <div id="tags"></div>
+ <div id="pings"></div>
+ <div id="hdir" aria-hidden="true"></div>
  <div id="kill" hidden></div>
  <div id="scope" hidden><svg viewBox="-100 -100 200 200" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
   <g class="rt"><path d="M-96 0H-8M8 0H96M0 -96V-8M0 8V96"/><path class="thk" d="M-96 0H-52M52 0H96M0 52V96"/>
@@ -26,8 +33,11 @@
  <div id="hitm"></div>
  <div id="feed"></div>
  <div id="msg"></div>
- <div id="hp"><span>HP</span><div><i id="hpbar"></i></div><p id="hpl"></p></div>
- <div id="ammo"><b id="am">75</b><small>/ <span id="amx">75</span></small><p id="pods" hidden></p></div>
+ <div id="bigm"></div>
+ <div id="goal"></div>
+ <div id="sbd" hidden></div>
+ <div id="hp"><svg class="hic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500C5.500 15.700 3 12.500 3 9a4.800 4.800 0 0 1 9-2.300A4.800 4.800 0 0 1 21 9c0 3.500-2.500 6.700-9 11.500z"/></svg><b id="hpn">100</b><div><i id="hpbar"></i></div><p id="hpl"></p></div>
+ <div id="ammo"><span id="gunn"></span><div class="amr"><b id="am">75</b><small>/<span id="amx">75</span></small></div><div class="amb"><i id="ambar"></i></div><p id="pods" hidden></p></div>
  <div id="fps"></div>
  <div id="dmg"></div>
  <div id="tutp" hidden><div class="tp-k" id="tpK"></div><b id="tpT"></b><p id="tpP"></p><div class="tp-n" id="tpN"></div><div class="tp-x">N 跳過這一關 · Esc 暫停</div></div>
@@ -49,7 +59,7 @@
   <button id="navTitle"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg>稱號</button>
   <button id="navTut"><i id="tutNew" class="nb" hidden>推薦</i><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg>新手教學</button>
  </nav>
- <div class="lb-keys">WASD 移動 · 滑鼠瞄準 · 左鍵射擊 · 右鍵瞄準 · C 蹲下 · 空白鍵 跳 · Shift 滑鏟 · R 換彈 · Esc 暫停</div>
+ <div class="lb-keys">WASD 移動 · 滑鼠瞄準 · 左鍵射擊 · 右鍵瞄準 · C 蹲下 · 空白鍵 跳 · Shift 滑鏟 · R 換彈 · Z 標記 · Tab 計分板 · Esc 暫停</div>
  <div class="lb-bar"><button id="modeCur" class="mcur" aria-label="選擇模式"></button><button id="play" class="lb-go"><span>▶</span>開戰</button></div>
 </div>
 

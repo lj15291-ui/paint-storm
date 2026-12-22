@@ -68,6 +68,7 @@ function paint(){
  $('pinfo').textContent=m.info+(G.mode==='giant'?(G.side==='giant'?' 你當巨人。':' 你是 10 人隊的一員。'):'');
  const c=$('modeCur');c.className='mcur mc-'+m.art;c.innerHTML=modeCard({...m,tag:m.tag+' · '+DIFFS[G.diff].name})+'<i class="chev">⌄</i>';
 }
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let toastT=0;
 export function toast(t,ms=2200){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,ms);}
 
@@ -173,7 +174,8 @@ export function showResult(r,ex={}){
  $('resWhy').textContent=r.why;
  const sc=r.mode==='elim'||r.mode==='ctf'?`回合 ${r.score[0]} : ${r.score[1]}`:r.mode==='arcade'?`淘汰 ${r.score[0]} : ${r.score[1]}`:'';
  $('resS').innerHTML=(sc?`<div class="res-sc"><b class="r">紅隊</b> ${sc} <b class="b">藍隊</b></div>`:'')+
-  `<div class="res-st"><span><b>${r.stats.elims}</b>淘汰</span><span><b>${r.stats.hits}</b>命中</span>${r.mode==='ctf'?`<span><b>${r.stats.caps}</b>奪旗</span>`:''}</div>`;
+  `<div class="res-st"><span><b>${r.stats.elims}</b>淘汰</span><span><b>${r.stats.heads|0}</b>爆頭</span><span><b>${r.stats.shots?Math.min(100,Math.round(100*r.stats.hits/r.stats.shots)):0}%</b>命中率</span>${r.mode==='ctf'?`<span><b>${r.stats.caps}</b>奪旗</span>`:`<span><b>${r.stats.far?Math.round(r.stats.far)+'m':'–'}</b>最遠淘汰</span>`}</div>`+
+  (r.mvp?`<div class="res-mvp ${r.mvp.team?'b':'r'}"><em>MVP</em><b>${esc(r.mvp.name)}</b><span>${r.mvp.k} 淘汰${r.mvp.c?' · '+r.mvp.c+' 奪旗':''}</span></div>`:'');
  /* coins: the match, plus a story chapter's stars */
  const rows=(ex.coins?ex.coins.rows:[]).slice();if(ex.story&&ex.story.gain)rows.push([`故事獎勵 ${'★'.repeat(ex.story.stars)}`,ex.story.gain]);
  const tot=rows.reduce((a,b)=>a+b[1],0);
