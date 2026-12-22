@@ -122,7 +122,7 @@ export function startMatch(){tapped('ShiftLeft');tapped('ShiftRight');
  for(const b of [...POOL[0],...POOL[1],GIANT_BOT])if(b){b.inMatch=false;b.s.setVisible(false);}
  P.team=0;P.giant=false;P.scale=1;
  const list=[P],MI=M==='mis'?MISSION.cur:null;
- for(const b of [...POOL[0],...POOL[1],GIANT_BOT])if(b){if(b.name0){b.name=b.name0;b.name0=null;}b.mgun=null;b.rsp=0;b.dmgK=1;}
+ for(const b of [...POOL[0],...POOL[1],GIANT_BOT])if(b){if(b.name0){b.name=b.name0;b.name0=null;}b.mgun=null;b.rsp=0;b.dmgK=1;if(b.giant&&M!=='mis'&&b.s.wantArmor!=='ar_std'){b.s.setArmor('ar_std');b.s.setLook('none','none');}}
  const C=CUSTOM[M];
  if(C){C.setup(list,bot);}
  else if(MI)MI.setup(list,bot,giantBot);

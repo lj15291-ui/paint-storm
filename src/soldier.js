@@ -1502,7 +1502,7 @@ function armorPaint(AR,P,dir,mat,size,skel){
  const bone=mesh.skeleton.bones[bj];bone.updateMatrixWorld(true);dg.applyMatrix4(_arM.copy(bone.matrixWorld).invert());
  const d=new THREE.Mesh(dg,mat);d.userData.isDecal=true;d.renderOrder=2;d.frustumCulled=false;bone.add(d);return d;
 }
-const HAT=window.__HAT||{y:.128,z:-.012,rx:-.16,rz:.06,s:.97};
+const HAT=window.__HAT||{y:.114,z:-.012,rx:-.16,rz:.06,s:.97};
 export class Body{
  constructor(team,scene,H=1.8,field=false){
   const L=soldierLib();this.L=L;

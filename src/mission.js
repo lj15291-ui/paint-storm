@@ -54,7 +54,7 @@ function foe(list,bot,k,name,gun){const b=bot(1,k);b.name0=b.name;if(name)b.name
 function base(o){return Object.assign({time:240,goalText:'',rule:{},lives:3,used:0,
  setup(list,bot,giant){clear3d();M={};grp=new THREE.Group();E.scene.add(grp);this.used=0;this.cast(list,bot,giant);},
  start(){document.body.classList.add('mis');oK='';this.begin&&this.begin();},
- place(f){f.rsp=f.team===1?9:5;const p=this.at?this.at(f):null;if(p){const q=free(p[0],p[1]);f.x=q.x;f.z=q.z;if(p[2]!=null)f.yaw=p[2];}},
+ place(f){f.rsp=f.team===1?this.foeBack||9:5;const p=this.at?this.at(f):null;if(p){const q=free(p[0],p[1]);f.x=q.x;f.z=q.z;if(p[2]!=null)f.yaw=p[2];}},
  /* you come back while you have lives left; the computer players come back unless the mission says no */
  resp(f){if(f.isPlayer)return this.used<this.lives;return this.back?this.back(f):true;},
  step(dt){const P=G.player;
@@ -111,7 +111,7 @@ export const MISSIONS=[
  timeUp(){endMatch(M.sc[0]>M.sc[1]?0:1,'時間到');},
  stars(w){return [['先拿 3 分',w],['對手拿不到 2 分以上',w&&M.sc[1]<2],['一分都沒丟',w&&M.sc[1]===0]];}}),
 /* 4: the sled of paint moves while you stand by it */
-()=>base({time:210,lives:5,goalText:'護送雪橇到樹林另一頭',
+()=>base({time:210,lives:7,foeBack:12,goalText:'護送雪橇到樹林另一頭',
  cast(L,bot){ally(L,bot,0,'小楓','tact');ally(L,bot,1,'阿凱','rapid');for(let k=0;k<5;k++)foe(L,bot,k);},
  at(f){if(f.team===0)return [(f.slot-1)*3,26];const z=M.p?Math.max(-HZ+3,M.p.z-24):-20;return [rnd(-18,18),M.p&&M.p.z<-8?(Math.random()<.5?-26:M.p.z+22):z];},
  begin(){const pts=[[0,23.5],[1,19.4],[1.2,16],[4.7,13.6],[5.1,11.2],[1.2,8.2],[1.6,5],[4.7,2.4],[4.8,-1.4],[2.6,-4.4],[-1.1,-7.4],[1.2,-9.8],[2.9,-11.9],[1.2,-14.4],[-1.3,-16.4],[-1.2,-20],[0,-24.2]].map(p=>new THREE.Vector3(p[0],0,p[1]));M.cv=new THREE.CatmullRomCurve3(pts,false,'centripetal');M.len=M.cv.getLength();M.u=0;M.p={x:0,z:23.5};M.g=sled();grp.add(M.g);M.r=ring(0,0,5,0xffd23f);M.r.userData.b.visible=false;const e=M.cv.getPoint(1);M.e=e;ring(e.x,e.z,2,0x52e05a);
@@ -126,9 +126,9 @@ export const MISSIONS=[
   panel('護送雪橇 '+Math.round(M.u*100)+'%',(th?'<em>有對手擋路，先清掉！</em>':mine?'前進中 · 隊友越多越快':'站到雪橇旁邊它才會走')+' · '+this.left(),M.u,th?'bad':'');
   marks([{x:p.x,z:p.z,y:2.1,i:'♦',t:'雪橇',c:th?'r':'g'},{x:M.e.x,z:M.e.z,i:'⚑',t:'終點'}]);if(M.u>=1)this.win('補給送到了');},
  goal(f){const p=M.p||{x:0,z:20};if(f.team===0){if(f.ai.tgt&&hyp(f.x-p.x,f.z-p.z)<7)return null;return goTo(f,p.x+(f.slot%2?2:-2),p.z+1.4,14,1);}return goTo(f,p.x+Math.cos(f.slot*1.7)*3,p.z-2,9,1.4);},
- stars(w){return [['把雪橇送到終點',w],['剩下 30 秒以上',w&&G.time>=30],['被淘汰不超過 1 次',w&&this.used<=1]];}}),
+ stars(w){return [['把雪橇送到終點',w],['剩下 30 秒以上',w&&G.time>=30],['被淘汰不超過 2 次',w&&this.used<=2]];}}),
 /* 5: the lights are out: four power boxes, and they are looking for you */
-()=>base({time:300,lives:4,goalText:'停電了！修好 4 台配電箱',
+()=>base({time:300,lives:6,foeBack:14,goalText:'停電了！修好 4 台配電箱',
  cast(L,bot){for(let k=0;k<4;k++)foe(L,bot,k,'黑隼夜襲隊',['std','rapid','std','heavy'][k]);},
  at(f){return f.team===0?[0,26.5]:[[-15,-12],[15,-12],[-6,-20],[8,2]][f.slot%4];},
  begin(){M.it=[[-17,11],[17.5,3],[-16,-14],[12,-20]].map(([x,z])=>{const p=free(x,z),g=power();g.position.set(p.x,0,p.z);g.rotation.y=Math.atan2(-p.x,-p.z);grp.add(g);const r=ring(p.x,p.z,1.7,0xff5a3c);return {x:p.x,z:p.z,g,r,k:0,ok:false};});M.k=.1;dim(E.renderer,.1);
@@ -143,13 +143,13 @@ export const MISSIONS=[
  goal(f){if(f.ai.tgt||f.ai.mem)return null;const L=M.it.filter(i=>!i.ok);if(!L.length)return null;const q=L[(f.slot+(f.ai.leg|0))%L.length];if(hyp(f.x-q.x,f.z-q.z)<5){f.ai.legT=(f.ai.legT||0)+.016;if(f.ai.legT>4){f.ai.legT=0;f.ai.leg=(f.ai.leg|0)+1;}return null;}f.ai.adv={x:q.x,z:q.z};return null;},
  stars(w){return [['修好 4 台配電箱',w],['剩下 90 秒以上',w&&G.time>=90],['沒有被淘汰',w&&this.used===0]];}}),
 /* 6: the Titan: a shield that only drops when two power boxes are switched off, helpers, then a last rage */
-()=>base({time:360,lives:5,goalText:'打倒泰坦！',
+()=>base({time:360,lives:8,goalText:'打倒泰坦！',
  cast(L,bot,giant){ally(L,bot,0,'小楓','tact');ally(L,bot,1,'阿凱','rapid');ally(L,bot,2,'夜梟','snp');const t=giant();t.name0=t.name;t.name='泰坦';t.s.setArmor('ar_heavy');t.s.setLook('s13','none');L.push(t);M.t=t;for(let k=0;k<3;k++)foe(L,bot,k);},
  at(f){if(f.giant)return [0,-20];return f.team===0?[(f.slot-1.5)*4,25.5]:[(f.slot-2)*8,-25];},
  place(f){f.rsp=6;const p=this.at(f),q=free(p[0],p[1]);f.x=q.x;f.z=q.z;if(f.giant){f.maxHp=f.hp=1500;f.rsp=1e9;}else if(f.team===1&&!(M.ph>0)){f.alive=false;f.rt=99;}},
- back(f){return f.team===0||!f.giant&&M.shield&&M.t.alive;},
+ back(f){return f.team===0;},
  begin(){M.ph=0;M.shield=false;M.it=[];M.dome=new THREE.Mesh(new THREE.SphereGeometry(1.9,28,18),new THREE.MeshBasicMaterial({color:new THREE.Color(0x3aa8ff).multiplyScalar(1.6),toneMapped:false,transparent:true,opacity:.22,depthWrite:false,blending:THREE.AdditiveBlending}));M.dome.visible=false;grp.add(M.dome);document.body.classList.add('boss');},
- up(){M.shield=true;M.t.dmgK=0;sfx.horn();msg('泰坦開了護盾！關掉兩台電源','#5cc0ff',3);const S=M.ph===1?[[-16,4],[16,4]]:[[-14,-12],[15,12]];M.it=S.map(([x,z])=>{const p=free(x,z),g=power();g.position.set(p.x,0,p.z);g.rotation.y=Math.atan2(-p.x,-p.z);grp.add(g);const r=ring(p.x,p.z,1.7,0x3aa8ff);return {x:p.x,z:p.z,g,r,k:0,ok:false};});for(const f of G.fighters)if(f.team===1&&!f.giant)spawn(f);},
+ up(){M.shield=true;M.t.dmgK=0;sfx.horn();msg('泰坦開了護盾！關掉兩台電源','#5cc0ff',3);const S=M.ph===1?[[-16,4],[16,4]]:[[-14,-12],[15,12]];M.it=S.map(([x,z])=>{const p=free(x,z),g=power();g.position.set(p.x,0,p.z);g.rotation.y=Math.atan2(-p.x,-p.z);grp.add(g);const r=ring(p.x,p.z,1.7,0x3aa8ff);return {x:p.x,z:p.z,g,r,k:0,ok:false};});{let n=0;for(const f of G.fighters)if(f.team===1&&!f.giant&&n++<M.ph+1)spawn(f);}},
  tick(dt,P){const t=M.t,h=Math.max(0,t.hp)/1500;if(!t.alive){this.win('泰坦倒下了');return;}
   if(!M.shield&&(M.ph===0&&h<=.68||M.ph===1&&h<=.34)){M.ph++;t.hp=1500*(M.ph===1?.68:.34);this.up();}
   M.dome.visible=M.shield;if(M.shield){M.dome.position.set(t.x,1.5,t.z);M.dome.material.opacity=.16+.07*Math.sin(performance.now()/160);
@@ -158,7 +158,7 @@ export const MISSIONS=[
    const c=L.find(i=>i.k>0&&hyp(P.x-i.x,P.z-i.z)<1.9);panel(c?'關閉電源中…':'關掉護盾電源 '+(M.it.length-L.length)+' / 2',c?'待在圈裡':'護盾開著時打不動泰坦 · '+this.left(),c?c.k:h,c?'':'shield');marks(L.map(i=>({x:i.x,z:i.z,y:1.9,i:'ϟ',t:'電源',c:'b'})));}
   else{panel('泰坦','大家一起集火 · 打頭盔傷害兩倍 · '+this.left(),h,'boss');marks([{x:t.x,z:t.z,y:3.3,i:'◎',t:'泰坦',c:'r'}]);}},
  goal(f){return null;},
- stars(w){return [['打倒泰坦',w],['剩下 120 秒以上',w&&G.time>=120],['被淘汰不超過 1 次',w&&this.used<=1]];}})
+ stars(w){return [['打倒泰坦',w],['剩下 120 秒以上',w&&G.time>=120],['被淘汰不超過 3 次',w&&this.used<=3]];}})
 ];
 export function setMission(i){MISSION.cur=MISSIONS[i]();return MISSION.cur;}
 export const missionState=()=>M;
