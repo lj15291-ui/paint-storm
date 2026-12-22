@@ -19,6 +19,8 @@ import {SAVE,persist,addCoins,gear,matchReward,MIGRATED,GUNS} from './meta.js';
 import {initShop,openShop,offerDaily} from './shop.js';
 import {initSeason,seasonReward} from './season.js';
 import {initStory,openStory,startChapter,storyOver} from './story.js';
+import {cineStep,cineOff} from './cine.js';
+import {missionOff} from './mission.js';
 import {initTutorial,leaveTutorial} from './tutorial.js';
 import {initSettings} from './settings.js';
 import {initTouch} from './touch.js';
@@ -87,14 +89,14 @@ loadAll((g,t)=>{$('lbar').style.width=(100*g/t).toFixed(1)+'%';$('ltxt').textCon
   const coins=matchReward(r),titles=checkPerm(r,{diff:G.diff,gun:gear().gun.id,side:G.side,team:G.player.team});lbSubmit(r);lobbyTitle();r.flakes=seasonReward(r);if(titles.length)sfx.title&&sfx.title();
   if(G.story)storyOver(r,info=>showResult(r,{coins,story:info,titles}));else showResult(r,{coins,titles});};
  initShop({toast,show:g=>setShowGun(g||gear().gun),look:(s,c)=>{const g=gear();setShowLook(s||g.skin,c||g.charm);},showArm:a=>setShowArmor((a||gear().arm).model),stand:setStandItem,shopping:setShopping,equip:applyGear});
- initStory({play:start});
+ initStory({play:start,useMap,hide:()=>{audioOn();surface(G.map==='arena'?'arena':'forest');ambience(G.map);hideLobby();for(const id of ['result','daily','net','shop','story','pick','settings','hud','pause'])if($(id))$(id).hidden=true;if(cam.view&&cam.view.enabled){cam.clearViewOffset();cam.updateProjectionMatrix();}},lobby:toLobby,renderer,scene,cam});
  initBoards({toast});loadShared();
  initSeason({equip:()=>{applyGear();lobbyTitle();},play:m=>{G.mode=m;try{localStorage.setItem('ps2_mode',m);}catch(e){}start();}});
  initTutorial(scene,{onMode:m=>{G.mode=m;try{localStorage.setItem('ps2_mode',m);}catch(e){}start();},onAgain:()=>{G.mode='tut';start();},onLobby:toLobby,
   onDone:()=>{if(SAVE.tut)return 0;SAVE.tut=1;persist();addCoins(100);return 100;}});
  $('navShop').onclick=openShop;$('coinBtn').onclick=openShop;$('navStory').onclick=openStory;
  $('navTut').onclick=()=>{G.mode='tut';start();};
- $('resNext').onclick=()=>{const i=G.story?G.story.i+1:0;$('result').hidden=true;toLobby();startChapter(i);};
+ $('resNext').onclick=()=>{const i=G.story?G.story.i+1:0;$('result').hidden=true;startChapter(i);};
  initNet({toast,toLobby,useMap,startUI:()=>{dressXmas(G.mode==='snow'&&G.map==='arena');uiPlay();toast('點一下畫面開始');}});
  applyGear();
  /* the lobby no longer draws the arena, so draw it once from both ends now, behind the loading screen: its textures are then
@@ -119,7 +121,8 @@ export async function useMap(id){
 const mapFor=()=>{if(G.mode==='tut')return 'arena';if(G.story)return MAPS[G.story.map]?G.story.map:'arena';const L=mapsFor(G.mode);return L.includes(G.mapPick)?G.mapPick:G.mapPick==='rnd'?L[Math.floor(Math.random()*L.length)]:G.mode==='snow'?'snow':'arena';};
 function start(){audioOn();const id=mapFor();if(hasMap(id)){useMap(id);startNow();}else useMap(id).then(startNow);}
 function startNow(){dressXmas(G.mode==='snow'&&G.map==='arena');G.friendly=false;G.lineup=null;try{const v=__W.video;if(v){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});}}catch(e){}
- G.gear=gear();startMatch();uiPlay();}
+ G.gear=gear();if(G.story&&G.story.gun){const q=GUNS.find(x=>x.id===G.story.gun);G.gear={...G.gear,gun:q};G.story.lent=1;loadModel(q.model).then(()=>{if(G.story&&G.gear.gun===q){G.player.arms.setGun(q.model,q.gripL);G.player.arms.setLook('none','none');}});}
+ startMatch();uiPlay();}
 /* into the match: lobby and menus away, HUD on */
 /* every button in the menus clicks */
 addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(!b||b.disabled||G.state==='play')return;audioOn();sfx.ui(b.id==='play'||b.id==='again'?'go':b.id==='dlyGo'?'coin':'tap');});
@@ -128,7 +131,7 @@ function uiPlay(){audioOn();surface(G.mode==='snow'||G.map!=='arena'?'forest':'a
 async function startNet(){if(!(await hostPrepare()))return;G.story=null;await useMap(mapFor());G.winAt=null;G.gear=gear();dressXmas(G.mode==='snow'&&G.map==='arena');startMatch();hostStarted();uiPlay();}
 function pause(){if(G.state!=='play')return;G.state='pause';showPause();}
 function resume(){hidePause();G.state='play';lock();}
-function toLobby(){try{document.exitPointerLock();}catch(e){}watchStop();ambience(null);if(G.net)matchDone();leaveTutorial();clearField();showLobby();$('tutNew').hidden=!!SAVE.tut;}
+function toLobby(){try{document.exitPointerLock();}catch(e){}cineOff();missionOff();if(G.story&&G.story.lent)setTimeout(applyGear,0);watchStop();ambience(null);if(G.net)matchDone();leaveTutorial();clearField();showLobby();$('tutNew').hidden=!!SAVE.tut;}
 /* the shop's choices: stats into the game; the marker model into your hands and the lobby soldier's (loaded on first use) */
 function applyGear(){const g=gear();G.gear=g;sendLoad();setShowArmor(g.arm.model);
  loadModel(g.gun.model).then(()=>{if(gear().gun.id!==g.gun.id)return;if(G.player&&G.player.arms){G.player.arms.setGun(g.gun.model,g.gun.gripL);G.player.arms.setLook(g.skin,g.charm);}setShowGun(g.gun);setShowLook(g.skin,g.charm);}).catch(e=>console.warn('gun',e));}
@@ -145,7 +148,7 @@ function adapt(dt){if(G.state!=='play'||dt<=0)return;if(dt>.2){fAcc=0;fN=0;retur
 let last=performance.now();
 function frame(now){
  const raw=(now-last)/1000,dt=Math.max(0,Math.min(.05,raw));last=now;
- try{if(G.state==='lobby')lobbyStep(dt,cam);else step(dt);}catch(e){showErr(e);G.state='error';}
+ try{if(G.state==='lobby')lobbyStep(dt,cam);else if(G.state==='cine')cineStep(dt,cam);else step(dt);}catch(e){showErr(e);G.state='error';}
  draw();
  adapt(raw);
  requestAnimationFrame(frame);

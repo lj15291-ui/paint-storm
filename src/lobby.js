@@ -30,13 +30,13 @@ let show=null,shown={x:-.25,z:HZ-1.7,yaw:0,vx:0,vz:0,cr:0,pitch:0,alive:true,aim
 
 let _cam=null;
 export function initLobby(scene,{onPlay,onResume,onLobby,onQuality,qname,shadows}){
- G.mode=store.get('ps2_mode','arcade');if(!MODES[G.mode]||G.mode==='snow'&&!season())G.mode='arcade';
+ G.mode=store.get('ps2_mode','arcade');if(!MODES[G.mode]||MODES[G.mode].hidden||G.mode==='snow'&&!season())G.mode='arcade';
  G.diff=+store.get('ps2_diff','1');if(!DIFFS[G.diff])G.diff=1;
  G.side=store.get('ps2_side','team')==='giant'?'giant':'team';
  show=new Body(0,scene);scene.add(show.root);show.setVisible(false);window.__show=show;
  buildStand(scene);initStage(scene,shown.x,shown.z,shadows);
  /* mode list in the picker */
- $('modes').innerHTML=Object.entries(MODES).filter(([k])=>k!=='snow'||season()).sort((a,b)=>(b[0]==='snow')-(a[0]==='snow')).map(([k,m])=>`<button data-m="${k}" class="mc mc-${m.art}">${modeCard(m)}</button>`).join('');
+ $('modes').innerHTML=Object.entries(MODES).filter(([k,m])=>!m.hidden&&(k!=='snow'||season())).sort((a,b)=>(b[0]==='snow')-(a[0]==='snow')).map(([k,m])=>`<button data-m="${k}" class="mc mc-${m.art}">${modeCard(m)}</button>`).join('');
  $('diff').innerHTML=DIFFS.map((d,i)=>`<button data-d="${i}">${d.name}</button>`).join('');
  for(const b of $('modes').children)b.onclick=()=>{G.mode=b.dataset.m;store.set('ps2_mode',G.mode);paint();};
  for(const b of $('diff').children)b.onclick=()=>{G.diff=+b.dataset.d;store.set('ps2_diff',G.diff);paint();};
@@ -89,7 +89,7 @@ export function showLobby(){
  G.state='lobby';
  /* a story chapter or the training range may have changed the rules: back to the player's own choice */
  G.story=null;G.winAt=null;
- G.mode=store.get('ps2_mode','arcade');if(!MODES[G.mode]||G.mode==='snow'&&!season())G.mode='arcade';
+ G.mode=store.get('ps2_mode','arcade');if(!MODES[G.mode]||MODES[G.mode].hidden||G.mode==='snow'&&!season())G.mode='arcade';
  G.diff=+store.get('ps2_diff','1');if(!DIFFS[G.diff])G.diff=1;
  for(const id of ['hud','pause','result','pick','settings','story','tend'])$(id).hidden=true;
  $('lobby').hidden=false;show.setVisible(true);spin=0;spinV=0;paint();seaBadge();
@@ -184,7 +184,7 @@ export function hidePause(){$('pause').hidden=true;}
 
 export function showResult(r,ex={}){
  const m=MODES[r.mode];
- $('resK').textContent=(ex.story?ex.story.title+' · ':'')+m.name+' · '+DIFFS[G.diff].name;
+ $('resK').textContent=(ex.story?ex.story.title+' · ':'')+(ex.story?'':m.name+' · ')+DIFFS[G.diff].name;
  const t=$('resT');t.textContent=r.win>0?'勝利':r.win<0?'落敗':'平手';t.className=r.win>0?'win':r.win<0?'lose':'';
  $('resWhy').textContent=r.why;
  const sc=r.mode==='elim'||r.mode==='ctf'||r.mode==='snow'?`回合 ${r.score[0]} : ${r.score[1]}`:r.mode==='arcade'?`淘汰 ${r.score[0]} : ${r.score[1]}`:'';
@@ -200,7 +200,7 @@ export function showResult(r,ex={}){
  if(r.learnN)$('resS').innerHTML+=`<div class="res-ai">電腦從這場學到了一些大家的打法（已經看過 ${r.learnN} 場）</div>`;
  if(r.flakes)$('resC').innerHTML+=`<div class="row2 flk"><span>聖誕季雪花</span><span><i class="fl"></i>+${r.flakes}</span></div>`;
  const st=ex.story;$('resStory').hidden=!st;
- if(st)$('resStory').innerHTML=r.win>0?`<div class="st">${'★'.repeat(st.stars)}${'☆'.repeat(2-st.stars)}</div>${st.stars<2?`淘汰 ${st.goal} 人以上可以拿第二顆星`:'兩顆星全拿！'}`:'再挑戰一次就能過關';
+ if(st)$('resStory').innerHTML=(r.win>0?`<div class="st">${'★'.repeat(st.stars)}${'☆'.repeat(3-st.stars)}</div>`:'')+`<ul class="goals">${(r.mis||[]).map(([t,ok])=>`<li class="${ok?'ok':''}">${ok?'✓':'○'} ${t}</li>`).join('')}</ul>`;
  $('resNext').hidden=!(st&&st.next!=null);$('again').textContent=st?(r.win>0?'再挑戰':'再試一次'):'再來一局';
  $('hud').hidden=true;$('result').hidden=false;
 }

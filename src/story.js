@@ -1,63 +1,111 @@
-/* 故事模式 from the old version: three chapters of the club season. Each chapter is a match with set rules, a talk before it
-   and after it; a win unlocks the next chapter, enough eliminations earn the second star; stars pay coins the first time. */
+/* 故事模式《冬季盃》: six chapters. Every chapter opens and closes with a cutscene played by the real soldiers in the real fields
+   (cine.js) and in between is a mission with a goal of its own (mission.js). Three stars each; the first time a star is won
+   it pays coins. */
 import {G} from './game.js';
 import {SAVE,persist,addCoins} from './meta.js';
+import {playCine,initCine,cineOff,cineEnv} from './cine.js';
+import {initMissions,setMission,missionOff} from './mission.js';
 
 const $=id=>document.getElementById(id);
-const WHO={fe:{n:'小楓',r:'社長',c:'#ff5c8a'},co:{n:'教練',r:'漆彈社',c:'#f2b705'},kai:{n:'阿凱',r:'社內第二強',c:'#3fa9ff'},me:{n:'我',r:'新社員',c:'#e8ecf4'}};
+/* someone at (x,z) turned toward (tx,tz) */
+const A=(x,z,tx,tz,e)=>[x,z,Math.atan2(-(tx-x),-(tz-z)),e];
+const S=()=>SAVE.st2||(SAVE.st2={c:0,s:[]});
+const TEAM=(o={})=>({me:A(.9,8.4,-.4,5),fe:A(0,5.3,.6,8.4),co:A(-1.7,5.2,.6,8.4),kai:A(1.9,5.6,.6,8.4),...o});
 export const CHAP=[
-{t:'第一章　入社測試',d:'淘汰賽 · 新手難度 · 先贏 2 回合',m:'elim',df:0,wr:2,rw:100,goal:2,
- pre:[['fe','你就是新來的？歡迎加入漆彈社！我是社長小楓。'],['fe','社團有個傳統：新人要跟新生組打一場入社測試。規則很簡單，先贏 2 回合就過關。'],['co','先戴好面罩再上場。漆彈是運動，安全第一，別亂衝，看清楚再動。'],['me','（深呼吸……面罩戴好、槍檢查好，上場！）']],
- win:[['fe','漂亮！掩體用得很穩，你過關了！'],['co','記住這種感覺：不是靠蠻力，是靠判斷。'],['kai','哼，新人運氣不錯。下次練習賽，我們來比奪旗。']],
- lose:[['fe','沒關係，每個人第一次都會緊張。'],['co','想想剛才是在哪裡被打到的，再來一次。']]},
-{t:'第二章　社內奪旗賽',d:'奪旗賽 · 標準難度 · 先贏 3 回合',m:'ctf',df:1,wr:3,rw:150,goal:3,
- pre:[['kai','我是阿凱，社內第二強。聽說你贏了入社測試？'],['kai','敢不敢跟我們比奪旗？輸的人要請大家喝飲料。'],['fe','奪旗的重點是分工：一個人去搶旗，其他人掩護，不要全部擠在一起。'],['me','好，我們來。']],
- win:[['kai','……好吧，你贏了。飲料我請。'],['fe','你看，大家一起打的時候，比一個人強多了。'],['co','下個月有校際盃，我想讓你們這組上場。']],
- lose:[['kai','哈！飲料就拜託你了。'],['fe','別氣餒，溝通和分工才是關鍵，再試一次。']]},
-{t:'第三章　校際盃決賽',d:'淘汰賽 · 地獄難度 · 先贏 3 回合',m:'elim',df:2,wr:3,rw:300,goal:3,
- pre:[['co','決賽對手是去年的冠軍，每個人都很強。'],['kai','我們社團的名聲，就靠這場了。'],['fe','別怕，我們練了一整個學期。一起打。'],['me','我們可以的。']],
- win:[['fe','我們是冠軍！！！'],['kai','我服了你。以後我也要跟你練。'],['co','比賽會結束，但你們學到的：練習、溝通、信任隊友，這些會跟你一輩子。'],['me','（這個學期，我找到了一群很棒的夥伴。）']],
- lose:[['co','差一點。冠軍也是從輸球開始的。'],['fe','休息一下，我們再來一次。']]}];
+{n:'第一章',t:'黑色羽毛',d:'在樹林裡找回 4 箱補給',k:'搜索',map:'forest',df:0,rw:100,
+ pre:[{t:4.2,c:[-5.4,5.6,27.4],to:[-1.8,3,21.6],l:[1.6,1.6,9],f:50,a:{me:A(3.4,23,1,15,{mv:[2.6,15.4,1.9]})}},
+  {c:[2.5,1.95,11.6],to:[2.2,1.85,11],l:[-.5,1.35,5.2],f:38,a:TEAM({kai:undefined}),s:['fe','你就是新社員吧？歡迎加入漆彈社！我是社長，小楓。']},
+  {c:[-.2,1.6,8],to:[-.5,1.6,7.6],l:[-1.7,1.42,5.2],f:36,a:TEAM({kai:undefined}),s:['co','我們好幾年沒拿過冬季盃了。今年再輸，漆彈館就要被收走。']},
+  {c:[-3.6,1.7,9.4],l:[1.5,1.3,6],f:46,a:TEAM({kai:A(9.4,4.6,2,5.6,{mv:[2.1,5.7,5.4],turn:Math.PI-.3})}),s:['kai','不好了！放在林子裡的補給，被人丟得到處都是！']},
+  {c:[.95,1.62,7.5],to:[.75,1.6,7.2],l:[0,1.45,5.3],f:34,a:TEAM(),s:['fe','是黑隼隊……連練習都不讓我們好好練。新人，會用漆彈槍吧？']},
+  {c:[-.9,1.15,5.7],to:[-.6,1.2,6.1],l:[1,1.4,8.6],f:40,a:TEAM({me:A(.9,8.4,.2,4,{aim:1}),fe:A(2.3,8.2,1,3)}),s:['fe','跟我來！找到四箱補給，再回小木屋集合。']}],
+ win:[{c:[3.2,1.9,10.6],to:[2.4,1.8,10],l:[-.4,1.3,5.4],f:40,a:TEAM(),s:['co','四箱都在，一顆漆彈都沒少。做得好。']},
+  {c:[.95,1.62,7.5],to:[.8,1.6,7.2],l:[0,1.45,5.3],f:32,a:TEAM(),s:['fe','等等，箱子上插著這個……一根黑色的羽毛。']},
+  {t:3,c:[4.4,1.2,-9.6],to:[4.9,1.25,-10.2],l:[7.4,1.5,-13.2],f:40,a:{owl:A(7.4,-13.2,0,0,{aim:1}),f1:A(8.9,-13.8,0,0)},s:['owl','找到了。他們的小木屋，就在這裡。'],fx:'horn'}],
+ lose:'補給還散在林子裡。先聽聲音、再探頭，再試一次！'},
+{n:'第二章',t:'守住小木屋',d:'擋下黑隼隊的 3 波進攻',k:'防守',map:'forest',df:1,rw:120,
+ pre:[{t:3.8,c:[-11,5.5,12],to:[-6,3,9.5],l:[0,1.7,0],f:48,a:{co:A(-.8,4.6,2,9),fe:A(1.2,4.8,-.8,4.6),me:A(2.6,6,-.8,4.6),kai:A(-3.4,4.4,-8,-3)}},
+  {c:[1.4,1.65,7.2],to:[1.1,1.62,6.9],l:[-.8,1.42,4.6],f:36,a:{co:A(-.8,4.6,1.4,7.2),fe:A(-2.2,4.4,1,7),me:A(2.4,5.6,-.8,4.6)},s:['co','屋裡放著我們的冠軍獎盃。沒有它，連冬季盃決賽都不能報名。']},
+  {c:[4.7,1.9,-1.2],to:[4.5,1.8,-1.9],l:[-2,1,-13],f:50,a:{kai:A(3.3,-4.2,-3,-14,{aim:1}),f1:A(-7,-20,0,0,{mv:[-4,-13,5]}),f2:A(-1,-22,0,0,{mv:[-1,-15,5]}),f3:A(4,-21,0,0,{mv:[1.5,-14,5]})},s:['kai','有人來了！不只一個！']},
+  {c:[.2,1.2,8.3],to:[.1,1.3,7.6],l:[.3,1.45,4.8],f:42,a:{fe:A(.2,4.8,.2,8,{aim:0}),me:A(1.7,5,.6,9,{aim:1}),co:A(-1.4,4.9,-.4,9,{aim:1})},s:['fe','大家圍住小木屋！千萬不要讓他們站進圈裡！']}],
+ win:[{c:[-6.2,1.7,-7.6],to:[-6.6,1.7,-8.4],l:[-1,1.2,-13],f:46,a:{f1:A(-2,-11,0,0,{mv:[-5,-22,5.2]}),f2:A(1,-12,0,0,{mv:[1,-23,5.2]})},s:['f1','撤退！撤退！隊長，他們比想像中難纏！']},
+  {c:[-2.6,1.75,-4.2],to:[-2.2,1.7,-4.7],l:[1,1.4,-9.4],f:40,a:{owl:A(1,-9.6,0,-5),me:A(-.6,-5.6,1,-9.6),fe:A(-2,-3.6,1,-9.6)},s:['owl','你就是那個新人？有意思。']},
+  {c:[.3,1.55,-7.4],to:[.5,1.55,-7.7],l:[1,1.52,-9.6],f:32,a:{owl:A(1,-9.6,0,-6)},s:['owl','明天，一對一。你贏了，我就告訴你我們老闆的計畫。']},
+  {c:[.6,1.6,-6.4],to:[.9,1.6,-6.2],l:[2.6,1.45,-4],f:34,a:{kai:A(2.7,-3.8,1,-9),me:A(-.6,-5.6,2.7,-3.8)},s:['kai','……姐？']}],
+ lose:'他們人多，不要離小木屋太遠。圈圈變紅就趕快回去！'},
+{n:'第三章',t:'夜梟的約定',d:'狙擊決鬥，一發定勝負',k:'決鬥',map:'forest',df:1,rw:140,gun:'snp',
+ pre:[{t:4,c:[7.5,3.4,27.2],to:[5.4,2.2,27.2],l:[.6,1.3,22],f:44,a:{me:A(-1.6,24.6,2.2,20.4),owl:A(2.4,20,-1.6,24.6),kai:A(-3.2,25.6,2,20),fe:A(-4.4,24.6,2,20)}},
+  {c:[.7,1.6,22.3],to:[.9,1.6,22],l:[2.4,1.48,20],f:32,a:{owl:A(2.4,20,-.4,23.5)},s:['owl','規則很簡單。一發定勝負，先拿三分的人贏。']},
+  {c:[-1.3,1.6,23.6],to:[-1.6,1.6,23.7],l:[-3.2,1.45,25.6],f:34,a:{me:A(-1.6,24.8,2,20),kai:A(-3.2,25.6,-1.4,23.4),fe:A(-4.6,25,-1,23)},s:['kai','小心，她是我姐。以前，她是我們社團最準的人。']},
+  {c:[-3.4,1.7,26.4],to:[-3,1.65,26.1],l:[2,1.35,20.4],f:38,a:{me:A(-1.6,24.4,2.2,20.4,{aim:1}),owl:A(2.4,20,-1.6,24.6)},s:['owl','這把狙擊槍借你。別說我欺負新人。']},
+  {c:[-2.7,1.55,22.6],to:[-2.4,1.55,22.8],l:[-1.6,1.45,24.6],f:36,a:{me:A(-1.6,24.6,-1,18,{aim:1}),fe:A(-3.4,25.4,-1.6,22)},s:['fe','開完一槍就換位置！她一定記得你在哪裡！']}],
+ win:[{c:[.6,1.6,21.9],to:[.9,1.6,21.7],l:[2.4,1.42,20],f:34,a:{owl:A(2.4,20,0,22.6)},s:['owl','……我輸了。好久沒有打得這麼開心了。']},
+  {c:[4.6,1.7,24],to:[4.2,1.7,23.6],l:[.6,1.4,21.4],f:38,a:{owl:A(2.2,20.2,.2,22.4),kai:A(.2,22.4,2.2,20.2),me:A(-1.4,24,2,20)},s:['kai','姐，回來吧。那年決賽，教練不是不要你。']},
+  {c:[1.4,1.62,21.2],to:[1.2,1.62,21.3],l:[-.9,1.45,22.9],f:34,a:{co:A(-1,23,2,20.2),kai:A(.4,23.8,2.2,20.2)},s:['co','你那天燒到三十九度，還說自己沒事。我怎麼可能讓你上場？']},
+  {c:[.9,1.58,21.6],to:[1.1,1.58,21.4],l:[2.4,1.48,20],f:30,a:{owl:A(2.4,20,-.4,22.6)},s:['owl','……怎麼現在才說。聽好，金老闆要的是漆彈館那塊地。他下一步，會攔你們的補給車。']}],
+ lose:'她很準，但是開完槍也要時間。看到她開槍，馬上探頭還擊！'},
+{n:'第四章',t:'平安夜快遞',d:'護送雪橇穿過雪林',k:'護送',map:'snow',df:1,rw:160,
+ pre:[{t:4.6,c:[16,9,30],to:[8,5,25],l:[0,2.2,6],f:52,a:{me:A(-1,22.4,0,0),fe:A(.8,21.6,0,0),kai:A(2.4,22.8,0,0),co:A(-2.6,23.4,0,0)}},
+  {c:[.4,1.65,20.2],to:[.1,1.6,20.4],l:[-2.4,1.42,23.2],f:36,a:{co:A(-2.6,23.4,.4,20.4),me:A(-.8,23.6,-2.6,23.4)},s:['co','卡車卡在雪裡，動不了。明天決賽要用的漆彈，全都在車上。']},
+  {c:[-1.3,1.6,19.8],to:[-1,1.6,20],l:[.8,1.45,21.8],f:36,a:{fe:A(.8,21.8,-1.2,20),kai:A(2.3,22.6,-1,20)},s:['fe','那就用雪橇推過去！穿過這片樹林就到了。']},
+  {c:[4.6,1.55,20.7],to:[4.3,1.55,21],l:[2.4,1.45,22.7],f:36,a:{kai:A(2.4,22.8,4.4,20.8),fe:A(.8,21.8,2.4,22.8)},s:['kai','平安夜還要送快遞……好啦，我來開路！']},
+  {c:[8.3,1.35,-9.4],to:[8.7,1.4,-9.9],l:[11,1.3,-12.9],f:44,a:{f1:A(10.9,-12.6,7,-6,{aim:1}),f2:A(12.6,-12.8,8,-6,{cr:1,aim:1}),f3:A(9.7,-14,8,-6)},s:['f1','老闆說了，一顆漆彈都不能讓他們送到。'],fx:'horn'}],
+ win:[{c:[4.4,2,-20.4],to:[3.6,1.9,-21],l:[0,1.4,-25],f:42,a:{fe:A(.4,-25,3,-21),me:A(-1.1,-24.4,3,-21),kai:A(1.9,-25.4,3,-21),co:A(-2.4,-25.6,3,-21)},s:['fe','到了！全部都到了！']},
+  {t:4,c:[3.6,1.7,-20.5],to:[4.6,2.2,-19.5],l:[0,2,-28],lt:[0,5.2,-33],f:50,a:{fe:A(.4,-25,0,-34),me:A(-1.1,-24.4,0,-34),kai:A(1.9,-25.4,0,-34),co:A(-2.6,-25.4,0,-34)},s:['co','聖誕快樂，孩子們。']},
+  {c:[-4.2,1.6,-21.4],to:[-4.5,1.6,-21.7],l:[-6.6,1.45,-23.6],f:36,a:{owl:A(-6.7,-23.7,-4,-21)},s:['owl','先別高興。今天晚上，他們會切斷漆彈館的電。']}],
+ lose:'要站在雪橇旁邊它才會走。先清掉前面的人，再往前推！'},
+{n:'第五章',t:'停電的漆彈館',d:'在黑暗裡修好 4 台配電箱',k:'潛入',map:'arena',df:1,rw:180,
+ pre:[{t:4.4,dark:.11,o:[3.4,2],c:[5,3.4,27.6],to:[2.6,2.2,27.2],l:[0,1.2,14],f:54,a:{me:A(0,24.2,0,0,{mv:[0,22.4,1.3]})}},
+  {dark:.2,o:[3.4,2],c:[1.6,1.7,20.4],to:[1.3,1.65,20.7],l:[0,1.45,22.8],f:36,a:{me:A(0,22.8,1,19)},s:['owl','（耳機）電被切了。早上安全檢查沒過，決賽就會取消。']},
+  {dark:.2,o:[3.4,2],c:[-1.6,1.65,20.8],to:[-1.3,1.6,21],l:[0,1.45,22.8],f:34,a:{me:A(0,22.8,-1,19)},s:['fe','（耳機）門被鎖住了，我們進不去！裡面只剩你一個人！']},
+  {dark:.13,o:[3.4,0],c:[3.4,1.3,-20.6],to:[2.8,1.3,-21],l:[0,1.4,-24.6],f:44,a:{f1:A(-.4,-24.6,2,-15,{aim:1}),f2:A(1.4,-25.2,2,-15),f3:A(-2.2,-25.4,-4,-15)},s:['f1','有人進來了。找到他。'],fx:'horn'},
+  {dark:.2,o:[3.4,2],c:[.9,1.55,21],to:[.7,1.55,21.3],l:[0,1.5,22.8],f:32,a:{me:A(0,22.8,.6,18,{aim:1})},s:['me','（戴好頭燈……四台配電箱。上吧。）']}],
+ win:[{t:3.4,dark:.15,darkTo:1,o:[3.4,2],c:[0,6.5,27.5],to:[0,8,27.8],l:[0,1,0],f:60,a:{me:A(0,20,0,0)}},
+  {o:[3.4,2],c:[3,1.8,20],to:[2.6,1.7,20.3],l:[0,1.4,23.4],f:40,a:{me:A(0,22.6,.8,24.6),fe:A(6,25.6,.8,24.4,{mv:[1,24.4,5],turn:.4}),kai:A(-6,25.8,-1,24.6,{mv:[-1.3,24.6,5],turn:-.5})},s:['fe','亮了！你一個人就把電修好了？！']},
+  {o:[3.4,2],c:[-2.6,2.2,20],to:[-2.9,2.4,19.4],l:[.4,2,24],f:46,a:{me:A(0,22.6,0,10),fe:A(1.4,23.8,0,10),kai:A(-1.4,24,0,10)},s:['bo','（廣播）很好……那就決賽見。讓你們看看，什麼叫做「泰坦」。'],fx:'horn'}],
+ lose:'看到紅色的眼睛先躲好。修理的時候背後最危險！'},
+{n:'第六章',t:'泰坦',d:'冬季盃決賽，打倒機動裝甲',k:'頭目戰',map:'arena',df:1,rw:300,
+ pre:[{t:4.4,o:[3.4,2],c:[14,7,20],to:[9,4,23],l:[0,1.5,22],f:52,a:{me:A(0,23,0,0),fe:A(-1.7,23.6,0,0),kai:A(1.7,23.6,0,0),co:A(-3.4,25.2,0,0)}},
+  {o:[3.4,0],c:[1.9,.8,-17.8],to:[1.5,1,-18.8],l:[0,2,-24],f:48,a:{ti:A(0,-25.6,1,-16,{mv:[0,-23.2,1.1]}),f1:A(-2.6,-25.4,0,-10),f2:A(2.8,-25,0,-10)},s:['bo','這是我花三千萬做的機動裝甲。你們拿什麼贏？'],fx:'horn'},
+  {o:[3.4,2],c:[-1.7,1.6,21],to:[-1.4,1.6,21.2],l:[1.2,1.45,23.8],f:38,a:{me:A(0,23.4,0,10),ow2:A(6,25.6,1.6,23.6,{mv:[1.7,23.8,2.6],turn:.4})},s:['ow2','算我一個。今天，我站這邊。']},
+  {o:[3.4,2],c:[-3.5,1.6,21.4],to:[-3.2,1.6,21.6],l:[-1.7,1.45,23.6],f:34,a:{fe:A(-1.7,23.6,-3,21),me:A(0,23.4,0,10),kai:A(-3.4,25,-3,21)},s:['fe','有護盾就去關電源，沒護盾就一起集火。漆彈社——']},
+  {t:2.6,o:[3.4,2],c:[0,1.1,18.6],to:[0,1.3,19.8],l:[0,1.5,23.6],f:50,a:{me:A(0,23.2,0,10,{aim:1}),fe:A(-1.8,23.6,0,10,{aim:1}),kai:A(1.8,23.6,0,10,{aim:1}),ow2:A(3.4,24.2,0,10,{aim:1}),co:A(-3.4,24.2,0,10,{aim:1})},s:['kai','上！！'],fx:'horn'}],
+ win:[{t:3.6,o:[3.4,2],c:[4.6,2.4,20],to:[2.6,3.2,18.6],l:[0,.7,23.4],f:46,a:{ti:A(0,23.6,2,18,{down:1}),me:A(-2.2,21.8,0,23.6),fe:A(2.2,24.6,0,23.6)}},
+  {o:[3.4,2],c:[.8,1.5,20.6],to:[.6,1.55,20.9],l:[0,1.45,23],f:44,a:{fe:A(0,23,.6,20),me:A(-1.5,23.4,.4,20),kai:A(1.6,23.4,.4,20),ow2:A(3,24,.6,20)},s:['fe','我們贏了……我們是冠軍！！！'],fx:'win'},
+  {o:[3.4,2],c:[-1.5,1.6,21],to:[-1.7,1.6,21.2],l:[-3.3,1.45,23.6],f:34,a:{co:A(-3.3,23.6,-1.4,20.8),fe:A(-4.8,24.4,-3.3,23.6)},s:['co','漆彈館留下來了。不是因為獎盃，是因為你們。']},
+  {o:[3.4,2],c:[1.1,1.6,21],to:[1.3,1.6,21.2],l:[2.8,1.42,23.8],f:38,a:{ow2:A(3.2,23.8,1.8,23.2),kai:A(1.8,23.2,3.2,23.8)},s:['ow2','下學期……我可以回來練習嗎？']},
+  {o:[3.4,2],c:[3.6,1.6,21.4],to:[3.4,1.6,21.6],l:[1.8,1.45,23.3],f:34,a:{ow2:A(3.2,23.8,1.8,23.2),kai:A(1.8,23.2,3.2,23.8)},s:['kai','你的櫃子，一直都沒有人用。']},
+  {o:[3.4,2],c:[.6,1.6,20.4],to:[.4,1.6,20.6],l:[-1.4,1.4,23.4],f:44,a:{fe:A(-.4,23.2,-2.4,23.4),co:A(-2.4,23.4,-.4,23.2),me:A(1,23.8,-2.4,23.4)},s:['fe','對了教練，下個月社團要辦什麼？']},
+  {o:[3.4,2],c:[-1,1.6,21],to:[-1.2,1.6,21.3],l:[-2.4,1.5,23.4],f:32,a:{co:A(-2.4,23.4,-1,21),fe:A(-.4,24.6,-2.4,23.4)},s:['co','我訂了一把……裝珍珠的漆彈槍。']},
+  {t:3.4,o:[3.4,2],c:[0,2.2,18.4],to:[0,3.4,16.6],l:[0,1.5,23.4],f:52,a:{fe:A(-.4,23.2,-2.4,23.4),co:A(-2.4,23.4,-.4,23.2),me:A(1,23.8,-2.4,23.4),kai:A(2.4,23.2,-2.4,23.4),ow2:A(3.8,24,-2.4,23.4)},s:['kai','裝什麼？！']}],
+ lose:'護盾開著的時候打不動它，先去關兩台電源。打頭盔傷害兩倍！'}];
 
-/* ---------- talk: one line at a time, typed out; click, Space or Enter to go on ---------- */
-let D=null;
-function line(){
- const [w,txt]=D.lines[D.i],p=WHO[w];
- $('dlgA').textContent=p.n.slice(0,1);$('dlgA').style.background=p.c;$('dlgN').innerHTML=`${p.n}<small>${p.r}</small>`;
- D.txt=txt;D.k=0;$('dlgT').textContent='';clearInterval(D.tm);
- D.tm=setInterval(()=>{D.k=Math.min(D.txt.length,D.k+1);$('dlgT').textContent=D.txt.slice(0,D.k);if(D.k>=D.txt.length)clearInterval(D.tm);},28);
-}
-function next(){if(!D)return;if(D.k<D.txt.length){D.k=D.txt.length;$('dlgT').textContent=D.txt;clearInterval(D.tm);return;}D.i++;if(D.i>=D.lines.length)end();else line();}
-function end(){if(!D)return;clearInterval(D.tm);const d=D.done;D=null;$('dlg').hidden=true;d&&d();}
-export function talk(lines,title,done){D={lines,i:0,done};$('dlgH').textContent=title||'';$('dlg').hidden=false;line();}
-addEventListener('keydown',e=>{if(!D)return;if(e.code==='Space'||e.code==='Enter'){e.preventDefault();next();}if(e.code==='Escape')end();});
-
-/* ---------- the chapter list ---------- */
 let H=null;
 export function initStory(h){
- H=h;
- $('dlg').addEventListener('click',e=>{if(e.target.id==='dlgSkip')end();else next();});
+ H=h;initCine();cineEnv(h.renderer);initMissions(h);
  $('storyX').onclick=()=>{$('story').hidden=true;};
 }
 export function openStory(){
- const el=$('storyL');
- el.innerHTML=CHAP.map((c,i)=>{const lk=i>SAVE.story.c,st=SAVE.story.s[i]||0;
-  return `<button class="chp${lk?' lock':''}" data-i="${i}"><span class="n">${i+1}</span><span class="t"><b>${lk?'🔒 ':''}${c.t}</b><small>${c.d}</small></span><span class="stars">${'★'.repeat(st)}${'☆'.repeat(2-st)}</span></button>`;}).join('');
- for(const b of el.children)b.onclick=()=>{if(b.classList.contains('lock'))return;startChapter(+b.dataset.i);};
- $('story').hidden=false;
+ const st=S(),tot=CHAP.reduce((a,_,i)=>a+(st.s[i]||0),0);$('stTot').textContent=`★ ${tot} / ${CHAP.length*3}`;
+ $('storyL').innerHTML=CHAP.map((c,i)=>{const lk=i>st.c,n=st.s[i]||0;
+  return `<button class="chc${lk?' lock':''}${i===st.c&&!n?' now':''}" data-i="${i}" ${lk?'aria-disabled="true"':''}><span class="im" style="background-image:url(assets/ui/st_${i+1}.webp)"></span><span class="kd">${c.k}</span><span class="tx"><small>${c.n}</small><b>${lk?'？？？':c.t}</b><em>${lk?'過了上一章就會解鎖':c.d}</em><span class="stars">${'★'.repeat(n)}<i>${'★'.repeat(3-n)}</i></span></span></button>`;}).join('');
+ for(const b of $('storyL').children)b.onclick=()=>{if(b.classList.contains('lock'))return;startChapter(+b.dataset.i);};
+ $('story').hidden=false;const el=$('storyL').children[Math.min(st.c,CHAP.length-1)];el&&el.scrollIntoView({block:'nearest',inline:'center'});
 }
-export function startChapter(i){
- const c=CHAP[i];$('story').hidden=true;
- G.story={i};G.mode=c.m;G.diff=c.df;G.winAt=c.wr;
- talk(c.pre,c.t,()=>H.play());
+/* the field first, then the opening scene, then straight into the mission */
+export async function startChapter(i){
+ const c=CHAP[i];$('story').hidden=true;missionOff();
+ G.story={i,map:c.map,gun:c.gun||null};G.mode='mis';G.diff=c.df;G.winAt=null;setMission(i);
+ await H.useMap(c.map);H.hide();
+ playCine(c.pre,{title:c.n,sub:c.t,done:()=>H.play()});
 }
-/* after a story match: stars and coins, the talk, then the result screen with the chapter buttons */
+/* after a mission: the closing scene (when won), then stars, coins and the result with the next chapter's button */
 export function storyOver(r,show){
- const i=G.story.i,c=CHAP[i],win=r.win>0;
- let stars=0,gain=0;
- if(win){stars=r.stats.elims>=c.goal?2:1;const was=SAVE.story.s[i]||0;
-  if(was<1)gain+=c.rw;if(stars>=2&&was<2)gain+=Math.round(c.rw/2);if(!gain)gain=Math.round(c.rw*.2);
-  SAVE.story.s[i]=Math.max(was,stars);if(SAVE.story.c<=i&&i<CHAP.length-1)SAVE.story.c=i+1;persist();if(gain)addCoins(gain);}
- const info={stars,gain,goal:c.goal,next:win&&i<CHAP.length-1?i+1:null,title:c.t};
- talk(win?c.win:c.lose,c.t,()=>show(info));
+ const i=G.story.i,c=CHAP[i],win=r.win>0,st=S();missionOff();
+ const got=win?(r.mis||[]).filter(q=>q[1]).length:0;let gain=0;
+ if(win){const was=st.s[i]||0;if(!was)gain+=c.rw;gain+=Math.max(0,got-Math.max(1,was))*50;if(!gain)gain=20;st.s[i]=Math.max(was,got);if(st.c<=i&&i<CHAP.length-1)st.c=i+1;persist();addCoins(gain);}
+ else r.why+=' · '+c.lose;
+ const info={stars:got,gain,next:win&&i<CHAP.length-1?i+1:null,title:c.n+'　'+c.t};
+ if(!win){show(info);return;}
+ H.hide();playCine(c.win,{done:()=>{G.state='over';show(info);}});
 }

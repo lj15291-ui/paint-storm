@@ -62,6 +62,8 @@ export const hasMap=id=>!!PLACE[id];
 export function addMap(id,p){PLACE[id]=p;}
 /* the outdoor maps are fetched and built the first time they are chosen */
 export async function loadMap(id,onProgress){if(PLACE[id])return true;const m=await import('./forest.js');await m.buildForest(SCN,QQ,onProgress);return !!PLACE[id];}
+/* the hall's lights: 1 = on, near 0 = the power is out (picture darkened, lamps and screens off) */
+export function dim(r,k){r.toneMappingExposure=k;const q=k>=.97?1:Math.max(0,k-.14)*.8;if(W.lamp)W.lamp.color.set(0xfff8ec).multiplyScalar(2.2*q+.012);if(W.scr)W.scr.color.setScalar(q+.01);}
 export {canvasTex};
 
 export function buildWorld(scene0,Q){
@@ -130,14 +132,14 @@ export function buildWorld(scene0,Q){
    for(let x=-X+1.5;x<X-1;x+=3){bar(x,H-1.15,z,.08,1.9,.08,0,(x/3|0)%2?.6:-.6);}}
   for(let x=-X+4;x<X;x+=8)bar(x,H-.35,0,.16,.16,2*Z,0,0);
   const im=new THREE.InstancedMesh(box,steel,inst.length);inst.forEach((m,i)=>im.setMatrixAt(i,m));scene.add(im);
-  const lp=new THREE.MeshBasicMaterial({color:new THREE.Color(0xfff8ec).multiplyScalar(2.2),toneMapped:false}),lg=new THREE.BoxGeometry(3.2,.1,1.1),pts=[];
+  const lp=new THREE.MeshBasicMaterial({color:new THREE.Color(0xfff8ec).multiplyScalar(2.2),toneMapped:false}),lg=new THREE.BoxGeometry(3.2,.1,1.1),pts=[];W.lamp=lp;
   for(let z=-Z+7;z<Z-3;z+=7)for(let x=-X+4.5;x<X-3;x+=(2*X-9)/5)pts.push([x,z]);
   const L=new THREE.InstancedMesh(lg,lp,pts.length);pts.forEach(([x,z],i)=>{const o=new THREE.Object3D();o.position.set(x,H-2.2,z);o.updateMatrix();L.setMatrixAt(i,o.matrix);});scene.add(L);}
 
  /* LED boards round the field (the user's board model) playing the PAINT STORM loop, nets above them on steel poles */
  {const BL=4,k=BL/1.0,vid=document.createElement('video');vid.src='assets/board.mp4';vid.muted=true;vid.loop=true;vid.playsInline=true;vid.setAttribute('playsinline','');vid.crossOrigin='anonymous';vid.preload='auto';
   W.video=vid;const vt=new THREE.VideoTexture(vid);vt.colorSpace=THREE.SRGBColorSpace;
-  const scrM=new THREE.MeshBasicMaterial({map:vt,toneMapped:false});
+  const scrM=new THREE.MeshBasicMaterial({map:vt,toneMapped:false});W.scr=scrM;
   const scrG=new THREE.PlaneGeometry(.94,.23);
   const place=(x,z,ry,len)=>{const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;const m=lodObject('bk_board',[0,14,36]);m.scale.set(k*len/BL,k,k);g.add(m);
    const s=new THREE.Mesh(scrG,scrM);s.position.set(0,.16*k,-.053*k);s.scale.set(k*len/BL,k,1);s.rotation.y=Math.PI;g.add(s);scene.add(g);};

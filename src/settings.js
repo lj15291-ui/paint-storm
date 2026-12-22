@@ -4,7 +4,7 @@ import {G} from './game.js';
 import {mouse} from './input.js';
 import {setVolume,setAmbience} from './sound.js';
 
-const KEY='ps2_set',VER='2.3',BUILD='2026-12-22';
+const KEY='ps2_set',VER='2.4',BUILD='2026-12-22';
 export const S={nick:'',sens:1,inv:false,adsm:0,assist:false,af:0,bright:1,fov:75,recoil:1,shake:true,sfx:.8,tbs:1,tbo:.85,tbl:{},touchInit:false,lobg:0,radar:true,gog:true,fps:false,amb:.7};
 const $=id=>document.getElementById(id);
 function load(){

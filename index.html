@@ -21,6 +21,8 @@
  <canvas id="radar" width="300" height="300" hidden aria-label="雷達"></canvas>
  <div id="score"><span class="r"><i id="pr" class="pips"></i><b id="sr">0</b></span><span id="clock">3:00</span><span class="b"><b id="sb">0</b><i id="pb" class="pips"></i></span></div>
  <div id="minfo"></div>
+ <div id="obj" hidden></div>
+ <div id="omk"></div>
  <div id="tags"></div>
  <div id="pings"></div>
  <div id="hdir" aria-hidden="true"></div>
@@ -115,18 +117,14 @@
  <div class="sh-hint">右邊的隊員會換上你選的裝備，拖曳可以轉他</div>
 </div>
 
-<div id="story" class="ov" hidden><div class="card wide">
- <div class="ban" style="background-image:url(assets/ui/mode_story.webp)"><span><small>故事模式</small><b>漆彈社的一學期</b></span></div>
- <div id="storyL" class="chps"></div>
- <p class="note">打贏就能解鎖下一章；淘汰人數達標再拿第二顆星。第一次拿到星星有金幣。</p>
+<div id="story" class="ov" hidden><div class="card wide stc">
+ <div class="ban" style="background-image:url(assets/ui/mode_story.webp)"><span><small>故事模式</small><b>冬季盃</b></span><em id="stTot"></em></div>
+ <div id="storyL" class="chs"></div>
  <button id="storyX" class="big alt">回大廳</button>
 </div></div>
 
-<div id="dlg" hidden>
- <div class="dlg-h" id="dlgH"></div>
- <div class="dlg-b"><div class="dlg-a" id="dlgA"></div><div class="dlg-t"><div class="dlg-n" id="dlgN"></div><p id="dlgT"></p></div></div>
- <div class="dlg-k">點一下或按空白鍵繼續<button id="dlgSkip">跳過 ▸▸</button></div>
-</div>
+<div id="cine" hidden><div id="cineF"></div><div class="cb top"></div><div id="cineG"></div><div id="cineT"></div>
+ <div class="cb bot"><div id="cineS"><b id="cineN"></b><small id="cineR"></small><p id="cineX"></p></div></div><span class="ck">點一下繼續</span><button id="cineK">跳過 ▸▸</button></div>
 
 <div id="tend" class="ov" hidden><div class="card">
  <div class="ban" style="background-image:url(assets/ui/mode_train.webp)"><span><small>新手訓練</small><b>訓練場</b></span></div>

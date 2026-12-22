@@ -25,6 +25,7 @@ export const MODES={
  ctf:{name:'奪旗賽',tag:'5v5 · 搶旗',art:'ctf',info:'一定要奪旗：搶到對方的旗子、跑回自己的旗台，才贏下這回合。把對方整隊淘汰不算贏，還是要去把旗子搶回來；時間到沒人奪旗就算平手。不會重生，先贏 3 回合獲勝（最多 5 回合）。'},
  arcade:{name:'街機',tag:'5v5 · 即時重生',art:'arcade',info:'3 分鐘內不停重生，淘汰對手比較多的隊伍獲勝。'},
  snow:{name:'雪人大作戰',tag:'5v5 · 聖誕限定',art:'snow',info:'被雪球打中就會變成雪人。隊友站在旁邊 2 秒就能把你解凍，同一回合被打中越多次，解凍越久；整隊都變成雪人就輸掉這回合。先贏 3 回合獲勝。'},
+ mis:{name:'故事任務',tag:'',art:'official',info:'',hidden:1},
  giant:{name:'巨人 10v1',tag:'10v1 · 巨人戰',art:'giant',info:'10 個人對抗 1 個巨人。打倒巨人就贏；隊友的重生次數用完，或時間到，巨人就贏。巨人很耐打，要大家一起集火。'}
 };
 /* computer players: aim spread, reaction time, rest between bursts, turn speed */
@@ -34,7 +35,9 @@ const TIME={snow:150,elim:120,ctf:150,arcade:180,giant:180};
 /* match rules (the round modes play like real paintball): one hit and you're out; armour plates stop a hit or two.
    Arcade and Giant keep health. Reloading is endless everywhere (a pods: n entry here would limit it again). */
 const RULES={elim:{oneHit:1},ctf:{oneHit:1},snow:{oneHit:1,freeze:1}};
-export const ruleOf=m=>RULES[m]||{};
+/* a story mission (mission.js) brings its own people, places, goals and rules */
+export const MISSION={cur:null};
+export const ruleOf=m=>m==='mis'&&MISSION.cur?MISSION.cur.rule||{}:RULES[m]||{};
 const WIN_AT={elim:3,ctf:3,snow:3};
 
 /* extra modes (training range) plug in here: setup(list), step(dt), hit(f,head,att,ball), bot(f,dt), line() */
@@ -118,9 +121,11 @@ export function startMatch(){tapped('ShiftLeft');tapped('ShiftRight');
  {const calm=M==='tut'||M==='tutorial'||document.body.classList.contains('tutm'),sp=calm?0:.8+Math.random()*3.4,a=Math.random()*Math.PI*2;setWind(Math.cos(a)*sp,Math.sin(a)*sp);}
  for(const b of [...POOL[0],...POOL[1],GIANT_BOT])if(b){b.inMatch=false;b.s.setVisible(false);}
  P.team=0;P.giant=false;P.scale=1;
- const list=[P];
+ const list=[P],MI=M==='mis'?MISSION.cur:null;
+ for(const b of [...POOL[0],...POOL[1],GIANT_BOT])if(b){if(b.name0){b.name=b.name0;b.name0=null;}b.mgun=null;b.rsp=0;b.dmgK=1;}
  const C=CUSTOM[M];
  if(C){C.setup(list,bot);}
+ else if(MI)MI.setup(list,bot,giantBot);
  else if(M==='giant'){
   if(G.side==='giant'){P.team=1;P.giant=true;P.scale=GIANT;for(let k=0;k<10;k++)list.push(bot(0,k));}
   else{for(let k=0;k<9;k++)list.push(bot(0,k));list.push(giantBot());}
@@ -141,11 +146,11 @@ export function startMatch(){tapped('ShiftLeft');tapped('ShiftRight');
  if(C){watchStop();G.time=0;C.start&&C.start();return;}
  /* the bots learn from the people in real matches (the host's browser watches everyone in a room) */
  if(['elim','ctf','arcade','snow'].includes(M)&&!(G.net&&G.net.guest))watchStart();else watchStop();
- armBots();
+ armBots();if(MI)MI.start();
  newRound();
 }
 /* what to do, in one line, under the countdown */
-const goalOf=()=>G.mode==='snow'?'把對面全部變成雪人，記得救隊友':G.mode==='elim'?'把對面整隊淘汰':G.mode==='ctf'?'搶對面的旗子，帶回自己的旗台':G.mode==='arcade'?'3 分鐘內淘汰越多越好':G.player.giant?'撐住，別讓他們打倒你':'大家一起集火打巨人';
+const goalOf=()=>G.mode==='mis'?MISSION.cur.goalText:G.mode==='snow'?'把對面全部變成雪人，記得救隊友':G.mode==='elim'?'把對面整隊淘汰':G.mode==='ctf'?'搶對面的旗子，帶回自己的旗台':G.mode==='arcade'?'3 分鐘內淘汰越多越好':G.player.giant?'撐住，別讓他們打倒你':'大家一起集火打巨人';
 /* three, two, one: everyone can look around but not move or shoot yet. true while it runs */
 export function countdown(){
  const n=Math.ceil(G.cd);if(n===G.cdN)return;G.cdN=n;
@@ -158,16 +163,16 @@ const BOT_GUN_W={std:.3,rapid:.2,tact:.2,heavy:.17,snp:.13};
 function armBots(){
  INTEL[0].clear();INTEL[1].clear();
  for(const f of G.fighters){if(f.isPlayer||f.giant||f.net!=null)continue;
-  let r=Math.random(),gn=GUNS[0];for(const g of GUNS){r-=BOT_GUN_W[g.id]||0;if(r<=0){gn=g;break;}}
+  let r=Math.random(),gn=GUNS[0];for(const g of GUNS){r-=BOT_GUN_W[g.id]||0;if(r<=0){gn=g;break;}}if(f.mgun)gn=GUNS.find(q=>q.id===f.mgun)||gn;
   f.gun=gn;const lk=Math.random()<.45?SKINS[1+Math.random()*16|0].id:'none';const put=()=>{if(f.gun===gn&&f.net==null){f.s.setGun(gn.model,gn.gripL||null);f.s.setLook(lk,'none');}};
   if(A[gn.model])put();else{f.s.setGun('mk_std',null);loadModel(gn.model).then(put).catch(()=>{});}}
 }
 function newRound(){
- G.time=TIME[G.mode];G.inter=0;G.cd=3.3;G.cdN=9;G.tick=99;G.stats.rk=0;G.clutchArm=0;G.wipeSaid=0;
+ G.time=G.mode==='mis'?MISSION.cur.time:TIME[G.mode];G.inter=0;G.cd=3.3;G.cdN=9;G.tick=99;G.stats.rk=0;G.clutchArm=0;G.wipeSaid=0;
  for(const f of G.fighters)spawn(f,true);
  for(const F of G.flags)flagHome(F);
  if(rounds())msg('第 '+G.round+' 回合','#ffd23f',2.6);
- else msg(MODES[G.mode].name,'#ffd23f',2.6);
+ else if(G.mode!=='mis')msg(MODES[G.mode].name,'#ffd23f',2.6);
  HOOK.round&&HOOK.round(G.round);
 }
 function spawn(f,fresh){
@@ -181,11 +186,12 @@ function spawn(f,fresh){
  f.reload=0;f.shots=0;
  {const R=ruleOf(G.mode);f.pods=R.pods!=null?R.pods:Infinity;f.dry=false;f.plates=R.oneHit?(f.isPlayer&&G.gear?G.gear.arm.plates||0:f.plates0||0):0;f.platesMax=f.plates;}
  if(f.isPlayer){f.slide=0;f.vy=0;f.y=0;f.spec=null;}
+ if(G.mode==='mis')MISSION.cur.place(f,fresh);
  watchSpawn(f);
  if(f.s){for(const m of f.splats){m.parent&&m.parent.remove(m);m.geometry.dispose();}f.splats=[];f.s.revive();f.ai.goal=null;f.ai.wait=.3+Math.random()*1.2;f.ai.tgt=null;f.ai.burst=0;}
 }
 /* who comes back: everyone in arcade; in giant 10v1 the team, while its shared lives last */
-const respawns=f=>G.mode==='arcade'||(G.mode==='giant'&&f&&!f.giant&&G.lives>0);
+const respawns=f=>G.mode==='mis'?!!(f&&MISSION.cur.resp(f)):G.mode==='arcade'||(G.mode==='giant'&&f&&!f.giant&&G.lives>0);
 const rounds=()=>G.mode==='elim'||G.mode==='ctf'||G.mode==='snow';
 const alive=t=>G.fighters.filter(f=>f.team===t&&f.alive).length;
 const tname=t=>t===0?'紅隊':'藍隊';
@@ -207,6 +213,7 @@ export function step(dt){
   G.inter-=dt;
   if(G.inter<=0){if(G.over){finish();return;}G.round++;newRound();}
  }else{
+  if(G.mode==='mis'&&!G.over)MISSION.cur.step(dt);
   G.time-=dt;{const n=Math.ceil(G.time);if(n<=10&&n>0&&n!==G.tick){G.tick=n;sfx.tick(n);}}
   if(G.time<=0){G.time=0;timeUp();}
  }
@@ -229,6 +236,7 @@ function reloadSfx(t0,t1){const at=x=>t0<x&&t1>=x;
 function timeUp(){
  const M=G.mode;
  if(M==='ctf'){msg('時間到，沒有人奪旗','#fff',1.6);roundOver(-1);}/* capture the flag is won only by a capture */
+ else if(M==='mis')MISSION.cur.timeUp();
  else if(rounds()){const a=alive(0),b=alive(1);roundOver(a>b?0:b>a?1:-1);}
  else if(M==='giant')endMatch(1,'時間到，巨人撐下來了');
  else endMatch(G.score[0]>G.score[1]?0:G.score[1]>G.score[0]?1:-1,'時間到');
@@ -258,7 +266,7 @@ function endMatch(w,why){
  if(G.over)return;
  HOOK.over&&HOOK.over(w,why);
  const P=G.player,win=w<0?0:(w===P.team?1:-1);setTimeout(()=>win>0?sfx.win():win<0?sfx.lose():0,250);
- G.over={w,why,win,mode:G.mode,map:G.map,score:G.score.slice(),stats:{...G.stats},mvp:mvp()};
+ G.over={w,why,win,mode:G.mode,map:G.map,mis:G.mode==='mis'?MISSION.cur.stars(win>0):null,score:G.score.slice(),stats:{...G.stats},mvp:G.mode==='mis'?null:mvp()};
  msg(win>0?'勝利！':win<0?'落敗':'平手',win>0?'#ffd23f':win<0?'#ff6b7a':'#fff',2.2);
  G.inter=2.2;/* a moment on the field, then the result */
 }
@@ -357,7 +365,7 @@ function teamKill(V){G.stats.tk=(G.stats.tk|0)+1;sfx.hurt();msg('你誤傷了隊
 function clutchCheck(){const P=G.player;if(!rounds()||!P||!P.alive||G.inter>0)return;
  if(alive(P.team)===1&&alive(1-P.team)>=3)G.clutchArm=1;}
 function roundStats(w){const P=G.player;if(w>=0&&w===P.team&&G.clutchArm&&P.alive)G.stats.clutch=(G.stats.clutch|0)+1;G.clutchArm=0;}
-export {teamKill,clutchCheck,roundStats,playerKill,playerDied,spawn,msg,feed,bodyOf,MAG,newRound,stepPlayer,stepFlags,hud,bot,flashDmg,hitMarker,respawns,endMatch,finish,css,tname,FLAG_HOME,TIME,flagHome};
+export {alive,giantBot,teamKill,clutchCheck,roundStats,playerKill,playerDied,spawn,msg,feed,bodyOf,MAG,newRound,stepPlayer,stepFlags,hud,bot,flashDmg,hitMarker,respawns,endMatch,finish,css,tname,FLAG_HOME,TIME,flagHome};
 
 /* ---------------- the player ---------------- */
 function stepPlayer(p,dt){
@@ -466,6 +474,7 @@ export function obeyPing(q){
 /* ---------------- computer players: run between cover spots, peek and shoot; flag jobs in capture the flag ---------------- */
 function flagGoal(f){
  f.ai.adv=null;
+ if(G.mode==='mis')return f.giant?null:MISSION.cur.goal(f);
  if(G.mode==='snow')return rescue(f);
  if(G.mode!=='ctf')return null;
  const own=G.flags[f.team],foe=G.flags[1-f.team],clear=!alive(1-f.team);/* nobody left on the other side: all go for the flag */
@@ -629,7 +638,7 @@ function plan(f,dt,D){G.clk=now();
 }
 function stepBot(f,dt){
  const ai=f.ai,D=DIFFS[G.diff]||DIFFS[1];
- if(!f.alive){f.rt+=dt;f.vx=f.vz=0;if(respawns(f)&&f.rt>RESPAWN&&!G.over)spawn(f);return;}
+ if(!f.alive){f.rt+=dt;f.vx=f.vz=0;if(f.rt>(f.rsp||RESPAWN)&&!G.over&&respawns(f))spawn(f);return;}
  f.inv=Math.max(0,(f.inv||0)-dt);
  if(f.net!=null&&HOOK.drive){HOOK.drive(f,dt);return;}
  if(G.inter>0||G.cd>0){f.vx*=.8;f.vz*=.8;f.aiming=false;return;}
@@ -785,6 +794,7 @@ function modeLine(){
  if(M==='ctf'){const st=F=>F.state==='home'?'在旗台':F.state==='dropped'?'掉在地上':(F.carrier===G.player?'在你手上':'被'+F.carrier.name+'拿走');
   return `第 ${G.round} 回合 · <b class="r">紅旗</b>${st(G.flags[0])} · <b class="b">藍旗</b>${st(G.flags[1])}`;}
  if(CUSTOM[M])return CUSTOM[M].line();
+ if(M==='mis')return '';
  if(M==='giant')return `隊友重生剩 <b>${G.lives}</b> 次 · 巨人血量 <b class="b">${$('sb').textContent}</b>`;
  return '';
 }
