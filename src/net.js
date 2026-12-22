@@ -289,8 +289,11 @@ function info(){
  const el=$('netInfo');if(!el)return;
  const name=id=>NET.names[id]||(id===0?'房主':'朋友 '+id);
  if(!NET.on)el.innerHTML='<p class="dim">建立房間，把 4 個字母的房間碼給同學；或輸入同學的房間碼加入。</p>';
- else el.innerHTML=`<div class="nc">房間碼 <b>${NET.code}</b></div><div class="np">${NET.peers.map(i=>`<span>${i===NET.id?'★ ':''}${name(i)}</span>`).join('')}</div>`
+ else el.innerHTML=`<div class="nc">房間碼 <b>${NET.code}</b><button id="netInv" type="button">複製邀請連結</button></div><div class="np">${NET.peers.map(i=>`<span>${i===NET.id?'★ ':''}${name(i)}</span>`).join('')}</div>`
   +`<p class="dim">${host()?'把名字拖到想要的位置（或點一下名字、再點位置）。點空位可以切換「電腦／空著」。模式用大廳選的（淘汰賽、奪旗賽、街機）。':'房主正在分隊，等房主按開戰。'}</p>`;
+ {const b=$('netInv');if(b)b.onclick=()=>{const u=location.origin+location.pathname+'?room='+NET.code,ok=()=>{b.textContent='已複製，貼給同學！';setTimeout(()=>{b.textContent='複製邀請連結';},2200);};
+  const old=()=>{const t=document.createElement('textarea');t.value=u;t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();let k=false;try{k=document.execCommand('copy');}catch(e){}t.remove();if(k)ok();else note('連結：'+u);};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(u).then(ok,old);else old();};}
  board();
  $('netLeave').hidden=!NET.on;$('netCreate').hidden=$('netJoinRow').hidden=NET.on;
  $('navNet').classList.toggle('live',NET.on);
@@ -316,5 +319,8 @@ export function initNet(ui){
  $('netLeave').onclick=()=>{leave(false);note('');};
  boardInput();
  info();
+ /* opened from an invite link: the room code is already filled in, only the name is left */
+ const rm=(new URLSearchParams(location.search).get('room')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4);
+ if(rm.length===4&&onServer()){try{history.replaceState(null,'',location.pathname);}catch(e){}$('daily').hidden=true;$('navNet').click();$('netCode').value=rm;note('同學邀請你加入房間 '+rm+'：輸入名字，按「加入」');setTimeout(()=>{$('daily').hidden=true;(S.nick?$('netJoin'):$('netName')).focus();},900);}
 }
 export {sendLoad};

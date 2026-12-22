@@ -76,6 +76,7 @@ function prep(k){
 const LOADING={};
 export function loadModel(name){
  if(A[name])return Promise.resolve(A[name]);
+ if(name==='mk_shot')return LOADING[name]=LOADING[name]||import('./shotgun.js').then(m=>A[name]=m.buildShotgun(A.mk_std));/* built from mk_std, nothing to fetch */
  return LOADING[name]=LOADING[name]||(async()=>{const buf=await fetchBuf('assets/'+name+'.json',name,()=>{});A[name]=await new GLTFLoader().parseAsync(toGLB(new TextDecoder().decode(buf),LOWQ),'assets/');prep(name);
   if(DLEVEL&&DLEVEL!=='low')detailFor(name,DLEVEL);return A[name];})();
 }

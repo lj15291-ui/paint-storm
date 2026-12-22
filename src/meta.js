@@ -6,7 +6,8 @@ export const GUNS=[
  {id:'rapid',model:'mk_rapid',name:'霓虹速射',price:600,rof:1.35,spr:1.12,mag:90,spd:1,vel:.92,drop:1.1,rng:16,far:6,zero:12,desc:'近距離專用：射速 +35%、彈匣 90 發，但準度 -12%。有效射程只有 16 公尺，再遠子彈很快沒力、直接掉下去。'},
  {id:'tact',model:'mk_tact',name:'戰術長槍',price:800,gripL:[0,-.17,-.35,-.3,.3],rof:1.15,spr:.75,mag:80,spd:.95,vel:1.15,drop:.8,rng:36,far:3,zero:22,desc:'中遠距離：長槍管加槍托，射速 +15%、準度 +25%、彈匣 80 發，移動 -5%。子彈飛得比較平，有效射程 36 公尺。'},
  {id:'snp',model:'mk_snp',name:'長距狙擊槍',price:1200,gripL:[0,-.164,-.057,-.3,.3],rof:.32,spr:.35,mag:40,spd:.88,scope:4,vel:1.6,drop:.4,dmg:1.8,rng:60,far:1,zero:30,desc:'全場都打得到。狙擊型：按住右鍵（手機按瞄準）開鏡放大 4 倍，子彈幾乎不偏、飛最快最遠，一發傷害 +80%。但射速很慢、彈斗 40 發、移動 -12%。'},
- {id:'heavy',model:'mk_heavy',name:'重裝雙瓶',price:500,gripL:[0,-.149,-.25,-.3,.3],rof:1.2,spr:1.25,mag:100,spd:.88,rng:22,far:3.5,wob:45,zero:15,desc:'近中距離壓制：100 發、射速 +20%，但準度 -25%、移動 -12%。有效射程 22 公尺，再遠子彈會亂飄。'}];
+ {id:'heavy',model:'mk_heavy',name:'重裝雙瓶',price:500,gripL:[0,-.149,-.25,-.3,.3],rof:1.2,spr:1.25,mag:100,spd:.88,rng:22,far:3.5,wob:45,zero:15,desc:'近中距離壓制：100 發、射速 +20%，但準度 -25%、移動 -12%。有效射程 22 公尺，再遠子彈會亂飄。'},
+ {id:'shot',model:'mk_shot',name:'橡木三管',price:900,isNew:1,gripL:[0,-.09,-.3,-.3,.3],n:5,cone:.052,rof:.15,spr:1.5,mag:60,spd:1.02,vel:.88,drop:1.25,dmg:.8,rng:11,far:7,zero:10,desc:'新槍！近距離噴射型：一次噴出 5 顆漆彈，打完自動拉一下木頭護木。貼臉一槍就能淘汰，超過 11 公尺就散掉、掉下去。60 發等於 12 次噴射，適合樹林和衝鋒。'}];
 /* how a marker's balls fly (used by paint.js): v, g = muzzle speed and drop / drag / wind as multipliers; r = effective range in
    metres; past it drop and drag grow to k times over the next 8 m, and w pushes each ball off to a random side.
    i = its number in the list + 1, which is what an online room sends with a shot */

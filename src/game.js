@@ -159,7 +159,7 @@ export function countdown(){
 }
 /* the computer players carry the same markers you can buy, each with its own rate of fire, spread, magazine and speed
    (the long-range sniper fires slow, flat, hard-hitting shots); a new pick every match */
-const BOT_GUN_W={std:.3,rapid:.2,tact:.2,heavy:.17,snp:.13};
+const BOT_GUN_W={std:.27,rapid:.18,tact:.18,heavy:.14,snp:.12,shot:.11};
 function armBots(){
  INTEL[0].clear();INTEL[1].clear();
  for(const f of G.fighters){if(f.isPlayer||f.giant||f.net!=null)continue;
@@ -439,19 +439,19 @@ function stepPlayer(p,dt){
  /* auto-fire: shoots by itself when the crosshair is on an opponent (always, or only while aiming) */
  const autoF=ST.af&&tg&&tg.on&&(ST.af===2||p.ads>.5);
  if(live&&(mouse.fire||autoF)&&p.cd<=0&&p.reload<=0&&p.ammo>0&&!hold){/* firing works while sliding too */
-  p.cd=1/(p.giant?14:ROF*GG().gun.rof);p.ammo--;{const rc=ST.recoil==null?1:ST.recoil;p.kick=Math.min(1.5,p.kick*.35+rc*(GN.scope?1.5:1));p.kr=(Math.random()-.5)*rc;}sfx.shoot(1,p.giant?'giant':GN.id);
+  p.cd=1/(p.giant?14:ROF*GG().gun.rof);const np=p.giant?1:GN.n||1;p.ammo=Math.max(0,p.ammo-np);if(np>1){p.pumpT=0;setTimeout(()=>{if(G.state==='play'&&p.alive)sfx.pump();},210);}{const rc=ST.recoil==null?1:ST.recoil;p.kick=Math.min(1.5,p.kick*.35+rc*(GN.scope||np>1?1.5:1));p.kr=(Math.random()-.5)*rc;}sfx.shoot(1,p.giant?'giant':GN.id);
   cam.updateMatrixWorld(true);
   _d.set(0,0,-1).applyQuaternion(cam.quaternion);
   /* through the scope a shot goes almost exactly where the crosshair is (moving still spoils it a little) */
   const spread=(.012+sp*.002)*(1-.55*a)*(p.giant?1:GN.spr)*(scoped?.1+.04*Math.min(sp,6):1);_d.x+=(Math.random()-.5)*spread*2;_d.y+=(Math.random()-.5)*spread*2+(scoped?0:.004);_d.z+=(Math.random()-.5)*spread*2;_d.normalize();
   const bal=p.giant?null:balOf(GN);
-  let dir;
+  let dir;const d0=_d.clone();for(let q=0;q<np;q++){_d.copy(d0);if(np>1){/* a scatter shot: one ball near the middle, the others in a ring round it */const a=q*6.283/(np-1)+(G.shN=(G.shN||0)+.7),c=q?GN.cone*(1-.35*p.ads)*(.62+Math.random()*.5):.006;_v.set(1,0,0).applyQuaternion(cam.quaternion);_d.addScaledVector(_v,Math.cos(a)*c);_v.set(0,1,0).applyQuaternion(cam.quaternion);_d.addScaledVector(_v,Math.sin(a)*c*.8);_d.normalize();}
   if(scoped){/* scoped: the ball leaves just below the eye along the line of sight, so it lands on the reticle far away */
    _v.copy(cam.position).addScaledVector(_d,.6);_v.y-=.04;dir=_d.clone();}
   else{/* from the muzzle, aimed so it crosses the crosshair at the distance the marker is made for (12 m close-range, 30 m sniper) */
    _v.copy(muzzleOf(p.arms.gun.userData.model)).applyMatrix4(p.arms.gun.matrixWorld);
    const aim=cam.position.clone().addScaledVector(_d,GN.zero||15);dir=aim.sub(_v).normalize();}
-  fire(p.team,p.id,_v,dir,null,bal,p.col);HOOK.fire&&HOOK.fire(p,_v,dir,bal);heard(p);G.stats.shots=(G.stats.shots|0)+1;
+  fire(p.team,p.id,_v,dir,null,bal,p.col);HOOK.fire&&HOOK.fire(p,_v,dir,bal);}heard(p);G.stats.shots=(G.stats.shots|0)+1;
   if(p.ammo===0){if(p.pods>0){p.pods--;p.reload=RL.T;p.rlFrom=0;p.rlFrac=0;}else msg('彈藥用完了！','#ff6b7a',2);}
  }
  if(live&&!hold&&(tapped('KeyZ')|tapped('Mouse1')))ping(tg);
@@ -744,7 +744,7 @@ function stepBot(f,dt){
    /* aim off into the wind by most of what it will carry the ball (bots read the wind, not perfectly) */
  const [fall,ft]=flight(bal,dist),ld=ft*D.lead*(.75+.5*Math.random()),wd=fall/GRAV*WK*(.55+.35*Math.random());/* wind carries a ball sideways the way gravity pulls it down */
    _d.set(t.x+(t.vx||0)*ld-WIND.x*wd+(Math.random()-.5)*err*dist,(1.25-.45*t.cr)*ts+fall*1.05+(Math.random()-.5)*err*dist,t.z+(t.vz||0)*ld-WIND.z*wd+(Math.random()-.5)*err*dist).sub(_v).normalize();
-   fire(f.team,f.id,_v,_d,null,bal,f.col);HOOK.fire&&HOOK.fire(f,_v,_d,bal);heard(f);
+   {const nb=bg&&bg.n||1,x=_d.x,y=_d.y,z=_d.z;for(let q=0;q<nb;q++){if(q){const c=bg.cone;_d.set(x+(Math.random()-.5)*c*2,y+(Math.random()-.5)*c*1.6,z+(Math.random()-.5)*c*2).normalize();}fire(f.team,f.id,_v,_d,null,bal,f.col);HOOK.fire&&HOOK.fire(f,_v,_d,bal);}if(nb>1)f.shots=(f.shots||0)+nb-1;}heard(f);
    sfx.shoot(.62,f.giant?'giant':bg?bg.id:'std',_v);
    f.shots=(f.shots||0)+1;const bm=bg?bg.mag:MAG;if(!f.giant&&f.shots>=bm*(.45+Math.random()*.3)){f.rlFrac=Math.max(0,1-f.shots/bm);f.shots=0;ai.burst=-1;
     /* under match rules a bot also has only its pods; out of them it holds fire */

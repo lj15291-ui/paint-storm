@@ -263,7 +263,7 @@ function podBalls(pod,m,shift){const B=pod.userData.balls;B.count=m;_bs.set(1,1,
 /* The hopper lid. Each marker model is one solid piece, so the lid is cut out of it here: the triangles of the top skin
    inside the lid's outline become a separate part turning on a hinge at the lid's front edge. Underneath it a dark well
    (the hopper's inside, with the balls already in it) fills the opening. Outlines in the model's own space (x across, -z forward). */
-const LID={mk_std:{c:0,cx:0,cz:.08,hx:.035,hz:.026},mk_rapid:{c:1,cx:0,cz:.045,r:.055},mk_tact:{c:1,cx:0,cz:.045,r:.057},mk_heavy:{c:1,cx:0,cz:.047,r:.051},mk_snp:{c:1,make:1,cx:.09,cz:-.07,r:.026,y0:.096,y1:.118,t:.008}};/* the sniper's drum hopper has no lid of its own in the model: a feed port with a flip cap is built on top of the drum (make:1) */
+const LID={mk_std:{c:0,cx:0,cz:.08,hx:.035,hz:.026},mk_shot:{c:0,cx:0,cz:.08,hx:.035,hz:.026},mk_rapid:{c:1,cx:0,cz:.045,r:.055},mk_tact:{c:1,cx:0,cz:.045,r:.057},mk_heavy:{c:1,cx:0,cz:.047,r:.051},mk_snp:{c:1,make:1,cx:.09,cz:-.07,r:.026,y0:.096,y1:.118,t:.008}};/* the sniper's drum hopper has no lid of its own in the model: a feed port with a flip cap is built on top of the drum (make:1) */
 const LID_A=1.95;/* how far it swings open (rad) */
 function lidShape(L){const c=L.c,rx=c?L.r:L.hx,rz=c?L.r:L.hz;
  return {inside:(x,z,m=0)=>c?Math.hypot(x-L.cx,z-L.cz)<L.r+m:Math.abs(x-L.cx)<L.hx+m&&Math.abs(z-L.cz)<L.hz+m,
@@ -1421,7 +1421,7 @@ const _skinMats=new Map();
 const CHARM_AT={mk_std:[-.036,-.03,-.02],mk_rapid:[-.036,-.03,-.02],mk_tact:[-.038,-.03,-.04],mk_heavy:[-.038,-.03,-.04],mk_snp:[-.04,-.045,-.02]};
 export function dressGun(w,skin,charm,fp){
  const sk=skinOf(skin),g=w.children[0];
- w.userData.inner.traverse(o=>{if(!o.isMesh)return;
+ w.userData.inner.traverse(o=>{if(!o.isMesh||o.userData.keep)return;
   if(fp){dressMesh(o,g,sk);return;}
   const m0=o.userData.mat0||(o.userData.mat0=o.material);if(!m0.map||!m0.isMeshStandardMaterial)return;
   if(sk.id==='none'){o.material=m0;return;}
@@ -1644,7 +1644,7 @@ export class FPArms{
      the forearms twitching around a steady marker. The walk and run feel comes from the camera and marker bob instead */
   st.mode=0;st.speed=1;
   st.crouch=false;st.slide=false;st.dead=false;st.pitch=Math.min(.9,Math.max(-.9,p.pitch));st.yaw=0;st.floorMove=true;st.ads=true;
-  st.rl=p.reload>0?Math.min(1,Math.max(0,1-p.reload/RELOAD_T)):0;st.rlFrac=p.rlFrac||0;const rw=st.rl>0?Math.min(1,st.rl/.14,(1-st.rl)/.12):0,rws=rw*rw*(3-2*rw);
+  st.rl=p.reload>0?Math.min(1,Math.max(0,1-p.reload/RELOAD_T)):0;st.rlFrac=p.rlFrac||0;this.pump(dt,p);const rw=st.rl>0?Math.min(1,st.rl/.14,(1-st.rl)/.12):0,rws=rw*rw*(3-2*rw);
   ownFrame(this.root,this.gun,p.x,p.z,p.yaw+Math.PI,()=>S.update(dt,st));
   /* line the marker up with the view (the character's aim follows the camera pitch only part of the way), turning the whole rig
      about the marker so the hands stay on it; a touch inward and up, so it points at the crosshair */
@@ -1683,4 +1683,9 @@ export class FPArms{
  setGun(model,gripL){if(this.gun.userData.model===model){this.st.gripL=gripL||null;return;}const inner=swapGun(this.gun,'hi',model);
   inner.traverse(o=>{if(o.isMesh){o.material=o.material.clone();vmDepth(o);}});this.st.gripL=gripL||null;this.hook(model);if(this.look)dressGun(this.gun,...this.look,true);}
  setLook(skin,charm){this.look=[skin,charm];dressGun(this.gun,skin,charm,true);}
+ /* the scatter marker's wooden pump: back and forward again after a shot, the left hand with it */
+ pump(dt,p){if(this.gun.userData.model!=='mk_shot'){this.pk=null;return;}
+  if(this.pk!==this.gun.userData.inner){this.pk=this.gun.userData.inner;this.pm=null;this.pk.traverse(o=>{if(o.userData.pump)this.pm=o;});this.gl=(this.st.gripL||[0,-.09,-.3,-.3,.3]).slice();}
+  if(p.pumpT==null)return;p.pumpT+=dt;const t=p.pumpT,k=t<.16?0:t<.28?(t-.16)/.12:t<.36?1:t<.5?1-(t-.36)/.14:0,q=k*k*(3-2*k)*.06;if(t>.5)p.pumpT=null;
+  if(this.pm)this.pm.position.z=q;const l=this.gl.slice();l[2]+=q*1.1;this.st.gripL=l;}
 }

@@ -36,7 +36,7 @@ function tone(f0,f1,dur,v,type='sine',delay=0,rv=false,to=master){if(!ac||!to||v
  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.004);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(to);if(wet&&rv&&!to.dry)g.connect(wet);voices++;o.onended=()=>{voices--;};o.start(t);o.stop(t+dur+.02);}
 
 /* how each marker sounds: crack pitch, thump pitch, crack length, how loud, hiss of gas after it */
-const GUNS={std:[3400,150,.05,1,.12],rapid:[4300,190,.035,.82,.09],tact:[3000,128,.06,1.05,.13],heavy:[2500,104,.07,1.12,.15],snp:[1900,82,.13,1.35,.24],giant:[2100,80,.08,1.2,.14]};
+const GUNS={std:[3400,150,.05,1,.12],rapid:[4300,190,.035,.82,.09],tact:[3000,128,.06,1.05,.13],heavy:[2500,104,.07,1.12,.15],shot:[1500,84,.11,1.3,.2],snp:[1900,82,.13,1.35,.24],giant:[2100,80,.08,1.2,.14]};
 /* paint on the floor of each place: [filter, from, to, length, loudness] */
 const FLOOR={arena:['lowpass',900,260,.075,.3],forest:['bandpass',2400,900,.1,.34]};
 let surf='arena';export function surface(s){surf=FLOOR[s]?s:'arena';if(wet)wet.gain.value=surf==='forest'?.07:.22;}
@@ -70,6 +70,7 @@ export const sfx={
  splat(P){const to=at(P,2.6,25);if(!to)return;const k=.85+Math.random()*.3;noise(.07,1500*k,380,.42,'bandpass',.9,true,to);noise(.03,3800,2000,.12,'highpass',.8,false,to);},
  /* the round: three beeps and the air horn, the last seconds, the end */
  beep(last){tone(last?1175:784,last?1175:784,last?.3:.11,.16,'triangle',0,true);},
+ pump(){noise(.05,1500,900,.2,'bandpass',1.4);tone(190,120,.05,.1,'square');setTimeout(()=>{noise(.06,2300,1300,.24,'bandpass',1.6);tone(260,170,.05,.11,'square');},130);},
  horn(){for(const [f,v] of [[311,.13],[392,.12],[466,.1],[156,.14]])tone(f*1.006,f*.994,.75,v,'sawtooth',0,true);noise(.6,900,600,.08,'bandpass',.8);},
  tick(n){tone(n<=3?1320:990,n<=3?1320:990,.05,.1,'square');},
  win(){for(const [f,k,d] of [[523,0,.18],[659,.12,.18],[784,.24,.2],[1047,.36,.6],[784,.36,.6]])tone(f,f,d,.15,'triangle',k,true);},

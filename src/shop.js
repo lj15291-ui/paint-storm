@@ -13,14 +13,14 @@ const bar=(label,v,lo,hi,good)=>{const t=Math.max(.04,Math.min(1,(v-lo)/(hi-lo))
 const pct=(v,inv)=>{const d=inv?(1/v-1):(v-1);return Math.abs(d)<.005?0:d>0?1:-1;};
 function stats(it){
  if(tab==='skin'||tab==='charm')return `<p class="rarl" style="color:${RAR[it.rar].c}">${RAR[it.rar].n}</p>`;
- if(tab==='gun')return bar('射速',it.rof,.7,1.45,pct(it.rof))+bar('精準',1/it.spr,.7,1.75,pct(it.spr,1))+bar('射程',Math.min(it.rng,50),5,50,Math.sign(it.rng-26))+bar('彈匣',it.mag,55,100,Math.sign(it.mag-75))+bar('機動',it.spd,.8,1.05,pct(it.spd));
+ if(tab==='gun')return bar('射速',it.rof,.7,1.45,pct(it.rof))+bar('精準',1/it.spr,.7,1.75,pct(it.spr,1))+bar('射程',Math.min(it.rng,50),5,50,Math.sign(it.rng-26))+bar('彈匣',it.mag,55,100,Math.sign(it.mag-75))+bar('機動',it.spd,.8,1.05,pct(it.spd))+(it.n?`<p class="rarl" style="color:#ffc21a">一次噴出 ${it.n} 顆漆彈</p>`:'');
  return bar('防護',1/it.dmg,.8,1.45,pct(it.dmg,1))+bar('機動',it.spd,.8,1.15,pct(it.spd));
 }
 function paint(){
  const list=LISTS[tab],own=SAVE.own[tab]||(SAVE.own[tab]=['none']),eq=SAVE.eq[tab],cos=tab==='skin'||tab==='charm';$('shList').classList.toggle('sm',cos);
  for(const b of document.querySelectorAll('#shTabs button'))b.classList.toggle('on',b.dataset.t===tab);
  $('shList').innerHTML=list.filter(it=>!it.sea||own.includes(it.id)||it.sea===(season()||{}).id).map(it=>{const o=own.includes(it.id);
-  return `<button class="it${sel[tab]===it.id?' on':''}" data-id="${it.id}"${cos?` style="--rc:${RAR[it.rar].c}"`:''}>${tab==='skin'?`<i class="sw" style="${it.id==='none'?'':`background-image:url(${skinUrl(it)})`}"></i>`:''}<b>${nameOf(it)}</b><small>${eq===it.id?'<span class="eq">裝備中</span>':o?'已擁有':it.sea?'聖誕寶箱':`<span class="c">${it.price}</span>`}</small></button>`;}).join('');
+  return `<button class="it${sel[tab]===it.id?' on':''}" data-id="${it.id}"${cos?` style="--rc:${RAR[it.rar].c}"`:''}>${tab==='skin'?`<i class="sw" style="${it.id==='none'?'':`background-image:url(${skinUrl(it)})`}"></i>`:''}<b>${nameOf(it)}${it.isNew&&!o?'<i class="nw">新</i>':''}</b><small>${eq===it.id?'<span class="eq">裝備中</span>':o?'已擁有':it.sea?'聖誕寶箱':`<span class="c">${it.price}</span>`}</small></button>`;}).join('');
  for(const b of $('shList').children)b.onclick=()=>{sel[tab]=b.dataset.id;paint();preview();};
  const it=list.find(x=>x.id===sel[tab])||list[0],o=own.includes(it.id);
  $('shName').textContent=nameOf(it);$('shDesc').textContent=cos?(tab==='skin'?'套在你現在用的漆彈槍上。只改外觀，不影響數值。':'掛在漆彈槍上，跑步和轉身會跟著晃。只改外觀。'):it.desc;$('shStats').innerHTML=stats(it);
