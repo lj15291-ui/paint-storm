@@ -6,15 +6,18 @@ import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {checkPerm} from './titles.js';
-import {learn,sendShared,loadShared,brainN,watchStop} from './brain.js';
+import {learn,sendShared,loadShared,brainN,brainMap,watchStop} from './brain.js';
 import {lbSubmit,initBoards,lobbyTitle} from './boards.js';
 import {loadAll,streamDetail,streamGate,loadModel} from './assets.js';
-import {buildWorld,W as __W} from './world.js';
+import {buildWorld,setMap,hasMap,loadMap,MAPS,W as __W} from './world.js';
+import {navReset} from './nav.js';
+import {dressXmas,stepXmas} from './xmas.js';
 import {initPaint} from './paint.js';
-import {initGame,step,G,startMatch,clearField} from './game.js';
-import {initLobby,showLobby,hideLobby,lobbyStep,showPause,hidePause,showResult,setShowGun,setShowArmor,setStandItem,setShopping,toast} from './lobby.js';
+import {initGame,step,G,startMatch,clearField,mapChanged} from './game.js';
+import {initLobby,showLobby,hideLobby,lobbyStep,showPause,hidePause,showResult,setShowGun,setShowLook,setShowArmor,setStandItem,setShopping,toast} from './lobby.js';
 import {SAVE,persist,addCoins,gear,matchReward,MIGRATED,GUNS} from './meta.js';
 import {initShop,openShop,offerDaily} from './shop.js';
+import {initSeason,seasonReward} from './season.js';
 import {initStory,openStory,startChapter,storyOver} from './story.js';
 import {initTutorial,leaveTutorial} from './tutorial.js';
 import {initSettings} from './settings.js';
@@ -81,17 +84,18 @@ loadAll((g,t)=>{$('lbar').style.width=(100*g/t).toFixed(1)+'%';$('ltxt').textCon
   /* a friendly match in an online room (friends on both sides) gives no coins, titles or leaderboard points:
      only rooms where every player is on the same team (together against the computer) count */
   if(G.friendly){showResult(r,{coins:{rows:[['友誼賽：不計金幣、稱號和排行榜',0]],total:0},friendly:1});return;}
-  const coins=matchReward(r),titles=checkPerm(r,{diff:G.diff,gun:gear().gun.id,side:G.side,team:G.player.team});lbSubmit(r);lobbyTitle();if(titles.length)sfx.title&&sfx.title();
+  const coins=matchReward(r),titles=checkPerm(r,{diff:G.diff,gun:gear().gun.id,side:G.side,team:G.player.team});lbSubmit(r);lobbyTitle();r.flakes=seasonReward(r);if(titles.length)sfx.title&&sfx.title();
   if(G.story)storyOver(r,info=>showResult(r,{coins,story:info,titles}));else showResult(r,{coins,titles});};
- initShop({toast,show:g=>setShowGun(g||gear().gun),showArm:a=>setShowArmor((a||gear().arm).model),stand:setStandItem,shopping:setShopping,equip:applyGear});
+ initShop({toast,show:g=>setShowGun(g||gear().gun),look:(s,c)=>{const g=gear();setShowLook(s||g.skin,c||g.charm);},showArm:a=>setShowArmor((a||gear().arm).model),stand:setStandItem,shopping:setShopping,equip:applyGear});
  initStory({play:start});
  initBoards({toast});loadShared();
+ initSeason({equip:()=>{applyGear();lobbyTitle();},play:m=>{G.mode=m;try{localStorage.setItem('ps2_mode',m);}catch(e){}start();}});
  initTutorial(scene,{onMode:m=>{G.mode=m;try{localStorage.setItem('ps2_mode',m);}catch(e){}start();},onAgain:()=>{G.mode='tut';start();},onLobby:toLobby,
   onDone:()=>{if(SAVE.tut)return 0;SAVE.tut=1;persist();addCoins(100);return 100;}});
  $('navShop').onclick=openShop;$('coinBtn').onclick=openShop;$('navStory').onclick=openStory;
  $('navTut').onclick=()=>{G.mode='tut';start();};
  $('resNext').onclick=()=>{const i=G.story?G.story.i+1:0;$('result').hidden=true;toLobby();startChapter(i);};
- initNet({toast,toLobby,startUI:()=>{uiPlay();toast('點一下畫面開始');}});
+ initNet({toast,toLobby,useMap,startUI:()=>{dressXmas(G.mode==='snow'&&G.map==='arena');uiPlay();toast('點一下畫面開始');}});
  applyGear();
  /* the lobby no longer draws the arena, so draw it once from both ends now, behind the loading screen: its textures are then
     already on the graphics card when the first match starts */
@@ -104,21 +108,30 @@ loadAll((g,t)=>{$('lbar').style.width=(100*g/t).toFixed(1)+'%';$('ltxt').textCon
  streamGate(()=>G.state==='play',renderer);setTimeout(()=>streamDetail(qname,[gear().gun.model]).then(()=>{window.__detail=true;}),400);
 }).catch(showErr);
 
-/* 開戰 / 再來一局: a fresh match of the chosen mode */
-function start(){audioOn();G.friendly=false;G.lineup=null;try{const v=__W.video;if(v){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});}}catch(e){}
+/* the field for this match: built on first use (behind a loading note), then switched to */
+export async function useMap(id){
+ if(!MAPS[id])id='arena';
+ if(!hasMap(id)){const b=$('mload');b.hidden=false;try{await loadMap(id,(g,t)=>{$('mlbar').style.width=(100*g/t).toFixed(0)+'%';});}catch(e){console.warn('map',e);toast('地圖載入失敗，先用室內漆彈館');id='arena';}b.hidden=true;if(!hasMap(id))id='arena';}
+ if(G.map!==id||__W.map!==id){setMap(id);G.map=id;navReset();mapChanged();brainMap(id);renderer.shadowMap.needsUpdate=true;}
+ return id;
+}
+/* which field a mode is played on: the story, the tutorial and the training range stay indoors */
+const mapFor=()=>{const id=G.mode==='tut'?'arena':G.mode==='snow'?'snow':G.story&&G.story.map?G.story.map:G.story?'arena':G.mapPick||'arena';return MAPS[id]&&MAPS[id].ready?id:'arena';};
+function start(){audioOn();const id=mapFor();if(hasMap(id)){useMap(id);startNow();}else useMap(id).then(startNow);}
+function startNow(){dressXmas(G.mode==='snow'&&G.map==='arena');G.friendly=false;G.lineup=null;try{const v=__W.video;if(v){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});}}catch(e){}
  G.gear=gear();startMatch();uiPlay();}
 /* into the match: lobby and menus away, HUD on */
 /* every button in the menus clicks */
 addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(!b||b.disabled||G.state==='play')return;audioOn();sfx.ui(b.id==='play'||b.id==='again'?'go':b.id==='dlyGo'?'coin':'tap');});
-function uiPlay(){audioOn();surface(G.map);ambience(G.map);for(const id of ['result','daily','net','shop','story','pick','settings'])if($(id))$(id).hidden=true;hideLobby();hidePause();if(cam.view&&cam.view.enabled){cam.clearViewOffset();cam.updateProjectionMatrix();}$('hud').hidden=false;G.state='play';lock();}
+function uiPlay(){audioOn();surface(G.mode==='snow'||G.map!=='arena'?'forest':'arena');ambience(G.map);for(const id of ['result','daily','net','shop','story','pick','settings'])if($(id))$(id).hidden=true;hideLobby();hidePause();if(cam.view&&cam.view.enabled){cam.clearViewOffset();cam.updateProjectionMatrix();}$('hud').hidden=false;G.state='play';lock();}
 /* hosting a room: everyone's gear loaded, the match built, friends put in bots' places, then they get the roster */
-async function startNet(){if(!(await hostPrepare()))return;G.story=null;G.winAt=null;G.gear=gear();startMatch();hostStarted();uiPlay();}
+async function startNet(){if(!(await hostPrepare()))return;G.story=null;await useMap(mapFor());G.winAt=null;G.gear=gear();dressXmas(G.mode==='snow'&&G.map==='arena');startMatch();hostStarted();uiPlay();}
 function pause(){if(G.state!=='play')return;G.state='pause';showPause();}
 function resume(){hidePause();G.state='play';lock();}
 function toLobby(){try{document.exitPointerLock();}catch(e){}watchStop();ambience(null);if(G.net)matchDone();leaveTutorial();clearField();showLobby();$('tutNew').hidden=!!SAVE.tut;}
 /* the shop's choices: stats into the game; the marker model into your hands and the lobby soldier's (loaded on first use) */
 function applyGear(){const g=gear();G.gear=g;sendLoad();setShowArmor(g.arm.model);
- loadModel(g.gun.model).then(()=>{if(gear().gun.id!==g.gun.id)return;if(G.player&&G.player.arms)G.player.arms.setGun(g.gun.model,g.gun.gripL);setShowGun(g.gun);}).catch(e=>console.warn('gun',e));}
+ loadModel(g.gun.model).then(()=>{if(gear().gun.id!==g.gun.id)return;if(G.player&&G.player.arms){G.player.arms.setGun(g.gun.model,g.gun.gripL);G.player.arms.setLook(g.skin,g.charm);}setShowGun(g.gun);setShowLook(g.skin,g.charm);}).catch(e=>console.warn('gun',e));}
 canvas.addEventListener('mousedown',()=>{if(G.state==='play'&&!mouse.locked&&!mouse.noLock)lock();});
 
 /* dynamic resolution: keep ~55+ fps by trading sharpness, never above the quality's limit */
@@ -132,7 +145,7 @@ function adapt(dt){if(G.state!=='play'||dt<=0)return;if(dt>.2){fAcc=0;fN=0;retur
 let last=performance.now();
 function frame(now){
  const raw=(now-last)/1000,dt=Math.max(0,Math.min(.05,raw));last=now;
- try{if(G.state==='lobby')lobbyStep(dt,cam);else step(dt);}catch(e){showErr(e);G.state='error';}
+ try{if(G.state==='lobby')lobbyStep(dt,cam);else{step(dt);stepXmas(dt,cam);}}catch(e){showErr(e);G.state='error';}
  draw();
  adapt(raw);
  requestAnimationFrame(frame);

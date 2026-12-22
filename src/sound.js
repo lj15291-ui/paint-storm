@@ -75,6 +75,8 @@ export const sfx={
  win(){for(const [f,k,d] of [[523,0,.18],[659,.12,.18],[784,.24,.2],[1047,.36,.6],[784,.36,.6]])tone(f,f,d,.15,'triangle',k,true);},
  lose(){for(const [f,k,d] of [[392,0,.22],[349,.18,.22],[294,.36,.6]])tone(f,f*.985,d,.15,'triangle',k,true);},
  flag(good){if(good){tone(660,660,.1,.16,'square');tone(990,990,.2,.14,'square',.1,true);}else{tone(440,440,.14,.16,'square');tone(330,330,.24,.16,'square',.14,true);}},
+ freeze(P){const to=P?at(P,8,60):master;if(!to)return;noise(.22,5200,1800,.4,'bandpass',1.4,true,to);for(const [f,d] of [[2637,0],[3136,.05],[3951,.1]])tone(f,f*.98,.3,.1,'sine',d,true,to);tone(180,70,.16,.3,'triangle',0,false,to);},
+ thaw(P){const to=P?at(P,8,60):master;if(!to)return;noise(.16,2400,5200,.3,'bandpass',1.2,true,to);for(const [f,d] of [[784,0],[988,.06],[1319,.12]])tone(f,f,.22,.13,'triangle',d,true,to);},
  ping(P){const to=P?at(P,14,90):master;if(!to)return;tone(1480,1480,.09,.18,'sine',0,true,to);tone(1976,1976,.16,.16,'sine',.09,true,to);},
  /* menus */
  ui(k){if(k==='go'){tone(392,784,.12,.14,'triangle');tone(1175,1175,.16,.1,'triangle',.09,true);}else if(k==='coin'){tone(1319,1319,.07,.12,'square');tone(1976,1976,.22,.11,'square',.07,true);}

@@ -49,4 +49,6 @@ export function findPath(ax,az,bx,bz){
   out.push(pts[far]);fx=pts[far].x;fz=pts[far].z;k=far+1;}
  return out;
 }
+/* another map: the grid is worked out again */
+export const navReset=()=>{OPEN=null;G_=null;};
 export const navReady=()=>{if(!OPEN)build();};

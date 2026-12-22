@@ -35,6 +35,7 @@ export function blobURL(seed){const c=document.createElement('canvas');c.width=c
 let ballIM=null,streakIM=null,trail=null,page=null,drops=null;
 const _c=new THREE.Color(),_mm=new THREE.Matrix4(),_qq=new THREE.Quaternion(),_ss=new THREE.Vector3(),_zz=new THREE.Vector3(0,0,1),_dv=new THREE.Vector3();
 const lin=new Map();const colOf=hex=>{let c=lin.get(hex);if(!c){c=new THREE.Color(hex);lin.set(hex,c);}return c;};
+let ballK=1;export function setBallSize(k){ballK=k;}/* snowballs are bigger */
 const TRN=7;
 export function initPaint(sc){
  scene=sc;
@@ -161,7 +162,7 @@ export function updatePaint(dt,bodies,onHit){
   /* floor */
   if(b.p.y<=0&&_p0.y>0){const t=_p0.y/(_p0.y-b.p.y)*len;if(t<best){best=t;hit={kind:'floor'};}}
   /* boards (1.15 m) and nets: a ball reaching the field edge stops there */
-  const out=Math.abs(b.p.x)>HX||Math.abs(b.p.z)>HZ;
+  const out=!W.open&&(Math.abs(b.p.x)>HX||Math.abs(b.p.z)>HZ);/* outdoors a ball simply flies on into the trees */
   if(!hit&&out){const hp=b.p;if(hp.y<1.15){hit={kind:'board'};best=len;}else{hit={kind:'net'};best=len;}}
   if(hit){
    const P=_p0.clone().addScaledVector(_d,best);
@@ -179,7 +180,7 @@ let bAny=0;
 function drawBalls(){
  const n=balls.length;if(!n&&!bAny)return;bAny=n;
  const tp=trail.geometry.attributes.position.array,tc=trail.geometry.attributes.color.array;let q=0;
- for(let i=0;i<n;i++){const b=balls[i],d=EAR.distanceTo(b.p),k=1+Math.min(1.7,d/16),C=colOf(b.col);
+ for(let i=0;i<n;i++){const b=balls[i],d=EAR.distanceTo(b.p),k=(1+Math.min(1.7,d/16))*ballK,C=colOf(b.col);
   _mm.makeScale(k,k,k);_mm.setPosition(b.p);ballIM.setMatrixAt(i,_mm);ballIM.setColorAt(i,C);
   _dv.copy(b.v).normalize();_qq.setFromUnitVectors(_zz,_dv);const L=Math.min(1.5,Math.max(.01,b.o.distanceTo(b.p)-.25));_ss.set(k,k,L);_mm.compose(b.p,_qq,_ss);streakIM.setMatrixAt(i,_mm);streakIM.setColorAt(i,C);
   for(let j=0;j<TRN-1;j++)for(const e of [j,j+1]){tp[q*3]=b.tp[e*3];tp[q*3+1]=b.tp[e*3+1];tp[q*3+2]=b.tp[e*3+2];tc[q*4]=C.r;tc[q*4+1]=C.g;tc[q*4+2]=C.b;tc[q*4+3]=.55*(1-e/(TRN-1));q++;}}

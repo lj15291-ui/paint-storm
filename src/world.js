@@ -42,15 +42,36 @@ function netTex(){
  return canvasTex(64,64,(g,w,h)=>{g.clearRect(0,0,w,h);g.strokeStyle='rgba(20,22,26,.85)';g.lineWidth=2;g.beginPath();g.moveTo(0,1);g.lineTo(w,1);g.moveTo(1,0);g.lineTo(1,h);g.stroke();},false);
 }
 
-export function buildWorld(scene,Q){
+/* the places to play. Each has its own group in the scene, its own bunkers and footprints; switching swaps what the rest of the
+   game reads (W.bunkers for paint, OBS for walking, sight and the computer players) and the light. Both fields are the same size. */
+export const MAPS={arena:{name:'室內漆彈館',ready:1},forest:{name:'野外樹林'},snow:{name:'聖誕雪林',season:1}}/* ready: its models are in */;
+const PLACE={};let LIGHT=null,SCN=null,QQ=null;W.map='arena';
+export function setMap(id){
+ const P=PLACE[id];if(!P)return false;if(W.map===id&&P.on)return true;
+ for(const k in PLACE){PLACE[k].on=k===id;if(PLACE[k].group!==P.group)PLACE[k].group.visible=false;}
+ P.group.visible=true;OBS.length=0;for(const o of P.obs)OBS.push(o);W.bunkers=P.bunkers;W.map=id;W.open=!!P.open;P.show&&P.show();
+ const L=P.light;LIGHT.hemi.color.set(L.sky);LIGHT.hemi.groundColor.set(L.gnd);LIGHT.hemi.intensity=L.amb;LIGHT.sun.color.set(L.sun);LIGHT.sun.intensity=L.sunI;LIGHT.sun.position.set(...L.sunP);LIGHT.fill.color.set(L.fill);LIGHT.fill.intensity=L.fillI;LIGHT.fill.position.set(...L.fillP);
+ SCN.background=L.bg;SCN.fog.color.set(L.fog[0]);SCN.fog.near=L.fog[1];SCN.fog.far=L.fog[2];if(L.env!==undefined)SCN.environment=L.env||LIGHT.env;
+ return true;
+}
+export const hasMap=id=>!!PLACE[id];
+/* a map's builder registers what it made: {group, obs, bunkers, light, open (no hall: balls fly out over the edge), show} */
+export function addMap(id,p){PLACE[id]=p;}
+/* the outdoor maps are fetched and built the first time they are chosen */
+export async function loadMap(id,onProgress){if(PLACE[id])return true;const m=await import('./forest.js');await m.buildForest(SCN,QQ,onProgress);return !!PLACE[id];}
+export {canvasTex};
+
+export function buildWorld(scene0,Q){
+ SCN=scene0;QQ=Q;const scene=new THREE.Group();scene.name='arena';scene0.add(scene);W.arena=scene;
  const X=HALL.X,Z=HALL.Z,H=HALL.H;
  /* lights: hemisphere + one shadowed key light from the roof + the glow of the panels */
- scene.add(new THREE.HemisphereLight(0xe9edf6,0x3a3e45,.8));
+ const hemi=new THREE.HemisphereLight(0xe9edf6,0x3a3e45,.8);scene0.add(hemi);
  const sun=new THREE.DirectionalLight(0xfff4e4,2.3);sun.position.set(-14,40,9);sun.target.position.set(0,0,0);
  if(Q.shadows){sun.castShadow=true;const s=sun.shadow;s.mapSize.set(Q.shadowSize,Q.shadowSize);const c=s.camera;c.left=-HX-3;c.right=HX+3;c.top=HZ+3;c.bottom=-HZ-3;c.near=10;c.far=70;s.bias=-.0004;s.normalBias=.03;}
- scene.add(sun,sun.target);
- const fill=new THREE.DirectionalLight(0xdfe6f2,.45);fill.position.set(10,20,-15);scene.add(fill);
- scene.background=new THREE.Color(0x1b1d22);scene.fog=new THREE.Fog(0x24262c,45,130);
+ scene0.add(sun,sun.target);
+ const fill=new THREE.DirectionalLight(0xdfe6f2,.45);fill.position.set(10,20,-15);scene0.add(fill);
+ scene0.background=new THREE.Color(0x1b1d22);scene0.fog=new THREE.Fog(0x24262c,45,130);
+ LIGHT={hemi,sun,fill,env:scene0.environment};
 
  /* hall floor around the field */
  {const t=floorTex();t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(X/2,Z/2);
@@ -86,7 +107,7 @@ export function buildWorld(scene,Q){
    let bad=false;for(const b of OBS){if(Math.abs(x-b.x)<b.w/2+.1&&Math.abs(z-b.z)<b.d/2+.1){bad=true;break;}}if(bad)continue;
    o.position.set(x,0,z);o.rotation.set((Math.random()-.5)*.5,Math.random()*6.28,(Math.random()-.5)*.5);const h=.025+Math.random()*.045;o.scale.set(1+Math.random()*1.5,h,1);o.updateMatrix();im.setMatrixAt(k,o.matrix);
    const s=Math.sin(x*3.14159/3.2)>0?.05:-.02;col.setRGB(.25+s*.5+Math.random()*.08,.42+s+Math.random()*.12,.1+Math.random()*.05,THREE.SRGBColorSpace);im.setColorAt(k,col);k++;}
-  im.count=k;im.receiveShadow=true;scene.add(im);
+  im.count=k;im.receiveShadow=true;scene.add(im);W.blades=im;
  }
  /* walls: the user's concrete panel with neon strips, tiled all round; the strips glow */
  {const TW=9,TH=TW*1060/2048;
@@ -138,6 +159,7 @@ export function buildWorld(scene,Q){
   const m=new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,opacity:.5,polygonOffset:true,polygonOffsetFactor:-2}),g=new THREE.PlaneGeometry(1,1);
   for(const o of OBS){const s=new THREE.Mesh(g,m);s.rotation.x=-Math.PI/2;s.position.set(o.x,.012,o.z);s.scale.set(o.w+1.4,o.d+1.4,1);s.renderOrder=1;scene.add(s);}}
  hvac(scene);
+ addMap('arena',{group:scene,obs:OBS.slice(),bunkers:W.bunkers,on:true,light:{sky:0xe9edf6,gnd:0x3a3e45,amb:.8,sun:0xfff4e4,sunI:2.3,sunP:[-14,40,9],fill:0xdfe6f2,fillI:.45,fillP:[10,20,-15],bg:scene0.background,fog:[0x24262c,45,130],env:null}});
  return {sun};
 }
 

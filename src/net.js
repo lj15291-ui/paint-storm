@@ -5,8 +5,9 @@
 import * as THREE from 'three';
 import {titleName,worn} from './titles.js';
 import {G,HOOK,MODES,countdown,mvp,showPing,obeyPing,spawn,msg,feed,bodyOf,newRound,stepPlayer,stepFlags,hud,bot,flashDmg,hitMarker,finish,css,playerKill,playerDied,teamKill,clutchCheck,roundStats,newStats} from './game.js';
-import {fire,updatePaint,paintMat,resetPaint,setWind,WIND,TEAM_COL} from './paint.js';
+import {fire,updatePaint,paintMat,resetPaint,setBallSize,setWind,WIND,TEAM_COL} from './paint.js';
 import {clearHud} from './hudx.js';
+import {freeze,stepSnow,thaw,clearSnow,SNOW_COL} from './snow.js';
 import {sfx} from './sound.js';
 import {RL} from './reload.js';
 import {loadModel} from './assets.js';
@@ -14,7 +15,7 @@ import {gear,ARMORS,GUNS,balNo} from './meta.js';
 import {S,saveSettings} from './settings.js';
 
 const $=id=>document.getElementById(id);
-const OK_MODES=['elim','ctf','arcade'];
+const OK_MODES=['elim','ctf','arcade','snow'];
 export const NET={names:{},on:false,role:null,id:-1,ws:null,code:'',peers:[],loads:{},name:'',slots:[0,'ai','ai','ai','ai','ai','ai','ai','ai','ai'],sel:-1,gs:{},fx:[],ev:[],tickAt:0,sendAt:0,busy:false,snap:null,shots:[],me:-1,inMatch:false};
 const host=()=>NET.on&&NET.role==='host',guest=()=>NET.on&&NET.role==='guest';
 const r2=v=>Math.round(v*100)/100,r3=v=>Math.round(v*1000)/1000;
@@ -55,7 +56,7 @@ function onMsg(e){
  else if(m.t==='msg')recv(m.from,m.d);
 }
 /* what I look like: marker and armour, so everyone sees the right ones */
-function sendLoad(){if(!guest())return;const g=gear();send({t:'load',name:NET.name||'',title:titleName(worn()),gun:g.gun.model,gripL:g.gun.gripL||null,arm:g.arm.model,plates:g.arm.plates||0,dmg:g.arm.dmg||1},'host');}
+function sendLoad(){if(!guest())return;const g=gear();send({t:'load',name:NET.name||'',title:titleName(worn()),gun:g.gun.model,gripL:g.gun.gripL||null,arm:g.arm.model,plates:g.arm.plates||0,dmg:g.arm.dmg||1,sk:g.skin,ch:g.charm},'host');}
 function recv(from,d){
  if(host()){
   if(d.t==='load'){NET.loads[from]=d;loadModel(d.gun).catch(()=>{});loadModel(d.arm).catch(()=>{});info();shareCfg();}
@@ -81,7 +82,7 @@ const humansOn=t=>NET.slots.slice(t*5,t*5+5).filter(v=>typeof v==='number').leng
 const friendly=()=>humansOn(0)>0&&humansOn(1)>0;
 /* before 開戰: everyone's marker and armour loaded */
 export async function hostPrepare(){
- if(!OK_MODES.includes(G.mode)){UI.toast&&UI.toast('連線目前支援：淘汰賽、奪旗賽、街機');return false;}
+ if(!OK_MODES.includes(G.mode)){UI.toast&&UI.toast('連線目前支援：淘汰賽、奪旗賽、街機、雪人大作戰');return false;}
  fixSlots();
  for(const t of [0,1])if(!NET.slots.slice(t*5,t*5+5).some(v=>v!=null)){UI.toast&&UI.toast((t?'藍隊':'紅隊')+'一個人都沒有：放個人或電腦進去');return false;}
  const ps=[];for(const L of Object.values(NET.loads)){ps.push(loadModel(L.gun).catch(()=>{}),loadModel(L.arm).catch(()=>{}));}
@@ -94,18 +95,18 @@ export function hostStarted(){
  G.player.name=NET.name||'房主';
  ids.forEach(id=>{const f=L.find(x=>x.wantNet===id);if(!f)return;const d=NET.loads[id]||{};
   f.net=id;f.name0=f.name0||f.name;f.name=d.name||('朋友 '+id);f.title=d.title||'';f.plates0=d.plates||0;f.dmgK=d.dmg||1;
-  if(d.gun)f.s.setGun(d.gun,d.gripL);if(d.arm)f.s.setArmor(d.arm);spawn(f,true);});
+  if(d.gun)f.s.setGun(d.gun,d.gripL);if(d.arm)f.s.setArmor(d.arm);f.s.setLook(String(d.sk||'none'),String(d.ch||'none'));spawn(f,true);});
  const g=G.gear||gear();
- const roster=L.map(f=>f.isPlayer?{team:f.team,slot:f.slot,n:f.nTeam,name:f.name,title:titleName(worn()),gun:g.gun.model,gripL:g.gun.gripL||null,arm:g.arm.model,net:0}
-  :{team:f.team,slot:f.slot,n:f.nTeam,name:f.name,title:f.net!=null?f.title||'':'',gun:f.net!=null?(NET.loads[f.net]||{}).gun:f.gun&&!f.giant?f.gun.model:null,gripL:f.net!=null?(NET.loads[f.net]||{}).gripL:f.gun&&!f.giant?f.gun.gripL||null:null,arm:f.net!=null?(NET.loads[f.net]||{}).arm:null,net:f.net==null?-1:f.net});
- for(const id of ids){const me=L.findIndex(f=>f.net===id);if(me>=0)send({t:'start',mode:G.mode,duel:G.duel,fr:G.friendly?1:0,diff:G.diff,roster,me,wd:[r2(WIND.bx),r2(WIND.bz)]},id);}
+ const roster=L.map(f=>f.isPlayer?{team:f.team,slot:f.slot,n:f.nTeam,name:f.name,title:titleName(worn()),gun:g.gun.model,gripL:g.gun.gripL||null,arm:g.arm.model,net:0,sk:g.skin,ch:g.charm}
+  :{team:f.team,slot:f.slot,n:f.nTeam,name:f.name,title:f.net!=null?f.title||'':'',gun:f.net!=null?(NET.loads[f.net]||{}).gun:f.gun&&!f.giant?f.gun.model:null,gripL:f.net!=null?(NET.loads[f.net]||{}).gripL:f.gun&&!f.giant?f.gun.gripL||null:null,arm:f.net!=null?(NET.loads[f.net]||{}).arm:null,net:f.net==null?-1:f.net,sk:f.net!=null?(NET.loads[f.net]||{}).sk:null,ch:f.net!=null?(NET.loads[f.net]||{}).ch:null});
+ for(const id of ids){const me=L.findIndex(f=>f.net===id);if(me>=0)send({t:'start',mode:G.mode,map:G.map,duel:G.duel,fr:G.friendly?1:0,diff:G.diff,roster,me,wd:[r2(WIND.bx),r2(WIND.bz)]},id);}
  for(const f of L)f.wantNet=undefined;
  NET.fx=[];NET.ev=[];NET.inMatch=true;installHost();
 }
 function installHost(){
  HOOK.fire=(f,o,d,bal)=>{NET.fx.push([f.id,r3(o.x),r3(o.y),r3(o.z),r3(d.x),r3(d.y),r3(d.z),bal?bal.i:0]);};
  HOOK.hit=(f,a,P,ball,head,plate)=>{const v=ball.v.clone().normalize();NET.ev.push({k:'h',v:f.id,a:a?a.id:-1,p:[r3(P.x),r3(P.y),r3(P.z)],d:[r3(v.x),r3(v.y),r3(v.z)],tm:ball.team,c:ball.col,h:head?1:0,pl:plate?1:0,hp:Math.round(f.hp),n:f.plates||0});};
- HOOK.elim=(f,a,head)=>{NET.ev.push({k:'e',v:f.id,a:a?a.id:-1,h:head?1:0});};
+ HOOK.elim=(f,a,head)=>{NET.ev.push({k:'e',v:f.id,a:a?a.id:-1,h:head?1:0,x:r2(f.x),z:r2(f.z)});};
  HOOK.feed=(html,col)=>{NET.ev.push({k:'f',html,col:col||null});};
  HOOK.round=n=>{NET.ev.push({k:'r',n});};
  HOOK.rend=w=>{NET.ev.push({k:'re',w});};
@@ -139,7 +140,7 @@ const gunId=bal=>bal&&GUNS[bal.i-1]?GUNS[bal.i-1].id:'std';
 function tick(dt){
  if(!host()||!NET.inMatch)return;
  NET.tickAt+=dt;if(NET.tickAt<.05)return;NET.tickAt=0;
- const f=G.fighters.map(f=>[r2(f.x),r2(f.y||0),r2(f.z),r3(f.yaw),r2(f.pitch),r2(f.cr||0),r2(f.vx||0),r2(f.vz||0),f.alive?1:0,f.aiming||f.ads>.5?1:0,r2(f.reload||0),r2(f.rlFrac||0),f.slide>0?1:0]);
+ const f=G.fighters.map(f=>[r2(f.x),r2(f.y||0),r2(f.z),r3(f.yaw),r2(f.pitch),r2(f.cr||0),r2(f.vx||0),r2(f.vz||0),f.alive?1:0,f.aiming||f.ads>.5?1:0,r2(f.reload||0),r2(f.rlFrac||0),f.slide>0?1:0,f.frozen?r2(f.thaw||0):-1]);
  const fl=G.mode==='ctf'?G.flags.map(F=>[F.state==='home'?0:F.state==='carried'?1:2,F.carrier?F.carrier.id:-1,r2(F.pos.x),r2(F.pos.z)]):null;
  send({t:'s',f,fl,tm:r2(G.time),sc:G.score,rd:G.round,it:r2(G.inter),cd:r2(G.cd||0),fx:NET.fx,ev:NET.ev});
  NET.fx=[];NET.ev=[];
@@ -149,8 +150,8 @@ function tick(dt){
 async function guestStart(d){
  note('房主開戰了，載入中…');
  const ps=[];for(const R of d.roster){if(R.gun)ps.push(loadModel(R.gun).catch(()=>{}));if(R.arm)ps.push(loadModel(R.arm).catch(()=>{}));}
- await Promise.all(ps);
- resetPaint();
+ await Promise.all(ps);if(UI.useMap)await UI.useMap(d.map||'arena');
+ resetPaint();clearSnow();setBallSize(d.mode==='snow'?2.1:1);
  if(d.wd)setWind(d.wd[0],d.wd[1]);else setWind(0,0);
  G.mode=d.mode;G.duel=!!d.duel;G.friendly=!!d.fr;G.lineup=null;G.diff=d.diff;G.net={guest:true};G.gear=gear();
  /* my own fighter is where the host put me; everyone else is a body that follows the host */
@@ -158,8 +159,8 @@ async function guestStart(d){
  d.roster.forEach((R,i)=>{
   let f;if(i===d.me){f=P;P.giant=false;P.scale=1;}
   else{f=bot(R.team,cnt[R.team]++);f.net=null;f.name0=f.name0||f.name;
-   if(R.gun)f.s.setGun(R.gun,R.gripL);else f.s.setGun('mk_std',null);f.s.setArmor(R.arm||'ar_std');}
-  f.team=R.team;f.slot=R.slot;f.nTeam=R.n;f.name=R.name;f.id=i;f.inMatch=true;f.st={k:0,d:0,h:0,c:0};f.col=null;f.htag=i!==d.me&&R.net!=null&&R.net>=0;f.title=R.title||'';list.push(f);
+   if(R.gun)f.s.setGun(R.gun,R.gripL);else f.s.setGun('mk_std',null);f.s.setArmor(R.arm||'ar_std');f.s.setLook(R.sk||'none',R.ch||'none');}
+  f.team=R.team;f.slot=R.slot;f.nTeam=R.n;f.name=R.name;f.id=i;f.inMatch=true;f.st={k:0,d:0,h:0,c:0};f.frozen=false;f.col=d.mode==='snow'?SNOW_COL[R.team]:null;f.htag=i!==d.me&&R.net!=null&&R.net>=0;f.title=R.title||'';list.push(f);
  });
  P.name=NET.name||'你';
  G.fighters=list;G.score=[0,0];G.round=1;G.inter=0;G.over=null;G.stats=newStats();G.lives=15;clearHud();
@@ -195,9 +196,9 @@ function event(e){
   else if(V.s){V.hp=e.hp;const sp=V.s.paintAt(new THREE.Vector3(...e.p),new THREE.Vector3(...e.d),paintMat(col),(e.h?.13:.18)*(V.scale||1));if(sp)V.splats.push(sp);}
   if(A===P){hitMarker(e.pl?'p':e.hp<=0&&A.team!==V.team?'k':e.h?'h':'b');if(A.team!==V.team)G.stats.hits++;}}
  else if(e.k==='p'){if(e.q&&e.q.team===P.team&&e.q.by!==P.id)showPing(e.q);}
- else if(e.k==='e'){if(!V)return;V.alive=false;V.rt=0;V.hp=0;if(V.st)V.st.d++;if(A&&A.st&&A.team!==V.team){A.st.k++;if(e.h)A.st.h++;}
+ else if(e.k==='e'){if(!V)return;V.alive=false;V.rt=0;V.hp=0;if(G.mode==='snow'){V.x=e.x==null?V.x:e.x;V.z=e.z==null?V.z:e.z;freeze(V);}if(V.st)V.st.d++;if(A&&A.st&&A.team!==V.team){A.st.k++;if(e.h)A.st.h++;}
   if(A===P){if(A.team===V.team)teamKill(V);else playerKill(V,e.h);}if(V===P)playerDied();clutchCheck();
-  if(V===P)msg(G.mode==='arcade'?'你被淘汰了':'你被淘汰了，觀戰中','#ff6b7a',2.4);}
+  if(V===P)msg(G.mode==='snow'?'你變成雪人了！等隊友來救':G.mode==='arcade'?'你被淘汰了':'你被淘汰了，觀戰中','#ff6b7a',2.4);}
  else if(e.k==='f')feed(e.html,e.col||undefined,true);
  else if(e.k==='r'){G.round=e.n;if(e.n>1)newRound();}
  else if(e.k==='re'){roundStats(e.w);const w=e.w,tn=w===0?'紅隊':'藍隊';msg(w<0?'這回合平手':tn+' 贏下第 '+G.round+' 回合',w<0?'#fff':w===0?'#ff6b7a':'#5cc0ff',2.6);}
@@ -211,7 +212,8 @@ function guestStep(dt){
  if(G.over){NET.overT-=dt;if(NET.overT<=0){NET.inMatch=false;finish();return;}}
  if(s){for(let i=0;i<G.fighters.length;i++){const f=G.fighters[i],a=s.f[i];if(!a||f===P)continue;
   const hard=Math.hypot(a[0]-f.x,a[2]-f.z)>4||!f.alive&&a[8],k=hard?1:Math.min(1,14*dt);
-  if(!f.alive&&a[8]){spawn(f,true);}/* back in play (respawn, next round) */
+  if(!f.alive&&a[8]){if(f.frozen)thaw(f,null);else spawn(f,true);}/* back in play (respawn, next round, thawed) */
+  if(f.frozen&&a[13]>=0)f.thaw=a[13];
   f.x+=(a[0]-f.x)*k;f.z+=(a[2]-f.z)*k;f.y=a[1];
   let da=((a[3]-f.yaw)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;f.yaw+=da*(hard?1:Math.min(1,18*dt));
   f.pitch=a[4];f.cr=a[5];f.vx=a[6];f.vz=a[7];f.aiming=!!a[9];f.reload=a[10];f.rlFrac=a[11];f.slide=a[12]?.5:0;
@@ -220,10 +222,12 @@ function guestStep(dt){
   /* my own place only when the host moved me (round start, respawn) */
   const me=s.f[NET.me];if(me&&P.alive&&Math.hypot(me[0]-P.x,me[2]-P.z)>6&&G.inter>0){P.x=me[0];P.z=me[2];}}
  if(G.cd>0){G.cd=Math.max(0,G.cd-dt);countdown();}
+ /* my own snowman: the host says when I am free */
+ if(P.frozen&&s&&s.f[NET.me]){const a=s.f[NET.me];if(a[13]>=0)P.thaw=a[13];if(a[8]&&P.fz>.5)thaw(P,null);}
  stepPlayer(P,dt);
- if(G.mode==='ctf')stepFlags(dt);
+ if(G.mode==='ctf')stepFlags(dt);if(G.mode==='snow')stepSnow(dt,false);
  updatePaint(dt,G.fighters.map(bodyOf),()=>{});/* the host decides hits; here a ball that meets a body just ends */
- for(const f of G.fighters)if(f.s){const vis=f.alive||f.rt<2.5;f.s.setVisible(vis);if(vis)f.s.update(dt,f,G.cam);}
+ for(const f of G.fighters)if(f.s){const vis=f.alive||f.rt<2.5&&!f.frozen;f.s.setVisible(vis);if(vis)f.s.update(dt,f,G.cam);}
  hud(dt);
  NET.sendAt+=dt;
  if(NET.sendAt>=1/30){NET.sendAt=0;
@@ -236,7 +240,7 @@ export function matchDone(){
  if(host()&&NET.inMatch)send({t:'lobby'});
  NET.inMatch=false;
  for(const k of Object.keys(HOOK))delete HOOK[k];
- for(const f of G.fighters){if(f.isPlayer)continue;if(f.name0){f.name=f.name0;}if(f.net!=null||G.net&&G.net.guest){f.s.setGun('mk_std',null);f.s.setArmor('ar_std');}f.net=null;f.htag=false;f.title='';f.plates0=0;f.dmgK=1;}
+ for(const f of G.fighters){if(f.isPlayer)continue;if(f.name0){f.name=f.name0;}if(f.net!=null||G.net&&G.net.guest){f.s.setGun('mk_std',null);f.s.setArmor('ar_std');f.s.setLook('none','none');}f.net=null;f.htag=false;f.title='';f.plates0=0;f.dmgK=1;}
  if(G.player)G.player.name='你';
  G.net=null;G.duel=false;G.lineup=null;
 }

@@ -69,7 +69,7 @@ function lineup(){
 /* ---------- where a hit came from, and paint on the goggles ---------- */
 const DIRS=[];
 export function hitFrom(x,z,col){
- const el=document.createElement('div');el.className='hd';el.innerHTML=`<svg viewBox="0 0 300 300"><path d="M112 43A114 114 0 0 1 188 43L181.500 60A95 95 0 0 0 118.500 60Z" fill="${col||'#ff3b57'}"/></svg>`;
+ const el=document.createElement('div');el.className='hd';el.innerHTML=`<svg viewBox="0 0 300 300"><path d="M112 43A114 114 0 0 1 188 43L181.5 60A95 95 0 0 0 118.5 60Z" fill="${col||'#ff3b57'}"/></svg>`;
  $('hdir').appendChild(el);DIRS.push({x,z,t:0,el});while(DIRS.length>5){DIRS.shift().el.remove();}
 }
 export function goggles(col,n=2,big=1){

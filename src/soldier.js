@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import {DecalGeometry} from 'three/addons/geometries/DecalGeometry.js';
 import {A,onHD,loadModel} from './assets.js';
+import {dressMesh,skinOf,makeCharm,swingCharm} from './cosmetics.js';
 import {RL,launchT,ballsOut,lidAt,rlSmooth,podCount,fillAt} from './reload.js';
 /* the two sides' colours on the field: vests, and a rim of light round everyone */
 const TEAM_LIN=[new THREE.Color(0xff1f6e),new THREE.Color(0x159cff)];
@@ -1415,6 +1416,20 @@ function gunForSoldier(detail,model='mk_std'){
  return w;
 }
 function swapGun(w,detail,model){const old=w.userData.inner,inner=gunInner(detail,model);old.parent.add(inner);old.parent.remove(old);w.userData.inner=inner;w.userData.model=model;return inner;}
+/* a finish and a charm on a marker. The first-person one has its own materials; the others share one dressed copy per finish */
+const _skinMats=new Map();
+const CHARM_AT={mk_std:[-.036,-.03,-.02],mk_rapid:[-.036,-.03,-.02],mk_tact:[-.038,-.03,-.04],mk_heavy:[-.038,-.03,-.04],mk_snp:[-.04,-.045,-.02]};
+export function dressGun(w,skin,charm,fp){
+ const sk=skinOf(skin),g=w.children[0];
+ w.userData.inner.traverse(o=>{if(!o.isMesh)return;
+  if(fp){dressMesh(o,g,sk);return;}
+  const m0=o.userData.mat0||(o.userData.mat0=o.material);if(!m0.map||!m0.isMeshStandardMaterial)return;
+  if(sk.id==='none'){o.material=m0;return;}
+  const k=m0.uuid+sk.id;let m=_skinMats.get(k);if(!m){m=m0.clone();m.userData={};_skinMats.set(k,m);o.material=m;dressMesh(o,g,sk);}else o.material=m;});
+ const id=charm&&charm!=='none'?charm:'',c=w.userData.charm;if(c&&(w.userData.charmId!==id)){c.parent&&c.parent.remove(c);w.userData.charm=null;}
+ if(id){let q=w.userData.charm;if(!q){q=w.userData.charm=makeCharm(id,fp?1.05:1.5);w.userData.charmId=id;q.traverse(o=>{if(o.isMesh){if(fp){o.material=o.material.clone();vmDepth(o);}o.castShadow=!fp;}});g.add(q);}
+  q.position.fromArray(CHARM_AT[w.userData.model]||CHARM_AT.mk_std);}else w.userData.charmId='';
+}
 const baseState=()=>({mode:0,speed:1,crouch:false,ads:false,gun:true,dead:false,raw:false,pitch:0,yaw:0,gunS:.82,gx:0,gy:0,gz:0,wr:.07,drop:.55,lean:.2,bodyH:1.8,out:false,slide:false,floorMove:false,clear:true,fing:true});
 const _v=new THREE.Vector3(),_v2=new THREE.Vector3(),_m=new THREE.Matrix4();
 const _rc=new THREE.Raycaster(),_p=new THREE.Vector3(),_q=new THREE.Vector3(),_d2=new THREE.Vector3(),_lk=new THREE.Matrix4(),_eu=new THREE.Euler(),_ux=new THREE.Vector3(1,0,0),_uy=new THREE.Vector3(0,1,0);
@@ -1514,6 +1529,7 @@ export class Body{
      in between, the marker just rides along with the body */
   _v.copy(this.root.position).sub(cam.position);const cd=_v.length();cam.getWorldDirection(_v2);
   const behind=_v.dot(_v2)<-.3*cd,every=behind?6:cd>26?4:cd>15?3:cd>7?2:1;
+  if(cd<14&&this.gun.userData.charm)swingCharm(this.gun.userData.charm,dt);
   S.noClr=cd>4.5;st.clear=!S.noClr;st.fing=cd<9;
   this.acc+=dt;this.n++;
   const key=st.dead+'|'+st.crouch+'|'+st.slide,chg=key!==this.was;this.was=key;
@@ -1523,7 +1539,9 @@ export class Body{
  }
  setVisible(v){this.root.visible=v;this.gun.visible=v;}
  /* hold another marker (the lobby soldier shows the one picked in the shop) */
- setGun(model,gripL,detail='show'){if(this.gun.userData.model===model){this.st.gripL=gripL||null;return;}swapGun(this.gun,detail,model);this.st.gripL=gripL||null;this.rel=null;}
+ setGun(model,gripL,detail='show'){if(this.gun.userData.model===model){this.st.gripL=gripL||null;return;}swapGun(this.gun,detail,model);this.st.gripL=gripL||null;this.rel=null;if(this.look)dressGun(this.gun,...this.look,false);}
+ /* finish and charm (looks only) */
+ setLook(skin,charm){if(!this.look&&(!skin||skin==='none')&&(!charm||charm==='none'))return;this.look=[skin,charm];dressGun(this.gun,skin,charm,false);}
  /* back in play at the start line: standing at once (the fall pose must not blend out over the first second of the new life,
     which looked like a body sliding along the floor), the dropped marker back in the hands, no stale foot anchors */
  revive(){const S=this.S;S.dead=0;S.drop=null;S.gsReset=true;S.fl=null;if(S.hb)S.hb.length=0;S.cr=0;S.w=[1,0,0];this.was='';this.rel=null;}
@@ -1652,6 +1670,7 @@ export class FPArms{
   _v2.applyMatrix4(cam.matrixWorld);_v2.sub(_v);
   this.root.position.add(_v2);this.gun.position.add(_v2);
   this.root.updateMatrixWorld(true);this.gun.updateMatrixWorld(true);
+  if(this.gun.userData.charm)swingCharm(this.gun.userData.charm,dt);
  }
  setVisible(v){this.root.visible=v;this.gun.visible=v;}
  /* the detail of the marker in hand arrives later: sharp baked normals, the dense mesh, a 4096 colour map */
@@ -1662,5 +1681,6 @@ export class FPArms{
    if(this.gun.userData.lid){const R=prepLid(this.gun,this.S.pod.userData.ballMat);setLid(R,0,0);}});}
  /* switch to another marker from the shop */
  setGun(model,gripL){if(this.gun.userData.model===model){this.st.gripL=gripL||null;return;}const inner=swapGun(this.gun,'hi',model);
-  inner.traverse(o=>{if(o.isMesh){o.material=o.material.clone();vmDepth(o);}});this.st.gripL=gripL||null;this.hook(model);}
+  inner.traverse(o=>{if(o.isMesh){o.material=o.material.clone();vmDepth(o);}});this.st.gripL=gripL||null;this.hook(model);if(this.look)dressGun(this.gun,...this.look,true);}
+ setLook(skin,charm){this.look=[skin,charm];dressGun(this.gun,skin,charm,true);}
 }

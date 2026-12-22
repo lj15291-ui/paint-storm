@@ -6,17 +6,20 @@ import {HZ} from './world.js';
 import {ARTS} from './arts.js';
 import {initStage,stageStep,stageOff} from './lobbybg.js';
 import {settingsOpen} from './settings.js';
+import {season,badge as seaBadge} from './season.js';
 /* mode cards: wide scene art behind, gold emblem on the left, name and tag over the dark side */
-const MIMG={official:'elim',ctf:'ctf',arcade:'arcade',giant:'giant'};
+const MIMG={snow:'snow',official:'elim',ctf:'ctf',arcade:'arcade',giant:'giant'};
 const EMB_SVG={/* stand-ins in the same gold-on-steel look until the drawn emblem for that mode is in */
  ctf:'<path d="M7 4v17"/><path d="M7 5c2.5-1.2 4.5 1.2 7 0s4 0 5 .5L16.5 9.5 19 14c-1-.5-2.5-1.7-5-.5s-4.5-1.2-7 0"/>',
  arcade:'<path d="M13 3 7 13h5l-1 8 6-10h-5z"/><circle cx="18.5" cy="17.5" r="1.2"/><circle cx="5.5" cy="7" r="1"/>',
+ snow:'<circle cx="12" cy="7.5" r="3.6"/><circle cx="12" cy="16" r="5"/><path d="M6.5 12.5 3 10M17.5 12.5 21 10M9 3.500h6M10 3.500V1.500h4v2"/>',
  giant:'<path d="M7 11a5 5 0 0 1 10 0v4H7z"/><path d="M7 13h10"/><path d="M9 15v3h6v-3"/>'};
 export function modeEmb(art){
  if(art==='official')return '<img class="emb" src="assets/ui/emb_elim.webp" alt="">';
  return `<svg class="emb" viewBox="0 0 32 36"><path class="sh" d="M16 1.5 29.5 6v11c0 9-6 14.5-13.5 17.5C8.5 31.5 2.5 26 2.5 17V6z"/><path class="sh2" d="M16 4.5 26.8 8.2V17c0 7.3-4.8 11.8-10.8 14.4C10 28.8 5.2 24.3 5.2 17V8.2z"/><g transform="translate(4 5.5)">${EMB_SVG[art]||''}</g></svg>`;}
 export function modeCard(m){return `<span class="mbg" style="background-image:url(assets/ui/mode_${MIMG[m.art]||'elim'}.webp)"></span>${modeEmb(m.art)}<span class="mt"><b>${m.name}</b><small>${m.tag}</small></span>`;}
 import {A,onHD} from './assets.js';
+import {dressMesh,skinOf,makeCharm,swingCharm} from './cosmetics.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 
 const $=id=>document.getElementById(id);
@@ -26,13 +29,13 @@ let show=null,shown={x:-.25,z:HZ-1.7,yaw:0,vx:0,vz:0,cr:0,pitch:0,alive:true,aim
 
 let _cam=null;
 export function initLobby(scene,{onPlay,onResume,onLobby,onQuality,qname,shadows}){
- G.mode=store.get('ps2_mode','arcade');if(!MODES[G.mode])G.mode='arcade';
+ G.mode=store.get('ps2_mode','arcade');if(!MODES[G.mode]||G.mode==='snow'&&!season())G.mode='arcade';
  G.diff=+store.get('ps2_diff','1');if(!DIFFS[G.diff])G.diff=1;
  G.side=store.get('ps2_side','team')==='giant'?'giant':'team';
  show=new Body(0,scene);scene.add(show.root);show.setVisible(false);window.__show=show;
  buildStand(scene);initStage(scene,shown.x,shown.z,shadows);
  /* mode list in the picker */
- $('modes').innerHTML=Object.entries(MODES).map(([k,m])=>`<button data-m="${k}" class="mc mc-${m.art}">${modeCard(m)}</button>`).join('');
+ $('modes').innerHTML=Object.entries(MODES).filter(([k])=>k!=='snow'||season()).sort((a,b)=>(b[0]==='snow')-(a[0]==='snow')).map(([k,m])=>`<button data-m="${k}" class="mc mc-${m.art}">${modeCard(m)}</button>`).join('');
  $('diff').innerHTML=DIFFS.map((d,i)=>`<button data-d="${i}">${d.name}</button>`).join('');
  for(const b of $('modes').children)b.onclick=()=>{G.mode=b.dataset.m;store.set('ps2_mode',G.mode);paint();};
  for(const b of $('diff').children)b.onclick=()=>{G.diff=+b.dataset.d;store.set('ps2_diff',G.diff);paint();};
@@ -76,13 +79,14 @@ export function showLobby(){
  G.state='lobby';
  /* a story chapter or the training range may have changed the rules: back to the player's own choice */
  G.story=null;G.winAt=null;
- G.mode=store.get('ps2_mode','arcade');if(!MODES[G.mode])G.mode='arcade';
+ G.mode=store.get('ps2_mode','arcade');if(!MODES[G.mode]||G.mode==='snow'&&!season())G.mode='arcade';
  G.diff=+store.get('ps2_diff','1');if(!DIFFS[G.diff])G.diff=1;
  for(const id of ['hud','pause','result','pick','settings','story','tend'])$(id).hidden=true;
- $('lobby').hidden=false;show.setVisible(true);spin=0;spinV=0;paint();
+ $('lobby').hidden=false;show.setVisible(true);spin=0;spinV=0;paint();seaBadge();
 }
 /* the lobby soldier's marker: the one being looked at in the shop, else the one equipped */
 export function setShowGun(g){if(g&&A[g.model])show.setGun(g.model,g.gripL);}
+export function setShowLook(skin,charm){show.setLook(skin,charm);}
 export function setShowArmor(model){show.setArmor(model,'hi');}/* the one soldier you look at closely: always the finest armour mesh */
 /* ---------- the shop: the item looked at turns big in the panel's own view (a small second renderer), and the soldier
    stands on the right under a ring light, holding that marker / wearing that armour ---------- */
@@ -114,13 +118,14 @@ function initView(){
  const up=()=>{viewDrag=null;};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 }
 /* the item in the view: kind 'gun' or 'arm', the model's name; its own copy, centred, the camera backed off to fit it */
-export function setStandItem(kind,model){
+export function setStandItem(kind,model,look){
  initView();if(!VS)return;
- const key=kind+':'+model;if(key===standKey)return;standKey=key;
+ const key=kind+':'+model+':'+(look||'');if(key===standKey)return;standKey=key;
  if(standItem){VP.remove(standItem);standItem=null;}
+ if(kind==='charm'){if(!look||look==='none')return;const c=makeCharm(look,1),t=new THREE.Group();c.position.y=.036;c.rotation.y=Math.PI;t.add(c);standItem=t;VP.add(t);itemSpin=.4;itemSpinV=0;VC.userData.r=.052;VC.userData.kind='charm';return;}
  if(!model||!A[model])return;
  const src=A[model].scene.children[0],m=src.clone(true);
- const holder=new THREE.Group();holder.add(m);holder.updateMatrixWorld(true);
+ const holder=new THREE.Group();holder.add(m);if(look&&look!=='none')m.traverse(o=>{if(o.isMesh){const c=o.material.clone();c.userData={};o.material=c;dressMesh(o,holder,skinOf(look));}});holder.updateMatrixWorld(true);
  const bb=new THREE.Box3().setFromObject(m),c=bb.getCenter(new THREE.Vector3()),r=bb.getSize(new THREE.Vector3()).length()/2;
  m.position.sub(c);
  const tilt=new THREE.Group();tilt.add(holder);if(kind==='gun')tilt.rotation.z=-.1;
@@ -172,9 +177,9 @@ export function showResult(r,ex={}){
  $('resK').textContent=(ex.story?ex.story.title+' · ':'')+m.name+' · '+DIFFS[G.diff].name;
  const t=$('resT');t.textContent=r.win>0?'勝利':r.win<0?'落敗':'平手';t.className=r.win>0?'win':r.win<0?'lose':'';
  $('resWhy').textContent=r.why;
- const sc=r.mode==='elim'||r.mode==='ctf'?`回合 ${r.score[0]} : ${r.score[1]}`:r.mode==='arcade'?`淘汰 ${r.score[0]} : ${r.score[1]}`:'';
+ const sc=r.mode==='elim'||r.mode==='ctf'||r.mode==='snow'?`回合 ${r.score[0]} : ${r.score[1]}`:r.mode==='arcade'?`淘汰 ${r.score[0]} : ${r.score[1]}`:'';
  $('resS').innerHTML=(sc?`<div class="res-sc"><b class="r">紅隊</b> ${sc} <b class="b">藍隊</b></div>`:'')+
-  `<div class="res-st"><span><b>${r.stats.elims}</b>淘汰</span><span><b>${r.stats.heads|0}</b>爆頭</span><span><b>${r.stats.shots?Math.min(100,Math.round(100*r.stats.hits/r.stats.shots)):0}%</b>命中率</span>${r.mode==='ctf'?`<span><b>${r.stats.caps}</b>奪旗</span>`:`<span><b>${r.stats.far?Math.round(r.stats.far)+'m':'–'}</b>最遠淘汰</span>`}</div>`+
+  `<div class="res-st"><span><b>${r.stats.elims}</b>淘汰</span><span><b>${r.stats.heads|0}</b>爆頭</span><span><b>${r.stats.shots?Math.min(100,Math.round(100*r.stats.hits/r.stats.shots)):0}%</b>命中率</span>${r.mode==='ctf'?`<span><b>${r.stats.caps}</b>奪旗</span>`:r.mode==='snow'?`<span><b>${r.stats.saves|0}</b>救隊友</span>`:`<span><b>${r.stats.far?Math.round(r.stats.far)+'m':'–'}</b>最遠淘汰</span>`}</div>`+
   (r.mvp?`<div class="res-mvp ${r.mvp.team?'b':'r'}"><em>MVP</em><b>${esc(r.mvp.name)}</b><span>${r.mvp.k} 淘汰${r.mvp.c?' · '+r.mvp.c+' 奪旗':''}</span></div>`:'');
  /* coins: the match, plus a story chapter's stars */
  const rows=(ex.coins?ex.coins.rows:[]).slice();if(ex.story&&ex.story.gain)rows.push([`故事獎勵 ${'★'.repeat(ex.story.stars)}`,ex.story.gain]);
@@ -183,6 +188,7 @@ export function showResult(r,ex={}){
  if(ex.titles&&ex.titles.length)$('resC').innerHTML+=ex.titles.map(t=>`<div class="row2 ttl"><span>獲得永久稱號 <b>${t.n}</b></span><span>${t.d}</span></div>`).join('');
  if(r.stats.mt)$('resS').innerHTML+=`<div class="res-mt">本場稱號 <b>${r.stats.mt}</b></div>`;
  if(r.learnN)$('resS').innerHTML+=`<div class="res-ai">電腦從這場學到了一些大家的打法（已經看過 ${r.learnN} 場）</div>`;
+ if(r.flakes)$('resC').innerHTML+=`<div class="row2 flk"><span>聖誕季雪花</span><span><i class="fl"></i>+${r.flakes}</span></div>`;
  const st=ex.story;$('resStory').hidden=!st;
  if(st)$('resStory').innerHTML=r.win>0?`<div class="st">${'★'.repeat(st.stars)}${'☆'.repeat(2-st.stars)}</div>${st.stars<2?`淘汰 ${st.goal} 人以上可以拿第二顆星`:'兩顆星全拿！'}`:'再挑戰一次就能過關';
  $('resNext').hidden=!(st&&st.next!=null);$('again').textContent=st?(r.win>0?'再挑戰':'再試一次'):'再來一局';

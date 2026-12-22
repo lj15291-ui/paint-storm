@@ -11,13 +11,16 @@
 import {HX,HZ} from './layout.js';
 
 const C=4,NX=Math.ceil(2*HX/C),NZ=Math.ceil(2*HZ/C),N=NX*NZ;
-const KEY='ps2_brain';
+let KEY='ps2_brain',WHERE='arena';
 const blank=()=>({n:0,occ:new Array(N).fill(0),kill:new Array(N).fill(0),death:new Array(N).fill(0),st:{push:22,hold:3,crouch:.35}});
 let LOCAL=blank(),GLOBAL=null,EFF=null;
 try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.occ&&j.occ.length===N)LOCAL=j;}catch(e){}
 const cell=(x,zn)=>{const i=Math.max(0,Math.min(NX-1,Math.floor((x+HX)/C))),j=Math.max(0,Math.min(NZ-1,Math.floor((zn+HZ)/C)));return j*NX+i;};
 export const zOwn=(team,z)=>team===0?z:-z;/* team 0 starts at +z */
 
+/* every map has its own brain: people hold different spots in a forest */
+export function brainMap(id){if(id===WHERE)return;WHERE=id;KEY=id==='arena'?'ps2_brain':'ps2_brain_'+id;LOCAL=blank();GLOBAL=null;EFF=null;try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.occ&&j.occ.length===N)LOCAL=j;}catch(e){}loadShared();}
+const API=()=>'api/brain'+(WHERE==='arena'?'':'?m='+WHERE);
 /* what the bots use: the shared brain where there is one, mixed with this browser's own */
 function eff(){
  if(EFF)return EFF;
@@ -71,9 +74,9 @@ export function learn(){
 }
 
 /* ---- shared brain on the game site ---- */
-export function loadShared(){return fetch('api/brain').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.occ&&j.occ.length===N){GLOBAL=j;EFF=null;}}).catch(()=>{});}
+export function loadShared(){const w=WHERE;return fetch(API()).then(r=>r.ok?r.json():null).then(j=>{if(w===WHERE&&j&&j.occ&&j.occ.length===N){GLOBAL=j;EFF=null;}}).catch(()=>{});}
 export function sendShared(one){if(!one)return;const r=a=>a.map(v=>Math.round(v*1e4)/1e4);
- fetch('api/brain',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({occ:r(one.occ),kill:one.hasK?r(one.kill):null,death:one.hasD?r(one.death):null,st:one.st})})
+ fetch(API(),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({occ:r(one.occ),kill:one.hasK?r(one.kill):null,death:one.hasD?r(one.death):null,st:one.st})})
  .then(r=>r.ok?r.json():null).then(j=>{if(j&&j.occ&&j.occ.length===N){GLOBAL=j;EFF=null;}}).catch(()=>{});}
 
 /* ---- what the bots ask ---- */

@@ -23,10 +23,12 @@ export function collide(p,r){
  return p;
 }
 
+function crosses(P,ax,az,bx,bz){const n=P.length/2;for(let i=0,j=n-1;i<n;j=i++){const cx=P[j*2],cz=P[j*2+1],dx=P[i*2],dz=P[i*2+1],d1=(bx-ax)*(cz-az)-(bz-az)*(cx-ax),d2=(bx-ax)*(dz-az)-(bz-az)*(dx-ax),d3=(dx-cx)*(az-cz)-(dz-cz)*(ax-cx),d4=(dx-cx)*(bz-cz)-(dz-cz)*(bx-cx);if(d1*d2<0&&d3*d4<0)return true;}return false;}
 /* is the straight line a->b (on the floor plan, at height y) blocked by a bunker? cheap line-of-sight for the bots */
 export function blocked(ax,az,bx,bz,y){
  for(const o of OBS){
   if(y>o.h)continue;
+  if(o.wall){/* a long thin wall: does the line really cross its footprint */if(crosses(o.poly,ax,az,bx,bz))return true;continue;}
   const r=Math.max(o.w,o.d)/2;
   /* distance from bunker centre to the segment */
   const ex=bx-ax,ez=bz-az,l2=ex*ex+ez*ez||1;let t=((o.x-ax)*ex+(o.z-az)*ez)/l2;t=t<0?0:t>1?1:t;

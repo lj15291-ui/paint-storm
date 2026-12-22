@@ -50,6 +50,7 @@
   <button id="coinBtn" class="coinp" aria-label="金幣，打開商城"><span class="c" id="coin">0</span></button>
   <button id="lbSet" class="lb-sq" aria-label="設定"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
  </div>
+ <button id="seaBtn" class="sea" hidden><span class="sea-t">聖誕季</span><span class="sea-c"><i class="fl"></i><b id="seaN">0</b></span><small id="seaD"></small></button>
  <div class="lb-drag">拖曳可旋轉</div>
  <nav class="lb-nav">
   <button id="navShop"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11h11l2-8H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>商城</button>
@@ -103,7 +104,7 @@
 <div id="shop" hidden>
  <div class="sh-p">
   <div class="sh-h"><b>商城</b><span class="coinp static"><span class="c" id="shCoin">0</span></span><button id="shX" class="lb-sq" aria-label="關閉">✕</button></div>
-  <div id="shTabs" class="seg"><button data-t="gun">槍械</button><button data-t="arm">胸甲</button></div>
+  <div id="shTabs" class="seg"><button data-t="gun">槍械</button><button data-t="arm">胸甲</button><button data-t="skin">槍皮</button><button data-t="charm">吊飾</button></div>
   <div id="shList" class="sh-l"></div>
   <div id="shView" class="sh-v"><canvas id="shCv" aria-label="裝備預覽，可拖曳轉動"></canvas><span class="sh-vh">拖曳轉動</span><div id="shLoad" class="sh-load" hidden>載入模型…</div></div>
   <div class="sh-d"><h3 id="shName"></h3><p id="shDesc"></p><div id="shStats"></div><p id="shNote" class="note"></p><button id="shGo" class="big"></button></div>
@@ -158,6 +159,13 @@
  <div id="acct"></div>
  <button id="lbX" class="big alt">關閉</button>
 </div></div>
+<div id="season" class="ov" hidden><div class="card sea-card">
+ <div class="sea-hd"><b>聖誕季</b><span id="seaLeft"></span><span class="sea-own"><i class="fl"></i><b id="seaCnt">0</b></span><button id="seaX" class="lb-sq" aria-label="關閉">✕</button></div>
+ <div class="sea-bd"><div class="sea-st"><canvas id="seaCv"></canvas><div id="seaWin" hidden></div></div>
+ <div class="sea-r"><p id="seaGot"></p><div id="seaList"></div></div></div>
+ <div class="two"><button id="seaOpen" class="big"></button><button id="seaPlay" class="big alt">玩雪人大作戰</button></div>
+ <p id="seaOdds" class="note"></p><p class="note">打完比賽就會拿到雪花，玩雪人大作戰拿比較多。</p>
+</div></div>
 <div id="titlesOv" class="ov" hidden><div class="card wide">
  <div class="lb-h">永久稱號</div>
  <p id="ttCount" class="note"></p>
@@ -167,6 +175,7 @@
 </div></div>
 
 <div id="toast" hidden></div>
+<div id="mload" class="ov" hidden><div class="card"><div class="lb-h">載入地圖</div><div class="bar"><i id="mlbar"></i></div></div></div>
 
 <div id="load">
  <div class="lbox">
