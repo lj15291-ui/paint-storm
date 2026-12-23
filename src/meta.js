@@ -20,7 +20,7 @@ export const ARMORS=[
  {id:'lite',model:'ar_lite',plates:0,name:'輕便胸帶',price:400,dmg:1.15,spd:1.12,desc:'只有背帶和彈管袋：移動 +12%，但被打中時多受 15% 傷害。適合跑位繞側翼。'},
  {id:'plate',model:'ar_plate',plates:1,name:'複合護板背心',price:600,dmg:.85,spd:.94,desc:'前胸裝護板：受到的傷害 -15%，移動 -6%。比賽規則（淘汰賽、奪旗賽）：護板可擋 1 發。'},
  {id:'heavy',model:'ar_heavy',plates:2,name:'重裝突擊護甲',price:900,dmg:.72,spd:.85,desc:'全身護板加肩甲：受到的傷害 -28%，但移動 -15%。比賽規則（淘汰賽、奪旗賽）：護板可擋 2 發。'}];
-const def=()=>({v:1,coins:300,own:{gun:['std'],arm:['std'],skin:['none'],charm:['none']},eq:{gun:'std',arm:'std',skin:'none',charm:'none'},login:{last:'',streak:0},story:{c:0,s:[0,0,0]},st2:{c:0,s:[]},tut:0,st:{m:0,w:0,k:0,h:0},titles:[],title:''});
+const def=()=>({v:1,coins:300,own:{gun:['std'],arm:['std'],skin:['none'],charm:['none'],outfit:['none']},eq:{gun:'std',arm:'std',skin:'none',charm:'none',outfit:'none'},login:{last:'',streak:0},story:{c:0,s:[0,0,0]},st2:{c:0,s:[]},tut:0,st:{m:0,w:0,k:0,h:0},titles:[],title:''});
 export let SAVE=def();
 try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.v===1){const d=def();SAVE=Object.assign(d,j);SAVE.own=Object.assign(d.own,j.own);SAVE.eq=Object.assign(def().eq,j.eq);SAVE.login=Object.assign(def().login,j.login);SAVE.story=Object.assign(def().story,j.story);SAVE.st=Object.assign(def().st,j.st);}}catch(e){SAVE=def();}
 /* progress from the old version (v1.x, saved as pb_save1 on the same site) comes across once: coins, markers and vests,
@@ -53,7 +53,7 @@ export function persist(){try{localStorage.setItem(KEY,JSON.stringify(SAVE));}ca
 const coinListeners=[];export function onCoins(fn){coinListeners.push(fn);fn(SAVE.coins);}
 export function addCoins(n){SAVE.coins=Math.max(0,Math.round(SAVE.coins+n));persist();for(const fn of coinListeners)fn(SAVE.coins);}
 export const gunOf=id=>GUNS.find(g=>g.id===id)||GUNS[0],armOf=id=>ARMORS.find(a=>a.id===id)||ARMORS[0];
-export function gear(){return {gun:gunOf(SAVE.eq.gun),arm:armOf(SAVE.eq.arm),skin:SAVE.eq.skin||'none',charm:SAVE.eq.charm||'none'};}
+export function gear(){return {gun:gunOf(SAVE.eq.gun),arm:armOf(SAVE.eq.arm),skin:SAVE.eq.skin||'none',charm:SAVE.eq.charm||'none',fit:SAVE.eq.outfit||'none'};}
 
 /* the daily reward: one claim per calendar day; a missed day starts the 7-day ladder again */
 const dayStr=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');

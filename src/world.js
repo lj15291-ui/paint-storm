@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {A,lodObject,modelBounds,loadModel} from './assets.js';
 import {HX,HZ,BUNKERS,OBS} from './layout.js';
 import {season} from './season.js';
+import {SN} from './snowfeet.js';
 
 export const HALL={X:HX+4,Z:HZ+5,H:10};
 export const W={bunkers:[],obs:OBS,solid:[]};
@@ -52,7 +53,7 @@ const PLACE={};let LIGHT=null,SCN=null,QQ=null;W.map='arena';
 export function setMap(id){
  const P=PLACE[id];if(!P)return false;if(W.map===id&&P.on)return true;
  for(const k in PLACE){PLACE[k].on=k===id;if(PLACE[k].group!==P.group)PLACE[k].group.visible=false;}
- P.group.visible=true;OBS.length=0;for(const o of P.obs)OBS.push(o);W.bunkers=P.bunkers;W.map=id;W.open=!!P.open;P.show&&P.show();
+ P.group.visible=true;OBS.length=0;for(const o of P.obs)OBS.push(o);W.bunkers=P.bunkers;W.map=id;W.open=!!P.open;if(!P.snow)SN.off();P.show&&P.show();
  const L=P.light;LIGHT.hemi.color.set(L.sky);LIGHT.hemi.groundColor.set(L.gnd);LIGHT.hemi.intensity=L.amb;LIGHT.sun.color.set(L.sun);LIGHT.sun.intensity=L.sunI;LIGHT.sun.position.set(...L.sunP);LIGHT.fill.color.set(L.fill);LIGHT.fill.intensity=L.fillI;LIGHT.fill.position.set(...L.fillP);
  SCN.background=L.bg;SCN.fog.color.set(L.fog[0]);SCN.fog.near=L.fog[1];SCN.fog.far=L.fog[2];if(L.env!==undefined)SCN.environment=L.env||LIGHT.env;
  return true;

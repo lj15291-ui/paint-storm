@@ -1,5 +1,6 @@
 /* the six story missions. Each one is played with the game's normal shooting and computer players, but has its own goal:
    find the lost supplies, hold the cabin, a sniper duel, push the sled, bring the power back in the dark, beat the Titan. */
+import {SN} from './snowfeet.js';
 import * as THREE from 'three';
 import {G,MISSION,endMatch,msg,feed,spawn,alive,css} from './game.js';
 import {HX,HZ,canvasTex,dim} from './world.js';
@@ -19,8 +20,8 @@ let grp=null;
 function clear3d(){if(grp){grp.parent&&grp.parent.remove(grp);grp.traverse(o=>{if(o.geometry)o.geometry.dispose();});grp=null;}if(M&&M.lamp){E.cam.remove(M.lamp,M.lamp.target);M.lamp=null;}if(E)dim(E.renderer,1);for(const el of MK)el.hidden=true;const o=$('obj');if(o)o.hidden=true;document.body.classList.remove('mis','boss');}
 export {clear3d as missionOff};
 const glow=(c,o)=>new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(1.8),toneMapped:false,transparent:o<1,opacity:o,depthWrite:o>=1,side:THREE.DoubleSide});
-function ring(x,z,r,c){const g=new THREE.Group(),t=new THREE.Mesh(new THREE.TorusGeometry(r,.05,8,64),glow(c,1));t.rotation.x=Math.PI/2;t.position.y=.05;g.add(t);
- const d=new THREE.Mesh(new THREE.CircleGeometry(r,48),glow(c,.1));d.rotation.x=-Math.PI/2;d.position.y=.035;g.add(d);
+function ring(x,z,r,c){const g=new THREE.Group(),t=new THREE.Mesh(new THREE.TorusGeometry(r,.05,8,64),glow(c,1));t.rotation.x=Math.PI/2;t.position.y=.05+SN.deep*1.2;g.add(t);
+ const d=new THREE.Mesh(new THREE.CircleGeometry(r,48),glow(c,.1));d.rotation.x=-Math.PI/2;d.position.y=.035+SN.deep*1.3;g.add(d);
  const tx=canvasTex(8,64,(k,w,h)=>{const q=k.createLinearGradient(0,0,0,h);q.addColorStop(0,'rgba(255,255,255,0)');q.addColorStop(1,'rgba(255,255,255,.55)');k.fillStyle=q;k.fillRect(0,0,w,h);});
  const m=glow(c,.4);m.map=tx;m.blending=THREE.AdditiveBlending;const b=new THREE.Mesh(new THREE.CylinderGeometry(r,r,1.6,40,1,true),m);b.position.y=.8;g.add(b);g.position.set(x,0,z);g.userData={t,d,b};grp.add(g);return g;}
 const std=(c,r=.6,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
@@ -115,7 +116,7 @@ export const MISSIONS=[
  cast(L,bot){ally(L,bot,0,'小楓','tact');ally(L,bot,1,'阿凱','rapid');for(let k=0;k<5;k++)foe(L,bot,k);},
  at(f){if(f.team===0)return [(f.slot-1)*3,26];const z=M.p?Math.max(-HZ+3,M.p.z-24):-20;return [rnd(-18,18),M.p&&M.p.z<-8?(Math.random()<.5?-26:M.p.z+22):z];},
  begin(){const pts=[[0,23.5],[1,19.4],[1.2,16],[4.7,13.6],[5.1,11.2],[1.2,8.2],[1.6,5],[4.7,2.4],[4.8,-1.4],[2.6,-4.4],[-1.1,-7.4],[1.2,-9.8],[2.9,-11.9],[1.2,-14.4],[-1.3,-16.4],[-1.2,-20],[0,-24.2]].map(p=>new THREE.Vector3(p[0],0,p[1]));M.cv=new THREE.CatmullRomCurve3(pts,false,'centripetal');M.len=M.cv.getLength();M.u=0;M.p={x:0,z:23.5};M.g=sled();grp.add(M.g);M.r=ring(0,0,5,0xffd23f);M.r.userData.b.visible=false;const e=M.cv.getPoint(1);M.e=e;ring(e.x,e.z,2,0x52e05a);
-  const n=90,ps=M.cv.getSpacedPoints(n),L=new THREE.InstancedMesh(new THREE.PlaneGeometry(.16,.42),glow(0xffd23f,.55),n),o=new THREE.Object3D();for(let i=0;i<n;i++){const a=ps[i],b=ps[i+1];o.position.set(a.x,.03,a.z);o.rotation.set(-Math.PI/2,0,0,'YXZ');o.rotation.y=Math.atan2(-(b.x-a.x),-(b.z-a.z));o.updateMatrix();L.setMatrixAt(i,o.matrix);}L.frustumCulled=false;grp.add(L);},
+  const n=90,ps=M.cv.getSpacedPoints(n),L=new THREE.InstancedMesh(new THREE.PlaneGeometry(.16,.42),glow(0xffd23f,.55),n),o=new THREE.Object3D();for(let i=0;i<n;i++){const a=ps[i],b=ps[i+1];o.position.set(a.x,.03+SN.deep*1.4,a.z);o.rotation.set(-Math.PI/2,0,0,'YXZ');o.rotation.y=Math.atan2(-(b.x-a.x),-(b.z-a.z));o.updateMatrix();L.setMatrixAt(i,o.matrix);}L.frustumCulled=false;grp.add(L);},
  tick(dt,P){const p=M.p,us=G.fighters.filter(f=>f.team===0&&f.alive&&hyp(f.x-p.x,f.z-p.z)<5).length,th=foes().filter(f=>hyp(f.x-p.x,f.z-p.z)<5).length,mine=P.alive&&hyp(P.x-p.x,P.z-p.z)<5;
   const go=mine&&!th?1.05+.22*(us-1):0;M.v=(M.v||0)+(go-(M.v||0))*Math.min(1,dt*2.5);if(M.v>.02)M.u=Math.min(1,M.u+M.v*dt/M.len);
   const a=M.cv.getPointAt(M.u),t=M.cv.getTangentAt(Math.min(.999,M.u));p.x=a.x;p.z=a.z;M.g.position.set(a.x,Math.sin(M.u*M.len*3)*.02,a.z);M.g.rotation.y=Math.atan2(-t.x,-t.z);M.r.position.set(a.x,0,a.z);

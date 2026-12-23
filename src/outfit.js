@@ -1,0 +1,59 @@
+/* 造型: a whole outfit for the soldier, new shapes and new cloth, not a recolour. One per season.
+   vest: a chest model fitted like the armour; parts: stiff pieces on the bones, given by where they sit on the standing
+   soldier (metres, 1.8 m tall, facing +z; pair = also mirrored onto the right side; w or h = its size, or s = scale with org = placed by the model's own origin); knit: a cloth pattern laid over the suit.
+   Red for the red side; the blue side wears the same outfit in ice blue, so the teams stay easy to tell apart. Looks only. */
+import * as THREE from 'three';
+import {A,loadModel,fetchRetry} from './assets.js';
+
+export const OUTFITS=[{id:'none',n:'標準戰術服',rar:0,desc:'大家一開始都穿這套。'},
+ {id:'santa',n:'聖誕老人',rar:3,sea:'xmas26',desc:'聖誕季限定造型：毛邊外套、聖誕帽、白鬍子面罩、毛靴，背上還有一袋禮物。紅隊穿紅的，藍隊會變成冰藍色。只改外觀。',vest:'of_vest',knit:'assets/tex/of_knit.webp',ks:2.6,hide:[.385],head:1,parts:[
+  {m:'of_hat',b:'Head',org:1,s:[.375,.375,.375],p:[.002,1.749,.02],r:[-.26,0,0]},
+  {m:'of_mask',b:'Head',org:1,s:[.355,.36,.31],p:[0,1.606,.0615],r:[0,0,0]},
+  {m:'of_sack',b:'Spine2',w:.4,p:[0,1.27,-.26],r:[0,Math.PI,0]},
+  {m:'of_boot',b:'Foot',pair:1,h:.4,p:[.257,.196,.008],r:[0,-.913,0],skin:['Leg',.1,.25]},
+  {m:'of_cuff',b:'ForeArm',pair:1,h:.17,p:[.312,1.06,.005],r:[-.38+Math.PI,0,.2],fp:1}]}];
+export const outfitOf=id=>OUTFITS.find(o=>o.id===id)||OUTFITS[0];
+const KN=new Map();
+const knitTex=url=>{if(!KN.has(url))KN.set(url,(async()=>{const b=await createImageBitmap(await (await fetchRetry(url)).blob());const t=new THREE.CanvasTexture(b);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;})());return KN.get(url);};
+/* everything an outfit needs, loaded once */
+const RD=new Map();
+export function loadOutfit(id){const o=outfitOf(id);if(!RD.has(o.id))RD.set(o.id,o.id==='none'?Promise.resolve(o):(async()=>{const L=[...(o.vest?[loadModel(o.vest)]:[]),...(o.parts||[]).map(p=>loadModel(p.m))];await Promise.all(L.map(q=>q.catch(()=>{})));if(o.knit)try{o.tex=await knitTex(o.knit);}catch(e){}return o;})());return RD.get(o.id);}
+/* red cloth to ice blue for the blue side */
+const swap='diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.bgr*vec3(1.25,1.12,1.),uCool*smoothstep(.04,.2,diffuseColor.r-max(diffuseColor.g,diffuseColor.b)));';
+const PM=new Map();
+function partMat(name,cool){const k=name+(cool?1:0);let m=PM.get(k);if(m)return m;let s=null;A[name].scene.traverse(q=>{if(q.isMesh&&!s)s=q.material;});m=s;if(cool){m=s.clone();const p=s.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{p&&p.call(m,sh,r);sh.uniforms.uCool={value:1};sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uCool;').replace('#include <map_fragment>','#include <map_fragment>\n'+swap);};m.customProgramCacheKey=()=>(s.customProgramCacheKey?s.customProgramCacheKey():'')+'cool';}
+ PM.set(k,m);return m;}
+/* one piece, ready to hang on a bone; S = the rig (its rest pose is known), side 1 left, -1 right */
+function piece(S,p,side,cool,detail){
+ const src=A[p.m];if(!src)return null;const ch=src.scene.children,mat=partMat(p.m,cool),bx=new THREE.Box3(),v=new THREE.Vector3();
+ {const n=ch[0];n.updateMatrix();const P=n.geometry.attributes.position;for(let i=0;i<P.count;i++)bx.expandByPoint(v.fromBufferAttribute(P,i).applyMatrix4(n.matrix));}
+ const c=p.org?new THREE.Vector3():bx.getCenter(new THREE.Vector3()),z=bx.getSize(new THREE.Vector3()),k=p.s?1:(p.w?p.w/z.x:p.h/z.y),K=p.s||[k,k,k],u=S.H/1.8;
+ const mk=i=>{const m=ch[Math.min(i,ch.length-1)].clone();m.material=mat;m.castShadow=true;m.receiveShadow=true;m.userData.outfit=1;const g=new THREE.Group();g.add(m);g.children[0].position.sub(c);return g;};
+ const sd=side>0?'Left':'Right';
+ if(p.skin&&S.skinPiece){const w=S.hu/1.8,at=new THREE.Matrix4().compose(new THREE.Vector3(p.p[0]*side,p.p[1],p.p[2]).multiplyScalar(w),new THREE.Quaternion().setFromEuler(new THREE.Euler(p.r[0],p.r[1]*side,p.r[2]*side)),new THREE.Vector3(k*w*side,k*w,k*w)).multiply(new THREE.Matrix4().makeTranslation(-c.x,-c.y,-c.z)),sk=i=>S.skinPiece(p.m,i,at,[sd+p.b,sd+p.skin[0]],p.skin[1]*w,p.skin[2]*w,cool);
+  let q;if(detail==='hi')q=sk(0);else{q=new THREE.LOD();q.addLevel(sk(0),0);q.addLevel(sk(1),4);}S.mesh.parent.add(q);return q;}
+ let o;if(detail==='hi')o=mk(0);else{o=new THREE.LOD();o.addLevel(mk(0),0);o.addLevel(mk(1),3);o.addLevel(mk(2),9);}
+ const h=new THREE.Group();h.add(o);
+ const bone=S.B[p.pair?(side>0?'Left':'Right')+p.b:p.b],M0=S.restM[p.pair?(side>0?'Left':'Right')+p.b:p.b];if(!bone||!M0)return null;
+ const R=M0.clone().invert();
+ /* world matrix wanted in the rest pose, then into the bone's own frame */
+ const W=new THREE.Matrix4().compose(new THREE.Vector3(p.p[0]*side,p.p[1],p.p[2]).multiplyScalar(u),new THREE.Quaternion().setFromEuler(new THREE.Euler(p.r?p.r[0]:0,(p.r?p.r[1]:0)*side,(p.r?p.r[2]:0)*side)),new THREE.Vector3(K[0]*u*side,K[1]*u,K[2]*u));
+ h.matrixAutoUpdate=false;h.matrix.multiplyMatrices(R,W);h.userData.m=p.m;bone.add(h);return h;}
+/* put an outfit on a rig (null or 'none' takes it off). fp: only the pieces seen in first person */
+export function wear(S,id,{team=0,fp=false,detail='lod',armor=null}={}){
+ S.outfitWant=id||'none';
+ const off=()=>{for(const h of S.outfitParts||[])h.parent&&h.parent.remove(h);S.outfitParts=[];S.outfitId='none';if(S.setKnit)S.setKnit(null);};
+ if(!id||id==='none'){off();return Promise.resolve();}
+ return loadOutfit(id).then(o=>{if(S.outfitWant!==id)return;off();S.outfitId=id;const cool=team===1;
+  for(const p of o.parts||[]){if(fp&&!p.fp)continue;for(const s of p.pair?[1,-1]:[1]){const h=piece(S,p,s,cool,fp?'hi':detail);if(h)S.outfitParts.push(h);}}
+  if(o.tex&&S.setKnit)S.setKnit(o,cool);if(o.vest&&A[o.vest]&&armor)armor(o.vest);});
+}
+/* the hat alone, on a rig that keeps its ordinary suit */
+export const hatOnly=(S,cool)=>loadModel('of_hat').then(()=>piece(S,OUTFITS.find(o=>o.id==='santa').parts[0],1,cool,'lod'));
+/* the whole outfit standing by itself, for the season's box (metres; feet at 0) */
+export async function outfitShow(id){const o=await loadOutfit(id),g=new THREE.Group(),v=new THREE.Vector3();
+ const put=(n,sz,p,r,sd=1)=>{if(!A[n])return;const m=A[n].scene.children[0].clone(),bx=new THREE.Box3();m.updateMatrix();const P=m.geometry.attributes.position;for(let i=0;i<P.count;i++)bx.expandByPoint(v.fromBufferAttribute(P,i).applyMatrix4(m.matrix));const c=sz.org?new THREE.Vector3():bx.getCenter(new THREE.Vector3()),z=bx.getSize(new THREE.Vector3()),k=sz.w?sz.w/z.x:sz.h/z.y,K=sz.s||[k,k,k],t=new THREE.Group(),q=new THREE.Group();t.add(m);m.position.sub(c);q.add(t);q.scale.set(K[0]*sd,K[1],K[2]);q.position.set(p[0]*sd,p[1],p[2]);if(r)q.rotation.set(r[0],r[1]*sd,r[2]*sd);g.add(q);};
+ if(o.vest)put(o.vest,{h:.74},[0,1.14,0]);
+ for(const p of o.parts||[])for(const s of p.pair?[1,-1]:[1])put(p.m,p,p.b==='Foot'?[p.p[0]*.6,p.p[1]+.42,p.p[2]+.03]:p.b==='ForeArm'?[.43,1.0,.06]:p.p,p.b==='ForeArm'?[0,.5,.12]:p.r,s);/* hung close together, as in a shop window */
+ return g;}
+export {swap as coolGLSL};

@@ -4,6 +4,7 @@
    to a point 6 m behind the soldier, so it slides a little as the camera sways. */
 import * as THREE from 'three';
 import {S} from './settings.js';
+import {season} from './season.js';
 
 export const LAYER=2;
 /* hx, hy: the spot in the picture (0-1 from the top left) pinned behind the soldier; hy is the picture's horizon.
@@ -12,7 +13,10 @@ const SETS=[
  {img:'lob_room',hx:.605,hy:.511,scr:[.418,.3,.794,.585],
   sky:0xbfe3ea,gnd:0x1b2a30,amb:.55,key:0xf2f7ff,keyI:3.1,keyP:[1.7,4.2,-2.6],rim:0x4fe0ea,rimI:3.4,rimP:[-2.4,2.3,3],dust:0xbdf6ff},
  {img:'lob_gate',hx:.5,hy:.493,scr:null,
-  sky:0xe8ecf0,gnd:0x2a2620,amb:.55,key:0xffe2b8,keyI:2.7,keyP:[2.4,3.8,-2.2],rim:0xf4f8ff,rimI:4.2,rimP:[-1.2,3,3.4],dust:0xffffff}];
+  sky:0xe8ecf0,gnd:0x2a2620,amb:.55,key:0xffe2b8,keyI:2.7,keyP:[2.4,3.8,-2.2],rim:0xf4f8ff,rimI:4.2,rimP:[-1.2,3,3.4],dust:0xffffff},
+ /* the same room at Christmas */
+ {img:'lob_xmas',hx:.5,hy:.507,scr:[.37,.34,.63,.535],
+  sky:0xd9ecee,gnd:0x3a2c1c,amb:.6,key:0xffe6c4,keyI:3.1,keyP:[-1.9,4,-2.6],rim:0x5fe6ee,rimI:3,rimP:[2.2,2.4,3],dust:0xffe9bd}];
 let grp=null,quad=null,U=null,hemi,key,rim,dust,dv,on=-1,at={x:0,z:0};
 const tex=[];
 /* the picture is shown as it is: the game's film-like tone curve is undone first, because it is put on at the very end */
@@ -53,12 +57,12 @@ export function initStage(scene,x,z,shadows){
 }
 /* the picture chosen in the settings (fetched the first time it is needed) */
 function use(){
- const i=S.lobg===1?1:0;if(on===i)return;on=i;const s=SETS[i];
+ const i=S.lobg===1?1:season()?2:0;if(on===i)return;on=i;const s=SETS[i];
  hemi.color.set(s.sky);hemi.groundColor.set(s.gnd);hemi.intensity=s.amb;
  key.color.set(s.key);key.intensity=s.keyI;key.position.set(...s.keyP);rim.color.set(s.rim);rim.intensity=s.rimI;rim.position.set(...s.rimP);
- dust.material.color.set(s.dust);U.scr.value.set(...(s.scr||[0,0,0,0]));
+ dust.material.color.set(s.dust);U.scr.value.set(...(s.scr||[0,0,0,0]));document.body.classList.toggle('lamps',i===2);
  const put=t=>{if(on!==i)return;U.map.value=t;U.ok.value=1;};
- if(tex[i])put(tex[i]);else{U.ok.value=0;new THREE.TextureLoader().load('assets/ui/'+s.img+'.webp',t=>{t.colorSpace=THREE.SRGBColorSpace;t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;tex[i]=t;put(t);},undefined,()=>{});}
+ if(tex[i])put(tex[i]);else{if(!U.map.value)U.ok.value=0;new THREE.TextureLoader().load('assets/ui/'+s.img+'.webp',t=>{t.colorSpace=THREE.SRGBColorSpace;t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;tex[i]=t;put(t);},undefined,()=>{});}
 }
 const _p=new THREE.Vector3();
 /* every lobby frame, after the camera is placed: actors = the soldier and the shop's stand, which join the layer */

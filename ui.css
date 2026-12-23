@@ -259,8 +259,27 @@ body.shopping .lb-badge{visibility:hidden}
 #netInv{margin-left:14px;padding:8px 13px;border:0;border-radius:8px;background:rgba(255,194,26,.16);color:#ffd35c;font:700 14px/1 'Noto Sans TC',sans-serif;cursor:pointer;vertical-align:5px}#netInv:hover{background:rgba(255,194,26,.28)}
 
 /* the season's key picture over its panel, and on the lobby button */
-.sea-card .sea-hd{position:relative;margin:-16px -20px 0;padding:14px 20px 12px;min-height:clamp(92px,21vh,190px);align-items:flex-end;background:linear-gradient(180deg,rgba(9,20,46,.05) 35%,rgba(13,28,60,.96)),url(assets/ui/kv_xmas.webp) center 46%/cover no-repeat;border-radius:16px 16px 0 0}
+.sea-card .sea-hd{position:relative;margin:-16px -20px 0;padding:14px 20px 12px;min-height:clamp(92px,21vh,190px);align-items:flex-end;background:linear-gradient(180deg,rgba(9,20,46,.05) 35%,rgba(13,28,60,.96)),url(assets/ui/kv_xmas.webp) center 15%/cover no-repeat;border-radius:16px 16px 0 0}
 .sea-card .sea-hd>b{font-size:36px;text-shadow:0 2px 14px rgba(5,12,30,.9)}.sea-card .sea-hd #seaX{position:absolute;right:14px;top:14px;background:rgba(8,16,36,.72)}.sea-card .sea-own{margin-right:6px}
 @media (max-height:520px){.sea-card .sea-hd{min-height:64px}}
 .sea-card .sea-hd{flex:none}
 @media (max-height:520px){.sea-card{overflow:auto;max-height:94vh}.sea-card>*{flex:none}.sea-card .sea-st{min-height:0;height:170px}.sea-card #seaList{max-height:140px;overflow:auto;grid-template-columns:1fr 1fr}.sea-card .sea-own{margin-right:56px}.sea-card .sea-hd #seaX{width:38px;height:38px;top:10px}}
+
+/* ---------- the Christmas dress: painted snow, lamps and fir over the interface ---------- */
+.xcap{display:none;position:absolute;left:3px;right:3px;top:-8px;height:27px;z-index:3;pointer-events:none;background:url(assets/ui/x_snow.webp) var(--cx,0) 0/auto 100% repeat-x;filter:drop-shadow(0 2px 2px rgba(4,10,24,.45));-webkit-mask:linear-gradient(90deg,transparent,#000 9px,#000 calc(100% - 9px),transparent);mask:linear-gradient(90deg,transparent,#000 9px,#000 calc(100% - 9px),transparent)}
+body.xmas .xcap{display:block}
+.xcap.lg{top:-11px;height:38px;left:10px;right:2px}
+.xcap.edge{top:0;left:0;right:0;height:46px;z-index:4;-webkit-mask:none;mask:none}
+.xcap.lamps{top:-6px;height:44px;left:0;right:0;background-image:url(assets/ui/x_lights.webp);-webkit-mask:none;mask:none;filter:none;z-index:2}
+.xcap.string{top:calc(env(safe-area-inset-top) - 6px);left:0;right:0;height:58px;z-index:0;background-image:url(assets/ui/x_lights.webp);-webkit-mask:none;mask:none;filter:drop-shadow(0 0 10px rgba(255,190,90,.45));animation:lamp 2.6s ease-in-out infinite}
+@keyframes lamp{50%{filter:drop-shadow(0 0 16px rgba(255,190,90,.75)) brightness(1.15)}}
+body.shopping .xcap.string{opacity:.55}
+body.lamps .xcap.string{display:none}
+body.xmas .sea-card,body.xmas #result .card{position:relative}.xcap.edge{border-radius:17px 17px 0 0}
+body.xmas .sea::before{display:none}body.xmas .sea{overflow:visible}
+body.xmas .sea-bd::before{content:"";grid-column:1/-1;height:34px;margin:-12px -20px -8px;background:url(assets/ui/x_garland.webp) 0 0/auto 100% repeat-x;filter:drop-shadow(0 4px 5px rgba(0,0,0,.4))}
+.sea-st video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 60%;transition:filter .5s}
+.sea-st video.up{filter:brightness(.82) saturate(1.05)}
+@media (max-height:520px){.xcap{height:20px;top:-6px}.xcap.lg{height:27px;top:-8px}.xcap.edge{height:30px}.xcap.string{height:38px}}
+@media (prefers-reduced-motion:reduce){.xcap.string{animation:none}}
+body.xmas .mcur::before{content:"";position:absolute;left:0;right:0;top:-3px;height:28px;z-index:3;pointer-events:none;background:url(assets/ui/x_snow.webp) -320px 0/auto 100% repeat-x;filter:drop-shadow(0 2px 2px rgba(4,10,24,.45));-webkit-mask:linear-gradient(90deg,transparent,#000 9px,#000 calc(100% - 9px),transparent);mask:linear-gradient(90deg,transparent,#000 9px,#000 calc(100% - 9px),transparent)}

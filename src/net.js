@@ -56,7 +56,7 @@ function onMsg(e){
  else if(m.t==='msg')recv(m.from,m.d);
 }
 /* what I look like: marker and armour, so everyone sees the right ones */
-function sendLoad(){if(!guest())return;const g=gear();send({t:'load',name:NET.name||'',title:titleName(worn()),gun:g.gun.model,gripL:g.gun.gripL||null,arm:g.arm.model,plates:g.arm.plates||0,dmg:g.arm.dmg||1,sk:g.skin,ch:g.charm},'host');}
+function sendLoad(){if(!guest())return;const g=gear();send({t:'load',name:NET.name||'',title:titleName(worn()),gun:g.gun.model,gripL:g.gun.gripL||null,arm:g.arm.model,plates:g.arm.plates||0,dmg:g.arm.dmg||1,sk:g.skin,ch:g.charm,of:g.fit},'host');}
 function recv(from,d){
  if(host()){
   if(d.t==='load'){NET.loads[from]=d;loadModel(d.gun).catch(()=>{});loadModel(d.arm).catch(()=>{});info();shareCfg();}
@@ -95,10 +95,10 @@ export function hostStarted(){
  G.player.name=NET.name||'房主';
  ids.forEach(id=>{const f=L.find(x=>x.wantNet===id);if(!f)return;const d=NET.loads[id]||{};
   f.net=id;f.name0=f.name0||f.name;f.name=d.name||('朋友 '+id);f.title=d.title||'';f.plates0=d.plates||0;f.dmgK=d.dmg||1;
-  if(d.gun)f.s.setGun(d.gun,d.gripL);if(d.arm)f.s.setArmor(d.arm);f.s.setLook(String(d.sk||'none'),String(d.ch||'none'));spawn(f,true);});
+  if(d.gun)f.s.setGun(d.gun,d.gripL);if(d.arm)f.s.setArmor(d.arm);f.s.setLook(String(d.sk||'none'),String(d.ch||'none'));f.s.setOutfit(String(d.of||'none'),f.team);spawn(f,true);});
  const g=G.gear||gear();
- const roster=L.map(f=>f.isPlayer?{team:f.team,slot:f.slot,n:f.nTeam,name:f.name,title:titleName(worn()),gun:g.gun.model,gripL:g.gun.gripL||null,arm:g.arm.model,net:0,sk:g.skin,ch:g.charm}
-  :{team:f.team,slot:f.slot,n:f.nTeam,name:f.name,title:f.net!=null?f.title||'':'',gun:f.net!=null?(NET.loads[f.net]||{}).gun:f.gun&&!f.giant?f.gun.model:null,gripL:f.net!=null?(NET.loads[f.net]||{}).gripL:f.gun&&!f.giant?f.gun.gripL||null:null,arm:f.net!=null?(NET.loads[f.net]||{}).arm:null,net:f.net==null?-1:f.net,sk:f.net!=null?(NET.loads[f.net]||{}).sk:null,ch:f.net!=null?(NET.loads[f.net]||{}).ch:null});
+ const roster=L.map(f=>f.isPlayer?{team:f.team,slot:f.slot,n:f.nTeam,name:f.name,title:titleName(worn()),gun:g.gun.model,gripL:g.gun.gripL||null,arm:g.arm.model,net:0,sk:g.skin,ch:g.charm,of:g.fit}
+  :{team:f.team,slot:f.slot,n:f.nTeam,name:f.name,title:f.net!=null?f.title||'':'',gun:f.net!=null?(NET.loads[f.net]||{}).gun:f.gun&&!f.giant?f.gun.model:null,gripL:f.net!=null?(NET.loads[f.net]||{}).gripL:f.gun&&!f.giant?f.gun.gripL||null:null,arm:f.net!=null?(NET.loads[f.net]||{}).arm:null,net:f.net==null?-1:f.net,sk:f.net!=null?(NET.loads[f.net]||{}).sk:null,ch:f.net!=null?(NET.loads[f.net]||{}).ch:null,of:f.net!=null?(NET.loads[f.net]||{}).of:f.s&&f.s.fit||null});
  for(const id of ids){const me=L.findIndex(f=>f.net===id);if(me>=0)send({t:'start',mode:G.mode,map:G.map,duel:G.duel,fr:G.friendly?1:0,diff:G.diff,roster,me,wd:[r2(WIND.bx),r2(WIND.bz)]},id);}
  for(const f of L)f.wantNet=undefined;
  NET.fx=[];NET.ev=[];NET.inMatch=true;installHost();
@@ -159,7 +159,7 @@ async function guestStart(d){
  d.roster.forEach((R,i)=>{
   let f;if(i===d.me){f=P;P.giant=false;P.scale=1;}
   else{f=bot(R.team,cnt[R.team]++);f.net=null;f.name0=f.name0||f.name;
-   if(R.gun)f.s.setGun(R.gun,R.gripL);else f.s.setGun('mk_std',null);f.s.setArmor(R.arm||'ar_std');f.s.setLook(R.sk||'none',R.ch||'none');}
+   if(R.gun)f.s.setGun(R.gun,R.gripL);else f.s.setGun('mk_std',null);f.s.setArmor(R.arm||'ar_std');f.s.setLook(R.sk||'none',R.ch||'none');f.s.setOutfit(R.of||'none',R.team);}
   f.team=R.team;f.slot=R.slot;f.nTeam=R.n;f.name=R.name;f.id=i;f.inMatch=true;f.st={k:0,d:0,h:0,c:0};f.frozen=false;f.col=d.mode==='snow'?SNOW_COL[R.team]:null;f.htag=i!==d.me&&R.net!=null&&R.net>=0;f.title=R.title||'';list.push(f);
  });
  P.name=NET.name||'你';
@@ -240,7 +240,7 @@ export function matchDone(){
  if(host()&&NET.inMatch)send({t:'lobby'});
  NET.inMatch=false;
  for(const k of Object.keys(HOOK))delete HOOK[k];
- for(const f of G.fighters){if(f.isPlayer)continue;if(f.name0){f.name=f.name0;}if(f.net!=null||G.net&&G.net.guest){f.s.setGun('mk_std',null);f.s.setArmor('ar_std');f.s.setLook('none','none');}f.net=null;f.htag=false;f.title='';f.plates0=0;f.dmgK=1;}
+ for(const f of G.fighters){if(f.isPlayer)continue;if(f.name0){f.name=f.name0;}if(f.net!=null||G.net&&G.net.guest){f.s.setGun('mk_std',null);f.s.setArmor('ar_std');f.s.setLook('none','none');f.s.setOutfit('none');}f.net=null;f.htag=false;f.title='';f.plates0=0;f.dmgK=1;}
  if(G.player)G.player.name='你';
  G.net=null;G.duel=false;G.lineup=null;
 }

@@ -1,6 +1,7 @@
 /* 雪人大作戰 (Christmas): whoever is hit turns into a snowman on the spot. A team-mate standing beside it for two seconds
    thaws it; a side with everyone frozen loses the round. Snowballs instead of paint. */
 import * as THREE from 'three';
+import {SN} from './snowfeet.js';
 import {burst} from './paint.js';
 import {HX,HZ} from './layout.js';
 import {sfx} from './sound.js';
@@ -24,8 +25,8 @@ function make(team){
   for(const s of [-1,1])add(new THREE.CylinderGeometry(.018,.026,.62,6),M.stick,s*.55,1.14,0,{r:[0,0,s*-1.05]});
   add(new THREE.CylinderGeometry(.3,.3,.035,20),M.hat,0,1.72,0);add(new THREE.CylinderGeometry(.19,.2,.28,20),M.hat,0,1.87,0);add(new THREE.CylinderGeometry(.203,.206,.06,20),M.scarf[team],0,1.77,0);}
  /* the ring that fills while it thaws */
- const ring=new THREE.Mesh(new THREE.RingGeometry(REACH-.12,REACH,48),new THREE.MeshBasicMaterial({color:team?0x22b8ff:0xff2f7f,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.position.y=.03;g.add(ring);
- const fill=new THREE.Mesh(new THREE.CircleGeometry(REACH-.14,48),new THREE.MeshBasicMaterial({color:0xffcf24,transparent:true,opacity:.35,side:THREE.DoubleSide,depthWrite:false}));fill.rotation.x=-Math.PI/2;fill.position.y=.026;g.add(fill);
+ const ring=new THREE.Mesh(new THREE.RingGeometry(REACH-.12,REACH,48),new THREE.MeshBasicMaterial({color:team?0x22b8ff:0xff2f7f,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.position.y=.03+SN.deep*1.4;g.add(ring);
+ const fill=new THREE.Mesh(new THREE.CircleGeometry(REACH-.14,48),new THREE.MeshBasicMaterial({color:0xffcf24,transparent:true,opacity:.35,side:THREE.DoubleSide,depthWrite:false}));fill.rotation.x=-Math.PI/2;fill.position.y=.026+SN.deep*1.4;g.add(fill);
  g.userData.fill=fill;g.userData.team=team;return g;
 }
 const UP=new THREE.Vector3(0,1,0),_v=new THREE.Vector3();

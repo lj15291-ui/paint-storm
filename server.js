@@ -6,7 +6,7 @@ const http=require('http'),fs=require('fs'),path=require('path'),crypto=require(
 const PORT=+process.env.PORT||8080,MAX=10,ROOT=__dirname;
 const rooms=new Map();   // code -> {code, peers: Map(id -> sock)}
 const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
- '.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.mp4':'video/mp4','.mp3':'audio/mpeg','.wav':'audio/wav',
+ '.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.mp4':'video/mp4','.webm':'video/webm','.mp3':'audio/mpeg','.wav':'audio/wav',
  '.svg':'image/svg+xml','.ico':'image/x-icon','.glb':'model/gltf-binary','.bin':'application/octet-stream','.txt':'text/plain; charset=utf-8'};
 const PRIVATE=/^(server\.js|package(-lock)?\.json|node_modules|\.git|data)/;
 
@@ -22,6 +22,10 @@ const server=http.createServer((req,res)=>{
   if(e||!st.isFile()){res.writeHead(404);return res.end('not found');}
   const ext=path.extname(f).toLowerCase(),html=ext==='.html';
   /* the page itself is always fresh; code and models may be cached briefly, so a new version shows up within minutes */
+  /* films are asked for piece by piece (Safari plays nothing else) */
+  const m=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range||'');
+  if(m&&(m[1]||m[2])&&/^\.(mp4|webm|mp3|wav)$/.test(ext)){let a=m[1]?+m[1]:Math.max(0,st.size-+m[2]),b=m[1]&&m[2]?Math.min(+m[2],st.size-1):st.size-1;if(a>b||a>=st.size){res.writeHead(416,{'content-range':'bytes */'+st.size});return res.end();}
+   res.writeHead(206,{'content-type':TYPES[ext],'content-length':b-a+1,'content-range':`bytes ${a}-${b}/${st.size}`,'accept-ranges':'bytes','cache-control':'public, max-age=3600'});if(req.method==='HEAD')return res.end();return fs.createReadStream(f,{start:a,end:b}).pipe(res);}
   res.writeHead(200,{'content-type':TYPES[ext]||'application/octet-stream','content-length':st.size,'cache-control':html?'no-cache':(rel.startsWith('assets')?'public, max-age=3600':'public, max-age=300')});
   if(req.method==='HEAD')return res.end();
   fs.createReadStream(f).pipe(res);

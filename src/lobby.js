@@ -7,6 +7,7 @@ import {ARTS} from './arts.js';
 import {initStage,stageStep,stageOff} from './lobbybg.js';
 import {settingsOpen} from './settings.js';
 import {season,badge as seaBadge} from './season.js';
+import {outfitShow} from './outfit.js';
 import {MAPS,mapsFor} from './world.js';
 /* mode cards: wide scene art behind, gold emblem on the left, name and tag over the dark side */
 const MIMG={snow:'snow',official:'elim',ctf:'ctf',arcade:'arcade',giant:'giant'};
@@ -97,21 +98,19 @@ export function showLobby(){
 /* the lobby soldier's marker: the one being looked at in the shop, else the one equipped */
 export function setShowGun(g){if(g&&A[g.model])show.setGun(g.model,g.gripL);}
 export function setShowLook(skin,charm){show.setLook(skin,charm);}
+export function setShowFit(id){show.setOutfit(id||'none',0,'hi').then(()=>{if(season())show.setHat(!show.fit);});}
 export function setShowArmor(model){show.setArmor(model,'hi');}/* the one soldier you look at closely: always the finest armour mesh */
 /* ---------- the shop: the item looked at turns big in the panel's own view (a small second renderer), and the soldier
    stands on the right under a ring light, holding that marker / wearing that armour ---------- */
-let ring=null;
+
 function buildStand(scene){
  const g=new THREE.Group();g.position.set(shown.x,0,shown.z);
- const glow=new THREE.MeshBasicMaterial({color:0xfff2d0,toneMapped:false});
- const halo=new THREE.Mesh(new THREE.TorusGeometry(.5,.018,10,96),glow);halo.rotation.x=Math.PI/2;halo.position.y=2.22;
- const rim=new THREE.Mesh(new THREE.TorusGeometry(.5,.032,10,96),new THREE.MeshStandardMaterial({color:0x111318,roughness:.4,metalness:.8}));rim.rotation.x=Math.PI/2;rim.position.y=2.25;
  /* a soft pool of light on the floor */
  const cv=document.createElement('canvas');cv.width=cv.height=128;const cx=cv.getContext('2d'),gr=cx.createRadialGradient(64,64,0,64,64,64);
  gr.addColorStop(0,'rgba(255,240,205,.55)');gr.addColorStop(.6,'rgba(255,230,180,.18)');gr.addColorStop(1,'rgba(255,230,180,0)');cx.fillStyle=gr;cx.fillRect(0,0,128,128);
  const pool=new THREE.Mesh(new THREE.CircleGeometry(.9,48),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthWrite:false,toneMapped:false}));pool.rotation.x=-Math.PI/2;pool.position.y=.012;
  standSpot=new THREE.SpotLight(0xfff1d6,0,6,.42,.65,1.3);standSpot.position.set(0,2.22,-.15);standSpot.target.position.set(0,.9,0);
- g.add(halo,rim,pool,standSpot,standSpot.target);g.visible=false;scene.add(g);stand=g;
+ g.add(pool,standSpot,standSpot.target);g.visible=false;scene.add(g);stand=g;
 }
 /* the panel's view */
 let VR=null,VS=null,VC=null,VP=null,viewDrag=null;
@@ -133,6 +132,7 @@ export function setStandItem(kind,model,look){
  const key=kind+':'+model+':'+(look||'');if(key===standKey)return;standKey=key;
  if(standItem){VP.remove(standItem);standItem=null;}
  if(kind==='charm'){if(!look||look==='none')return;const c=makeCharm(look,1),t=new THREE.Group();c.position.y=.036;c.rotation.y=Math.PI;t.add(c);standItem=t;VP.add(t);itemSpin=.4;itemSpinV=0;VC.userData.r=.052;VC.userData.kind='charm';return;}
+ if(kind==='outfit'){outfitShow(look).then(o=>{if(standKey!==key)return;const t=new THREE.Group();t.add(o);t.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(o);o.position.sub(b.getCenter(new THREE.Vector3()));standItem=t;VP.add(t);itemSpin=.35;itemSpinV=0;VC.userData.r=b.getSize(new THREE.Vector3()).length()/2;VC.userData.kind='arm';});return;}
  if(!model||!A[model])return;
  const src=A[model].scene.children[0],m=src.clone(true);
  const holder=new THREE.Group();holder.add(m);if(look&&look!=='none')m.traverse(o=>{if(o.isMesh){const c=o.material.clone();c.userData={};o.material=c;dressMesh(o,holder,skinOf(look));}});holder.updateMatrixWorld(true);

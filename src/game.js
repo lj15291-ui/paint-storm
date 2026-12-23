@@ -1,7 +1,9 @@
 /* match: four modes (elimination rounds, capture the flag, arcade, giant 10v1), the player (first person) and the computer players */
+import {season} from './season.js';
 import * as THREE from 'three';
 import {HX,HZ} from './world.js';
 import {OBS} from './layout.js';
+import {SN} from './snowfeet.js';
 import {Body,FPArms,MUZZLE,muzzleOf} from './soldier.js';
 import {collide,blocked} from './physics.js';
 import {findPath,clear} from './nav.js';
@@ -141,12 +143,12 @@ export function startMatch(){tapped('ShiftLeft');tapped('ShiftRight');
  for(const t of [0,1]){const tm=list.filter(f=>f.team===t&&!f.giant);let na=0;tm.forEach((f,k)=>{f.slot=k;f.nTeam=tm.length;if(f.ai){f.ai.role=M==='ctf'&&na<2?'att':'def';if(f.ai.role==='att')na++;}});}
  G.fighters=list;
  G.score=[0,0];G.round=1;G.inter=0;G.over=null;G.stats=newStats();G.lives=LIVES;
- for(const F of G.flags){flagHome(F);F.g.visible=M==='ctf';F.ring.visible=M==='ctf';}
+ for(const F of G.flags){flagHome(F);F.g.visible=M==='ctf';F.ring.visible=M==='ctf';F.ring.position.y=.02+SN.deep*1.35;}
  G.cd=0;G.slow=0;
  if(C){watchStop();G.time=0;C.start&&C.start();return;}
  /* the bots learn from the people in real matches (the host's browser watches everyone in a room) */
  if(['elim','ctf','arcade','snow'].includes(M)&&!(G.net&&G.net.guest))watchStart();else watchStop();
- armBots();if(MI)MI.start();
+ armBots();if(MI)MI.start();if(P.arms)P.arms.setOutfit((G.gear||{}).fit||'none',P.team);
  newRound();
 }
 /* what to do, in one line, under the countdown */
@@ -164,7 +166,7 @@ function armBots(){
  INTEL[0].clear();INTEL[1].clear();
  for(const f of G.fighters){if(f.isPlayer||f.giant||f.net!=null)continue;
   let r=Math.random(),gn=GUNS[0];for(const g of GUNS){r-=BOT_GUN_W[g.id]||0;if(r<=0){gn=g;break;}}if(G.mode==='snow'&&Math.random()<.3)gn=GUNS.find(q=>q.id==='xmas')||gn;if(f.mgun)gn=GUNS.find(q=>q.id===f.mgun)||gn;
-  f.gun=gn;const lk=Math.random()<.45?SKINS[1+Math.random()*16|0].id:'none';const put=()=>{if(f.gun===gn&&f.net==null){f.s.setGun(gn.model,gn.gripL||null);f.s.setLook(lk,'none');}};
+  f.gun=gn;f.s.setOutfit(season()&&G.mode!=='mis'&&Math.random()<(G.mode==='snow'?.5:.2)?'santa':'none',f.team);const lk=Math.random()<.45?SKINS[1+Math.random()*16|0].id:'none';const put=()=>{if(f.gun===gn&&f.net==null){f.s.setGun(gn.model,gn.gripL||null);f.s.setLook(lk,'none');}};
   if(A[gn.model])put();else{f.s.setGun('mk_std',null);loadModel(gn.model).then(put).catch(()=>{});}}
 }
 function newRound(){

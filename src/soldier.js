@@ -2,7 +2,8 @@
    crouch, slide, fall), used unchanged, plus:
    - Body: a computer player's body (updates less often when far away or behind the camera)
    - FPArms: the player's own forearms and hands holding the marker in first person */
-import {santaHat} from './hat.js';
+import {wear,outfitOf,hatOnly,coolGLSL} from './outfit.js';
+import {SN} from './snowfeet.js';
 import * as THREE from 'three';
 import {DecalGeometry} from 'three/addons/geometries/DecalGeometry.js';
 import {A,onHD,loadModel} from './assets.js';
@@ -398,7 +399,7 @@ function lidPoint(R,p,open,gun,out){_lp.copy(p).sub(R.info.hinge).applyAxisAngle
  return gun.localToWorld(out.copy(_lp).sub(MKG_OFF).multiplyScalar(MKG_K));}
 /* armour fit: s = metres per model unit (the models are 1 tall, front +z; the chest rig's front is -z: back),
    top = strap tops above the top of the chest, dz = forward shift of the model's centre from the chest's centre, sx/sz = extra width/depth */
-const ARMOR_FIT={ar_std:{s:.62,top:.06,dz:.0},ar_plate:{s:.62,top:.06,dz:-.025},ar_lite:{s:.6,top:.07,dz:0,back:1},ar_heavy:{s:.78,top:.12,dz:-.005,sz:1.06,pads:1}};
+const ARMOR_FIT={ar_std:{s:.62,top:.06,dz:.0},ar_plate:{s:.62,top:.06,dz:-.025},ar_lite:{s:.6,top:.07,dz:0,back:1},ar_heavy:{s:.78,top:.12,dz:-.005,sz:1.06,pads:1},of_vest:{s:.8,top:.1,dz:.0,sx:1.1,sz:1.12}};
 /* the armour's geometry in the suit's own space, skinned to the upper and middle spine. Same for every soldier, so cached */
 const ARMOR_JOINTS=['Hips','Spine','Spine1','Spine2'];/* not the shoulders: raising the arms would drag the straps and twist the vest */
 const _armorGeo=new Map(),_armorFit=new Map();
@@ -490,12 +491,13 @@ function armorGeo(S,model,lv){
 /* the armour's material: its baked normals are in the model's own space, so the shader turns them by the fit and by each
    vertex's skinning before lighting (three's object-space normal maps ignore skinning) */
 const _armorMat=new Map();
-function armorMat(model,team=-1){
- const key=model+':'+team;let m=_armorMat.get(key);if(m)return m;
+function armorMat(model,team=-1,fit0=null,as=''){
+ const key=(as||model)+':'+team,own=model.startsWith('of_');let m=_armorMat.get(key);if(m)return m;/* own: an outfit keeps its own colours (ice blue for the blue side) */
  let src=null;A[model].scene.traverse(o=>{if(o.isMesh&&!src)src=o.material;});
- m=src.clone();const fit={value:_armorFit.get(model)||new THREE.Matrix3()};
- m.onBeforeCompile=sh=>{fit.value=_armorFit.get(model)||fit.value;sh.uniforms.uFit=fit;
-  if(team>=0){sh.uniforms.uTeam={value:TEAM_LIN[team]};sh.uniforms.uRim={value:.36};
+ m=src.clone();const fit={value:fit0||_armorFit.get(model)||new THREE.Matrix3()};
+ m.onBeforeCompile=sh=>{fit.value=fit0||_armorFit.get(model)||fit.value;sh.uniforms.uFit=fit;
+  if(own){sh.uniforms.uCool={value:team===1?1:0};sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uCool;').replace('#include <map_fragment>','#include <map_fragment>\n'+coolGLSL);}
+  else if(team>=0){sh.uniforms.uTeam={value:TEAM_LIN[team]};sh.uniforms.uRim={value:.36};
    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uTeam;uniform float uRim;')
     .replace('#include <map_fragment>','#include <map_fragment>\n{float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,uTeam*min(1.4,l*3.2+.06),.82);}')
     .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n'+rimGLSL);}
@@ -503,7 +505,7 @@ function armorMat(model,team=-1){
    .replace('#include <skinnormal_vertex>','#include <skinnormal_vertex>\n#ifdef USE_SKINNING\n vSk0=skinMatrix[0].xyz;vSk1=skinMatrix[1].xyz;vSk2=skinMatrix[2].xyz;\n#else\n vSk0=vec3(1.,0.,0.);vSk1=vec3(0.,1.,0.);vSk2=vec3(0.,0.,1.);\n#endif');
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vSk0;varying vec3 vSk1;varying vec3 vSk2;uniform mat3 uFit;')
    .replace('#include <normal_fragment_maps>',THREE.ShaderChunk.normal_fragment_maps.replace('normal = normalize( normalMatrix * normal );','normal = normalize( normalMatrix * ( mat3( vSk0, vSk1, vSk2 ) * ( uFit * normal ) ) );'));};
- m.customProgramCacheKey=()=>'armorSkin'+(team>=0?'T':'');
+ m.customProgramCacheKey=()=>'armorSkin'+(own?'O':team>=0?'T':'');
  /* the sharper baked normals arrive later (high quality) */
  onHD(model+':osn',t=>{m.normalMap=t;m.needsUpdate=true;});
  _armorMat.set(key,m);return m;
@@ -584,6 +586,7 @@ class Soldier{
   this.footY0=B.LeftFoot.getWorldPosition(new THREE.Vector3()).y/this.S;
   this.hipY0=B.Hips.getWorldPosition(new THREE.Vector3()).y/this.S;
   this.headY0=B.Head.getWorldPosition(new THREE.Vector3()).y/this.S;
+  this.restM={};for(const n of ['Head','Spine2','Spine1','Hips','LeftFoot','RightFoot','LeftLeg','RightLeg','LeftForeArm','RightForeArm','LeftArm','RightArm','LeftHand','RightHand'])if(B[n])this.restM[n]=B[n].matrixWorld.clone();/* where the bones are when standing: outfits are fitted to that */
   this.hb0=B.Head.getWorldQuaternion(new THREE.Quaternion());this.hq0=B.Hips.getWorldQuaternion(new THREE.Quaternion());this.spq0=['Spine','Spine1','Spine2','Neck'].map(n=>B[n].quaternion.clone());this.lgq0=['LeftUpLeg','LeftLeg','RightUpLeg','RightLeg'].map(n=>B[n].quaternion.clone());this.lgB={};[['LeftUpLeg','LeftLeg'],['LeftLeg','LeftFoot'],['RightUpLeg','RightLeg'],['RightLeg','RightFoot']].forEach(([n,c])=>{const d=B[c].getWorldPosition(new THREE.Vector3()).sub(B[n].getWorldPosition(new THREE.Vector3())).normalize(),f=new THREE.Vector3(0,0,1).addScaledVector(d,-d.z).normalize();this.lgB[n]={q:B[n].getWorldQuaternion(new THREE.Quaternion()),d,f};});this.cb0=B.Spine2.getWorldQuaternion(new THREE.Quaternion());
   this.w=[1,0,0];this.moveMul=1;this.floorMul=1;this.t1=Math.random()*CLIPS.walk.dur;this.t2=Math.random()*CLIPS.run.dur;
   this.b1=new Float32Array(NJ*4);this.b2=new Float32Array(NJ*4);this.h1=new Float32Array(3);this.h2=new Float32Array(3);
@@ -641,6 +644,17 @@ class Soldier{
   let o;if(detail==='hi')o=mk(0);else{o=new THREE.LOD();o.addLevel(mk(0),0);o.addLevel(mk(1),2.5);o.addLevel(mk(2),8);}
   o.userData.armor=model;mesh.parent.add(o);this.armor=o;
  }
+ toe(j){return this.bones[NAME2K[(j?'Right':'Left')+'ToeBase']];}
+ /* a piece of an outfit that bends over a joint (a boot: the sole goes with the foot, the shaft with the shin). at = its place on the
+    standing rig in the rig's own units, lo/hi = heights between which it changes from the first bone to the second */
+ skinPiece(name,lv,at,bones,lo,hi,cool){
+  const ch=A[name].scene.children,node=ch[Math.min(lv,ch.length-1)],src=node.geometry;node.updateMatrix();const W=new THREE.Matrix4().multiplyMatrices(at,node.matrix),G=new THREE.Matrix4().multiplyMatrices(this.meshInv0,W),flip=G.determinant()<0;
+  const P=src.attributes.position,n=P.count,pos=new Float32Array(n*3),nor=new Float32Array(n*3),si=new Uint16Array(n*4),sw=new Float32Array(n*4),v=new THREE.Vector3(),nm=new THREE.Matrix3().getNormalMatrix(G),a=NAME2K[bones[0]],b=NAME2K[bones[1]],N=src.attributes.normal;
+  for(let i=0;i<n;i++){v.fromBufferAttribute(P,i);const y=v.clone().applyMatrix4(W).y;v.applyMatrix4(G);pos.set([v.x,v.y,v.z],i*3);v.fromBufferAttribute(N,i).applyMatrix3(nm).normalize();nor.set([v.x,v.y,v.z],i*3);const t=THREE.MathUtils.smoothstep(y,lo,hi);si[i*4]=a;si[i*4+1]=b;sw[i*4]=1-t;sw[i*4+1]=t;}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nor,3));g.setAttribute('uv',src.attributes.uv);g.setAttribute('skinIndex',new THREE.BufferAttribute(si,4));g.setAttribute('skinWeight',new THREE.BufferAttribute(sw,4));
+  if(flip){const I=src.index.array.slice();for(let i=0;i<I.length;i+=3){const q=I[i];I[i]=I[i+1];I[i+1]=q;}g.setIndex(new THREE.BufferAttribute(I,1));}else g.setIndex(src.index);
+  const key=name+(flip?'R':'L')+':'+(cool?1:0);if(!_armorMat.has(key)){const e=new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().extractRotation(G));if(flip){const q=new THREE.Matrix4().multiplyMatrices(G,new THREE.Matrix4().makeScale(-1,1,1));e.setFromMatrix4(new THREE.Matrix4().extractRotation(q)).multiply(new THREE.Matrix3().set(-1,0,0,0,1,0,0,0,1));}_armorFit.set(name+(flip?'R':'L'),e);_armorMat.set(key,armorMat(name,cool?1:0,e,name+(flip?'R':'L')));}
+  const m=new THREE.SkinnedMesh(g,_armorMat.get(key)),mesh=this.mesh;m.position.copy(mesh.position);m.quaternion.copy(mesh.quaternion);m.scale.copy(mesh.scale);m.bind(this.skel,mesh.bindMatrix);m.frustumCulled=false;m.castShadow=m.receiveShadow=true;m.userData.outfit=1;return m;}
  /* shoulder pads hang from a hinge at each shoulder joint: it swings with part of the upper arm's lift but none of its
     twist, so a raised arm lifts the pad a little instead of turning it into a flap beside the arm */
  padSetup(){
@@ -990,7 +1004,7 @@ class Soldier{
     const F=this.fl[j],tb=this.bones[NAME2K[tn]];if(!tb)return;const tp=tb.getWorldPosition(new THREE.Vector3());
     /* the offset eases toward its target both ways and the anchor slides along at the limit, so the leg never snaps back in one frame (that was the stutter in the run) */
     const tg=new THREE.Vector3();
-    if(on&&tp.y<TUNE.flTh*k){if(!F.L)F.L=tp.clone().add(F.o);else F.L.addScaledVector(this.fW,-vf*dt);const e=F.L.clone().sub(tp);e.y=0;
+    if(on&&tp.y<TUNE.flTh*k){if(!F.L){F.L=tp.clone().add(F.o);F.nw=1;}else F.L.addScaledVector(this.fW,-vf*dt);const e=F.L.clone().sub(tp);e.y=0;
      const mx=TUNE.flMax*k;if(e.length()>mx){e.setLength(mx);F.L.copy(tp).add(e);}tg.copy(e);}
     else F.L=null;
     if(!on)F.o.set(0,0,0);else F.o.lerp(tg,F.L?1:1-Math.exp(-dt*12));
@@ -1393,6 +1407,15 @@ function soldierMat(team,rim){const m=new THREE.MeshStandardMaterial({map:TEX.te
  if(rim){m.onBeforeCompile=sh=>{sh.uniforms.uTeam={value:TEAM_LIN[team?1:0]};sh.uniforms.uRim={value:.38};sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uTeam;uniform float uRim;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n'+rimGLSL);};m.customProgramCacheKey=()=>'suitT';}
  return m;}
 
+/* the suit in an outfit's cloth: the pattern is laid on from three sides in the standing pose, so it moves with the body;
+   the folds and seams of the suit stay, gloves, mask and boots keep their own look */
+function knitMat(base,o,cool,W0,hu){const m=base.clone(),pv=base.onBeforeCompile;const M=new THREE.Matrix4().makeScale(1.8/hu,1.8/hu,1.8/hu).multiply(W0);
+ m.onBeforeCompile=(s,r)=>{pv&&pv.call(m,s,r);if(s.uniforms.uRim)s.uniforms.uRim={value:.1};s.uniforms.uKn={value:o.tex};s.uniforms.uKM={value:M};s.uniforms.uKs={value:o.ks||2.5};s.uniforms.uKc={value:cool?1:0};s.uniforms.uKh={value:new THREE.Vector3(o.hide&&A.of_boot?o.hide[0]:-9,o.hide&&A.of_vest?1:0,o.head&&A.of_mask&&A.of_hat?1:0)};/* what the boots and the coat cover is not drawn, so nothing pokes through */
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform mat4 uKM;uniform vec3 uKh;varying vec3 vKp;varying vec3 vKn;').replace('#include <begin_vertex>','#include <begin_vertex>\n vKp=(uKM*vec4(position,1.)).xyz;vKn=normalize(mat3(uKM)*normal);\n /* thick wool: fuller than the tight suit, but not the hands and the neck */\n {float b=smoothstep(1.53,1.46,vKp.y)*smoothstep(.34,.52,vKp.y)*(1.-smoothstep(.25,.29,abs(vKp.x))*smoothstep(1.08,1.03,vKp.y));transformed+=normal*(b*.02/length(uKM[0].xyz));\n /* under a mask and a hat the helmet shrinks to a head with white hair */\n transformed-=normal*(uKh.z*smoothstep(1.52,1.56,vKp.y)*.022/length(uKM[0].xyz));}');
+  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uKn;uniform float uKs;uniform float uKc;uniform vec3 uKh;varying vec3 vKp;varying vec3 vKn;float gKn=0.;float gHd=0.;')
+   .replace('#include <map_fragment>','#include <map_fragment>\n if(vKp.y<uKh.x||(uKh.y>.5&&vKp.y>.9&&vKp.y<1.27&&abs(vKp.x)<.2)||(uKh.z>.5&&vKp.y>1.56&&vKp.z>.065))discard;\n{vec3 n=pow(abs(vKn),vec3(4.));n/=(n.x+n.y+n.z);vec3 p=vKp*uKs;vec3 k=texture2D(uKn,p.zy).rgb*n.x+texture2D(uKn,p.xz).rgb*n.y+texture2D(uKn,p.xy).rgb*n.z;if(uKc>.5)k=mix(k,k.bgr*vec3(1.2,1.1,1.),smoothstep(.02,.15,k.r-max(k.g,k.b)));float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));float w=smoothstep(1.55,1.5,vKp.y)*smoothstep(.13,.17,vKp.y)*(1.-smoothstep(.27,.3,abs(vKp.x))*smoothstep(1.03,.99,vKp.y));gKn=w;diffuseColor.rgb=mix(diffuseColor.rgb,k*clamp(.5+l*2.6,.5,1.2),w);\n gHd=uKh.z*smoothstep(1.53,1.555,vKp.y);if(gHd>0.){float a=atan(vKp.x,vKp.z-.03),st=.5+.5*sin(a*38.+1.8*sin(vKp.y*55.+a*3.)+.9*sin(vKp.y*130.-a*9.));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.92,.91,.89)*mix(.55,1.,st),gHd);}}')
+   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,.92,max(gKn,gHd));').replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n metalnessFactor*=1.-max(gKn,gHd);').replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n if(gHd>0.)normal=normalize(mix(normal,nonPerturbedNormal,gHd));');};
+ const pk=base.customProgramCacheKey?base.customProgramCacheKey():'';m.customProgramCacheKey=()=>pk+'|knit'+(base.userData.vmd?'v':'');return m;}
 /* ---------- the marker in the frame the test world's grips were tuned for ----------
    The game's marker (made from the original model) matches the test world's marker after x1.1 and this shift. */
 const MKG_K=1.1,MKG_OFF=new THREE.Vector3(.00013,-.05419,.0133);
@@ -1428,7 +1451,7 @@ export function dressGun(w,skin,charm,fp){
   if(sk.id==='none'){o.material=m0;return;}
   const k=m0.uuid+sk.id;let m=_skinMats.get(k);if(!m){m=m0.clone();m.userData={};_skinMats.set(k,m);o.material=m;dressMesh(o,g,sk);}else o.material=m;});
  const id=charm&&charm!=='none'?charm:'',c=w.userData.charm;if(c&&(w.userData.charmId!==id)){c.parent&&c.parent.remove(c);w.userData.charm=null;}
- if(id){let q=w.userData.charm;if(!q){q=w.userData.charm=makeCharm(id,fp?1.05:1.5);w.userData.charmId=id;q.traverse(o=>{if(o.isMesh){if(fp){o.material=o.material.clone();vmDepth(o);}o.castShadow=!fp;}});g.add(q);}
+ if(id){let q=w.userData.charm;if(!q){q=w.userData.charm=makeCharm(id,fp?1.05:1.5,o=>{if(fp){o.material=o.material.clone();vmDepth(o);}o.castShadow=!fp;},fp);w.userData.charmId=id;g.add(q);}
   q.position.fromArray(CHARM_AT[w.userData.model]||CHARM_AT.mk_std);}else w.userData.charmId='';
 }
 const baseState=()=>({mode:0,speed:1,crouch:false,ads:false,gun:true,dead:false,raw:false,pitch:0,yaw:0,gunS:.82,gx:0,gy:0,gz:0,wr:.07,drop:.55,lean:.2,bodyH:1.8,out:false,slide:false,floorMove:false,clear:true,fing:true});
@@ -1502,7 +1525,6 @@ function armorPaint(AR,P,dir,mat,size,skel){
  const bone=mesh.skeleton.bones[bj];bone.updateMatrixWorld(true);dg.applyMatrix4(_arM.copy(bone.matrixWorld).invert());
  const d=new THREE.Mesh(dg,mat);d.userData.isDecal=true;d.renderOrder=2;d.frustumCulled=false;bone.add(d);return d;
 }
-const HAT=window.__HAT||{y:.114,z:-.012,rx:-.16,rz:.06,s:.97};
 export class Body{
  constructor(team,scene,H=1.8,field=false){
   const L=soldierLib();this.L=L;
@@ -1513,7 +1535,7 @@ export class Body{
   this.st=baseState();this.st.gunS*=H/1.8;this.st.bodyH=H;this.n=Math.random()*4|0;this.acc=0;this.rel=null;this.was='';
  }
  /* chest armour: loads the model if needed, then puts it on (if nothing else was asked for meanwhile) */
- setArmor(model,detail='lod'){this.wantArmor=model;if(!model){this.S.setArmor(null);return;}
+ setArmor(model,detail='lod'){this.wantArmor=model;if(this.fit&&model&&outfitOf(this.fit).vest&&A[outfitOf(this.fit).vest]){const v=outfitOf(this.fit).vest;if(this.S.armorModel!==v)this.S.setArmor(v,detail);return;}if(!model){this.S.setArmor(null);return;}
   loadModel(model).then(()=>{if(this.wantArmor===model&&this.S.armorModel!==model)this.S.setArmor(model,detail);}).catch(e=>console.warn('armour',e));}
  /* f: {vx,vz,cr,alive,pitch,slide}; cam for the level of detail */
  update(dt,f,cam){
@@ -1537,7 +1559,9 @@ export class Body{
   const key=st.dead+'|'+st.crouch+'|'+st.slide,chg=key!==this.was;this.was=key;
   if(!chg&&this.n%every&&this.rel){_m.multiplyMatrices(this.root.matrixWorld,this.rel);_m.decompose(this.gun.position,this.gun.quaternion,this.gun.scale);this.gun.updateMatrixWorld(true);}
   else{const dt2=Math.min(this.acc,.1);ownFrame(this.root,this.gun,X,Z,RY,()=>{S.update(dt2,st);S.padUpd();});this.acc=0;
-   this.rel=this.rel||new THREE.Matrix4();_m.copy(this.root.matrixWorld).invert();this.rel.multiplyMatrices(_m,this.gun.matrixWorld);}
+   this.rel=this.rel||new THREE.Matrix4();_m.copy(this.root.matrixWorld).invert();this.rel.multiplyMatrices(_m,this.gun.matrixWorld);
+   /* a foot has just come down: its print in the snow */
+   if(SN.on&&S.fl)for(let j=0;j<2;j++){const F=S.fl[j];if(!F.nw)continue;F.nw=0;const sd=j?'Right':'Left',tb=S.toe(j);if(!tb)continue;S.B[sd+'Foot'].getWorldPosition(_v);tb.getWorldPosition(_v2);SN.foot(_v.x,_v.z,_v2.x,_v2.z,S.H/1.8,sp>3.2);}}
  }
  setVisible(v){this.root.visible=v;this.gun.visible=v;}
  /* hold another marker (the lobby soldier shows the one picked in the shop) */
@@ -1547,8 +1571,13 @@ export class Body{
  /* back in play at the start line: standing at once (the fall pose must not blend out over the first second of the new life,
     which looked like a body sliding along the floor), the dropped marker back in the hands, no stale foot anchors */
  revive(){const S=this.S;S.dead=0;S.drop=null;S.gsReset=true;S.fl=null;if(S.hb)S.hb.length=0;S.cr=0;S.w=[1,0,0];this.was='';this.rel=null;}
- /* a Santa hat on the head bone: upright on the helmet in the rest pose, then it goes wherever the head goes */
- setHat(on){if(!on){if(this.hat)this.hat.visible=false;return;}if(!this.hat){const H=this.S.B.Head,q=this.S.hb0.clone().invert(),k=this.S.H/1.8,ws=H.getWorldScale(new THREE.Vector3()).x;this.hat=santaHat();this.hat.quaternion.copy(q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(HAT.rx,0,HAT.rz)));this.hat.position.set(0,HAT.y,HAT.z).multiplyScalar(k/ws).applyQuaternion(q);this.hat.scale.setScalar(k*HAT.s/ws);H.add(this.hat);}this.hat.visible=true;}
+ /* a whole outfit (looks only); its vest takes the place of the armour's look, the armour's numbers stay */
+ setOutfit(id,team=this.S.team==null?0:this.S.team,detail='lod'){if(!this.S.setKnit){const S=this.S,base=S.mesh.material;S.setKnit=(o,cool)=>{S.mesh.material=o?knitMat(base,o,cool,S.meshInv0.clone().invert(),S.hu):base;};}
+  const was=this.fit;this.fit=id&&id!=='none'?id:null;if(this.fit&&this.hat)this.hat.visible=false;if(was&&!this.fit&&outfitOf(was).vest){this.S.armorModel=null;const w=this.wantArmor;this.setArmor(w);}
+  return wear(this.S,id,{team,detail,armor:v=>{if(this.S.armorModel!==v)this.S.setArmor(v,detail);}});}
+ /* only the Santa hat, over the ordinary suit */
+ setHat(on){this.hatOn=!!on;if(!on||this.fit){if(this.hat)this.hat.visible=false;return;}if(this.hat){this.hat.visible=true;return;}
+  hatOnly(this.S,this.S.team===1).then(h=>{if(!h)return;if(this.hat)h.parent.remove(h);else this.hat=h;this.hat.visible=!!this.hatOn&&!this.fit;}).catch(()=>{});}
  headPos(v){return this.S.B.Head.getWorldPosition(v);}
  /* paint on the suit: find the suit's surface along the ball's path, wrap a splat onto the body's own shape (in the bind pose)
     and skin it to the same bones, so it stays on the suit through every animation. P: where the ball met the hit volume.
@@ -1687,6 +1716,8 @@ export class FPArms{
  setGun(model,gripL){if(this.gun.userData.model===model){this.st.gripL=gripL||null;return;}const inner=swapGun(this.gun,'hi',model);
   inner.traverse(o=>{if(o.isMesh){o.material=o.material.clone();vmDepth(o);}});this.st.gripL=gripL||null;this.hook(model);if(this.look)dressGun(this.gun,...this.look,true);}
  setLook(skin,charm){this.look=[skin,charm];dressGun(this.gun,skin,charm,true);}
+ setOutfit(id,team=0){const S=this.S;if(!S.setKnit){const base=this.arms.material;S.setKnit=(o,cool)=>{this.arms.material=o?knitMat(base,o,cool,S.meshInv0.clone().invert(),S.hu):base;};}
+  return wear(S,id,{team,fp:true}).then(()=>{for(const h of S.outfitParts||[])h.traverse(o=>{if(o.isMesh&&!o.userData.vm){o.userData.vm=1;o.material=o.material.clone();vmDepth(o);}});});}
  /* the scatter marker's wooden pump: back and forward again after a shot, the left hand with it */
  pump(dt,p){if(this.gun.userData.model!=='mk_shot'){this.pk=null;return;}
   if(this.pk!==this.gun.userData.inner){this.pk=this.gun.userData.inner;this.pm=null;this.pk.traverse(o=>{if(o.userData.pump)this.pm=o;});this.gl=(this.st.gripL||[0,-.09,-.3,-.3,.3]).slice();}

@@ -1,4 +1,5 @@
 /* paintballs: flight with drop and drag, hits on bodies / bunkers / floor / boards, paint splats that wrap onto the bunker shapes */
+import {SN} from './snowfeet.js';
 import * as THREE from 'three';
 import {sfx} from './sound.js';
 import {DecalGeometry} from 'three/addons/geometries/DecalGeometry.js';
@@ -160,7 +161,7 @@ export function updatePaint(dt,bodies,onHit){
    /* hit test on the bunker's middle LOD (8k triangles), whichever level is on screen */
    const r=_ray.intersectObject(g.userData.col,false);if(r.length&&r[0].distance<best){best=r[0].distance;hit={kind:'bunker',obj:r[0].object,point:r[0].point.clone(),face:r[0].face};}}
   /* floor */
-  if(b.p.y<=0&&_p0.y>0){const t=_p0.y/(_p0.y-b.p.y)*len;if(t<best){best=t;hit={kind:'floor'};}}
+  {const fy=SN.deep*.9;if(b.p.y<=fy&&_p0.y>fy){const t=(_p0.y-fy)/(_p0.y-b.p.y)*len;if(t<best){best=t;hit={kind:'floor'};}}}
   /* boards (1.15 m) and nets: a ball reaching the field edge stops there */
   const out=!W.open&&(Math.abs(b.p.x)>HX||Math.abs(b.p.z)>HZ);/* outdoors a ball simply flies on into the trees */
   if(!hit&&out){const hp=b.p;if(hp.y<1.15){hit={kind:'board'};best=len;}else{hit={kind:'net'};best=len;}}
@@ -217,6 +218,7 @@ function splat(col,hit,P,dir){
   return;
  }
  if(hit.kind==='net')return;
+ if(hit.kind==='floor'&&SN.on){/* into the snow: a little crater that soaks up the paint, and snow flying */const c=colOf(col);SN.paint(P.x,P.z,s*1.35,k,c);_n.set(0,1,0);_v1.set(P.x,SN.deep,P.z);burst(_v1,_n,col,5,1.8);burst(_v1,_n,0xf2f7ff,6,1.9);return;}
  const m=_flat;m.position.copy(P);m.rotation.set(0,0,0);m.scale.set(1,1,1);
  if(hit.kind==='floor'){m.position.y=.007+Math.random()*.004;m.rotation.set(-Math.PI/2,0,Math.random()*6.28);const sc=s*1.5;m.scale.set(sc*1.3,sc,1);_n.set(0,1,0);}
  else{/* board face */const nx=Math.abs(P.x)>HX-.1?-Math.sign(P.x):0,nz=nx?0:-Math.sign(P.z);m.position.x=nx?Math.sign(P.x)*(HX-.005):P.x;m.position.z=nz?Math.sign(P.z)*(HZ-.005):P.z;m.lookAt(m.position.x+nx,m.position.y,m.position.z+nz);m.rotateZ(Math.random()*6.28);m.scale.setScalar(s);_n.set(nx,0,nz);}
@@ -254,7 +256,8 @@ export function aimPoint(o,d,max){
  return best<.8?null:{x:o.x+d.x*best,y:Math.max(0,o.y+d.y*best),z:o.z+d.z*best};
 }
 /* a clean field for a new match */
-export function resetPaint(){balls.length=0;if(!page)return;drawBalls();page.live.length=0;page.head=page.top=0;page.g.setDrawRange(0,0);D.l.fill(0);for(let i=0;i<ND;i++)D.c[i*4+3]=0;dAny=true;stepDrops(0);}
+export const splatMaps=()=>splatTex;
+export function resetPaint(){SN.reset();balls.length=0;if(!page)return;drawBalls();page.live.length=0;page.head=page.top=0;page.g.setDrawRange(0,0);D.l.fill(0);for(let i=0;i<ND;i++)D.c[i*4+3]=0;dAny=true;stepDrops(0);}
 export function decalInfo(){const L=page.live,d=L[L.length-1];return {n:L.length,last:d?d.b-d.a:0};}
 /* tests: the balls in the air */
 export const ballList=()=>balls;

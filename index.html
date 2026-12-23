@@ -109,7 +109,7 @@
 <div id="shop" hidden>
  <div class="sh-p">
   <div class="sh-h"><b>商城</b><span class="coinp static"><span class="c" id="shCoin">0</span></span><button id="shX" class="lb-sq" aria-label="關閉">✕</button></div>
-  <div id="shTabs" class="seg"><button data-t="gun">槍械</button><button data-t="arm">胸甲</button><button data-t="skin">槍皮</button><button data-t="charm">吊飾</button></div>
+  <div id="shTabs" class="seg"><button data-t="gun">槍械</button><button data-t="arm">胸甲</button><button data-t="skin">槍皮</button><button data-t="charm">吊飾</button><button data-t="outfit">造型</button></div>
   <div id="shList" class="sh-l"></div>
   <div id="shView" class="sh-v"><canvas id="shCv" aria-label="裝備預覽，可拖曳轉動"></canvas><span class="sh-vh">拖曳轉動</span><div id="shLoad" class="sh-load" hidden>載入模型…</div></div>
   <div class="sh-d"><h3 id="shName"></h3><p id="shDesc"></p><div id="shStats"></div><p id="shNote" class="note"></p><button id="shGo" class="big"></button></div>
@@ -162,7 +162,7 @@
 </div></div>
 <div id="season" class="ov" hidden><div class="card sea-card">
  <div class="sea-hd"><b>聖誕季</b><span id="seaLeft"></span><span class="sea-own"><i class="fl"></i><b id="seaCnt">0</b></span><button id="seaX" class="lb-sq" aria-label="關閉">✕</button></div>
- <div class="sea-bd"><div class="sea-st"><canvas id="seaCv"></canvas><div id="seaWin" hidden></div></div>
+ <div class="sea-bd"><div class="sea-st"><video id="seaVid" muted playsinline preload="auto" poster="assets/ui/box_open.webp"></video><canvas id="seaCv"></canvas><div id="seaWin" hidden></div></div>
  <div class="sea-r"><p id="seaGot"></p><div id="seaList"></div></div></div>
  <div class="two"><button id="seaOpen" class="big"></button><button id="seaPlay" class="big alt">玩雪人大作戰</button></div>
  <p id="seaOdds" class="note"></p><p class="note">打完比賽就會拿到雪花，玩雪人大作戰拿比較多。</p>
