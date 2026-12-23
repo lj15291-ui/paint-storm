@@ -648,14 +648,8 @@ body.xmas .sea-bd::before{content:"";grid-column:1/-1;height:34px;margin:-12px -
 @media (prefers-reduced-motion:reduce){.xcap.string{animation:none}}
 body.xmas .mcur::before{content:"";position:absolute;left:0;right:0;top:-3px;height:28px;z-index:3;pointer-events:none;background:url(assets/ui/x_snow.webp) -320px 0/auto 100% repeat-x;filter:drop-shadow(0 2px 2px rgba(4,10,24,.45));-webkit-mask:linear-gradient(90deg,transparent,#000 9px,#000 calc(100% - 9px),transparent);mask:linear-gradient(90deg,transparent,#000 9px,#000 calc(100% - 9px),transparent)}
 /* whole-gun looks: little cards under the list of markers */
-.it .nw.lk{background:#b07a10}
-#shLook{display:flex;gap:8px;flex:0 0 auto}
-#shLook[hidden]{display:none}
-#shLook button{flex:1 1 0;min-width:0;appearance:none;border:0;border-bottom:4px solid var(--rc);border-radius:10px;background:#0e1524;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);color:inherit;padding:7px 12px;min-height:44px;text-align:left;font:inherit;cursor:pointer}
-#shLook button b{display:block;font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#shLook button i{display:block;font-style:normal;font-size:11.5px;font-weight:800;color:var(--rc)}
-#shLook button.on{background:rgba(255,207,36,.13);box-shadow:inset 0 0 0 2.5px var(--ac)}
-#shLook button:hover{background:#172138}
+.sh-l.parts h4{grid-column:1/-1;margin:8px 2px 0;font:800 13px/1.3 'Noto Sans TC',sans-serif;letter-spacing:.06em;color:#aeb9cf}.sh-l.parts h4:first-child{margin-top:0}
+.it .fg{color:#cfd8ea;font-weight:700}
 </style>
 
 </head>
@@ -754,7 +748,7 @@ body.xmas .mcur::before{content:"";position:absolute;left:0;right:0;top:-3px;hei
 <div id="shop" hidden>
  <div class="sh-p">
   <div class="sh-h"><b>商城</b><span class="coinp static"><span class="c" id="shCoin">0</span></span><button id="shX" class="lb-sq" aria-label="關閉">✕</button></div>
-  <div id="shTabs" class="seg"><button data-t="gun">槍械</button><button data-t="arm">胸甲</button><button data-t="skin">槍皮</button><button data-t="charm">吊飾</button><button data-t="outfit">造型</button></div>
+  <div id="shTabs" class="seg"><button data-t="gun">槍械</button><button data-t="arm">胸甲</button><button data-t="skin">皮膚</button><button data-t="charm">吊飾</button></div>
   <div id="shList" class="sh-l"></div>
   <div id="shView" class="sh-v"><canvas id="shCv" aria-label="裝備預覽，可拖曳轉動"></canvas><span class="sh-vh">拖曳轉動</span><div id="shLoad" class="sh-load" hidden>載入模型…</div></div>
   <div class="sh-d"><h3 id="shName"></h3><p id="shDesc"></p><div id="shStats"></div><p id="shNote" class="note"></p><button id="shGo" class="big"></button></div>
