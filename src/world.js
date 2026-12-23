@@ -1,6 +1,7 @@
 /* the indoor arena: concrete hall with the neon-strip wall panels, steel roof, light panels, turf field with boards and nets, inflatable bunkers */
 import * as THREE from 'three';
-import {A,lodObject,modelBounds,loadModel} from './assets.js';
+import {A,lodObject,modelBounds,loadModel,onHD} from './assets.js';
+import {sunShadows,stillChanged,shadowOnly,mergePlaced,copies,turned} from './gfx.js';
 import {HX,HZ,BUNKERS,OBS} from './layout.js';
 import {season} from './season.js';
 import {SN} from './snowfeet.js';
@@ -56,13 +57,16 @@ export function setMap(id){
  P.group.visible=true;OBS.length=0;for(const o of P.obs)OBS.push(o);W.bunkers=P.bunkers;W.map=id;W.open=!!P.open;if(!P.snow)SN.off();P.show&&P.show();
  const L=P.light;LIGHT.hemi.color.set(L.sky);LIGHT.hemi.groundColor.set(L.gnd);LIGHT.hemi.intensity=L.amb;LIGHT.sun.color.set(L.sun);LIGHT.sun.intensity=L.sunI;LIGHT.sun.position.set(...L.sunP);LIGHT.fill.color.set(L.fill);LIGHT.fill.intensity=L.fillI;LIGHT.fill.position.set(...L.fillP);
  SCN.background=L.bg;SCN.fog.color.set(L.fog[0]);SCN.fog.near=L.fog[1];SCN.fog.far=L.fog[2];if(L.env!==undefined)SCN.environment=L.env||LIGHT.env;
- return true;
+ stillChanged();return true;
 }
 export const hasMap=id=>!!PLACE[id];
+export const placeOf=id=>PLACE[id]&&PLACE[id].group;
+/* the scenery of the maps that are not being played */
+export const otherMaps=()=>Object.values(PLACE).filter(p=>!p.on).map(p=>p.group);
 /* a map's builder registers what it made: {group, obs, bunkers, light, open (no hall: balls fly out over the edge), show} */
 export function addMap(id,p){PLACE[id]=p;}
 /* the outdoor maps are fetched and built the first time they are chosen */
-export async function loadMap(id,onProgress){if(PLACE[id])return true;const m=await import('./forest.js');await m.buildForest(SCN,QQ,onProgress);return !!PLACE[id];}
+export async function loadMap(id,onProgress){if(PLACE[id])return true;const m=await import('./forest.js');await m.buildForest(SCN,QQ,onProgress,id);return !!PLACE[id];}
 /* the hall's lights: 1 = on, near 0 = the power is out (picture darkened, lamps and screens off) */
 export function dim(r,k){r.toneMappingExposure=k;const q=k>=.97?1:Math.max(0,k-.14)*.8;if(W.lamp)W.lamp.color.set(0xfff8ec).multiplyScalar(2.2*q+.012);if(W.scr)W.scr.color.setScalar(q+.01);}
 export {canvasTex};
@@ -73,7 +77,7 @@ export function buildWorld(scene0,Q){
  /* lights: hemisphere + one shadowed key light from the roof + the glow of the panels */
  const hemi=new THREE.HemisphereLight(0xe9edf6,0x3a3e45,.8);scene0.add(hemi);
  const sun=new THREE.DirectionalLight(0xfff4e4,2.3);sun.position.set(-14,40,9);sun.target.position.set(0,0,0);
- if(Q.shadows){sun.castShadow=true;const s=sun.shadow;s.mapSize.set(Q.shadowSize,Q.shadowSize);const c=s.camera;c.left=-HX-3;c.right=HX+3;c.top=HZ+3;c.bottom=-HZ-3;c.near=10;c.far=70;s.bias=-.0004;s.normalBias=.03;}
+ if(Q.shadows){sun.castShadow=true;const s=sun.shadow;s.mapSize.set(Q.shadowSize,Q.shadowSize);const c=s.camera;c.left=-HX-3;c.right=HX+3;c.top=HZ+3;c.bottom=-HZ-3;c.near=10;c.far=70;s.bias=-.0004;s.normalBias=.03;sunShadows(Q.renderer,sun,2048);}
  scene0.add(sun,sun.target);
  const fill=new THREE.DirectionalLight(0xdfe6f2,.45);fill.position.set(10,20,-15);scene0.add(fill);
  scene0.background=new THREE.Color(0x1b1d22);scene0.fog=new THREE.Fog(0x24262c,45,130);
@@ -98,22 +102,22 @@ export function buildWorld(scene0,Q){
   line(2*HX,.12,0,0);line(2*HX,.1,0,HZ-6);line(2*HX,.1,0,-HZ+6);line(.1,2*HZ,0,0);
   const ring=new THREE.Mesh(new THREE.RingGeometry(2.9,3.02,64),lm);ring.rotation.x=-Math.PI/2;ring.position.y=.005;scene.add(ring);}
 
- /* turf blades (mid / high quality): short tufts standing out of the turf, kept off the bunkers */
+ /* turf blades (mid quality and up): short tufts standing out of the turf, only round you. One patch of them goes along with the
+    camera and repeats itself (each blade stays where it is until it leaves the patch on one side and comes in on the other) */
  if(Q.grass){
-  const n=Q.grass,blade=new THREE.BufferGeometry(),w=.006;
-  /* two crossed fibres drawn from both sides, all with an upward normal so they light like the turf (and take shadows);
-     the shader keeps that normal on the back faces too, so one triangle per fibre does */
-  const P=[-w,0,0, w,0,0, 0,1,0,  0,0,-w, 0,0,w, 0,1,0];
-  blade.setAttribute('position',new THREE.Float32BufferAttribute(P,3));blade.setAttribute('normal',new THREE.Float32BufferAttribute(new Array(18).fill(0).map((_,i)=>i%3===1?1:0),3));
-  const gm=new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide});
-  gm.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0','1.0'));};
-  const im=new THREE.InstancedMesh(blade,gm,n),o=new THREE.Object3D(),col=new THREE.Color();let k=0;
-  for(let i=0;i<n*3&&k<n;i++){
-   const x=(Math.random()*2-1)*(HX-.3),z=(Math.random()*2-1)*(HZ-.3);
-   let bad=false;for(const b of OBS){if(Math.abs(x-b.x)<b.w/2+.1&&Math.abs(z-b.z)<b.d/2+.1){bad=true;break;}}if(bad)continue;
-   o.position.set(x,0,z);o.rotation.set((Math.random()-.5)*.5,Math.random()*6.28,(Math.random()-.5)*.5);const h=.025+Math.random()*.045;o.scale.set(1+Math.random()*1.5,h,1);o.updateMatrix();im.setMatrixAt(k,o.matrix);
-   const s=Math.sin(x*3.14159/3.2)>0?.05:-.02;col.setRGB(.25+s*.5+Math.random()*.08,.42+s+Math.random()*.12,.1+Math.random()*.05,THREE.SRGBColorSpace);im.setColorAt(k,col);k++;}
-  im.count=k;im.receiveShadow=true;scene.add(im);W.blades=im;
+  const T=17,n=Math.round(T*T*Q.grass),w=.006,P=new Float32Array(n*18),B=new Float32Array(n*12),K=new Uint8Array(n*24),o=new THREE.Object3D(),v=new THREE.Vector3(),c=new THREE.Color(),F=[-w,0,0,w,0,0,0,1,0,0,0,-w,0,0,w,0,1,0];
+  for(let i=0;i<n;i++){const bx=Math.random()*T,bz=Math.random()*T;o.rotation.set((Math.random()-.5)*.5,Math.random()*6.28,(Math.random()-.5)*.5);o.scale.set(1+Math.random()*1.5,.025+Math.random()*.045,1);o.updateMatrix();
+   c.setRGB(.255+Math.random()*.08,.425+Math.random()*.13,.1+Math.random()*.05);const q=[c.r*255,c.g*255,c.b*255];
+   for(let k=0;k<6;k++){v.set(F[k*3],F[k*3+1],F[k*3+2]).applyMatrix4(o.matrix);P.set([v.x,v.y,v.z],(i*6+k)*3);B.set([bx,bz],(i*6+k)*2);K.set([q[0],q[1],q[2],255],(i*6+k)*4);}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('aB',new THREE.BufferAttribute(B,2));g.setAttribute('aC',new THREE.BufferAttribute(K,4,true));
+  const U={uC:{value:new THREE.Vector2()}},gm=new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide});gm.defines={USE_COLOR:''};
+  /* all blades light like the turf they stand on: normal straight up */
+  gm.onBeforeCompile=q=>{q.uniforms.uC=U.uC;q.vertexShader=q.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 aB;attribute vec4 aC;uniform vec2 uC;').replace('#include <color_pars_vertex>','varying vec3 vColor;').replace('#include <color_vertex>','')
+    .replace('#include <beginnormal_vertex>','vec3 objectNormal=vec3(0.,1.,0.);').replace('#include <begin_vertex>',`vec2 g=mod(aB-uC,${T.toFixed(1)})-${(T/2).toFixed(1)}+uC;float gk=smoothstep(${(T*.5).toFixed(2)},${(T*.32).toFixed(2)},distance(g,uC))*step(abs(g.x),${(HX-.3).toFixed(3)})*step(abs(g.y),${(HZ-.3).toFixed(3)});
+     vec3 transformed=position*vec3(1.,gk,1.)+vec3(g.x,0.,g.y);if(gk<=0.)transformed=vec3(0.,-9.,0.);vColor=pow(aC.rgb,vec3(2.2))*(sin(g.x*1.0472)>0.?1.06:.97);`);
+   q.fragmentShader=q.fragmentShader.replace('#include <normal_fragment_begin>',THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0','1.0')).replace('#include <color_pars_fragment>','varying vec3 vColor;').replace('#include <color_fragment>','diffuseColor.rgb*=vColor;');};
+  const m=new THREE.Mesh(g,gm);m.frustumCulled=false;m.receiveShadow=true;m.onBeforeRender=(r,sc,cam)=>{const e=cam.matrixWorld.elements,h=Math.hypot(e[8],e[10])||1;U.uC.value.set(e[12]-e[8]/h*T*.3,e[14]-e[10]/h*T*.3);};
+  scene.add(m);W.blades=m;
  }
  /* walls: the user's concrete panel with neon strips, tiled all round; the strips glow */
  {const TW=9,TH=TW*1060/2048;
@@ -142,12 +146,14 @@ export function buildWorld(scene0,Q){
   W.video=vid;const vt=new THREE.VideoTexture(vid);vt.colorSpace=THREE.SRGBColorSpace;
   const scrM=new THREE.MeshBasicMaterial({map:vt,toneMapped:false});W.scr=scrM;
   const scrG=new THREE.PlaneGeometry(.94,.23);
-  const place=(x,z,ry,len)=>{const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;const m=lodObject('bk_board',[0,14,36]);m.scale.set(k*len/BL,k,k);g.add(m);
-   const s=new THREE.Mesh(scrG,scrM);s.position.set(0,.16*k,-.053*k);s.scale.set(k*len/BL,k,1);s.rotation.y=Math.PI;g.add(s);scene.add(g);};
+  const bm=A.bk_board.scene.children[0];bm.updateMatrix();const bmat=turned(bm.material),side=[[],[],[],[]],M4=(x,y,z,ry,sx,sy,sz)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),ry),new THREE.Vector3(sx,sy,sz));
+  const place=(q,x,z,ry,len)=>side[q].push([M4(x,0,z,ry,k*len/BL,k,k).multiply(bm.matrix),M4(x,0,z,ry,1,1,1).multiply(M4(0,.16*k,-.053*k,Math.PI,k*len/BL,k,1))]);
   /* along x (ends) and along z (sides); screen on the field edge */
   const nx=Math.round(2*HX/BL),lx=2*HX/nx,nz=Math.round(2*HZ/BL),lz=2*HZ/nz,off=.053*k;
-  for(let i=0;i<nx;i++){const x=-HX+lx*(i+.5);place(x,HZ+off,0,lx);place(x,-HZ-off,Math.PI,lx);}
-  for(let i=0;i<nz;i++){const z=-HZ+lz*(i+.5);place(HX+off,z,Math.PI/2,lz);place(-HX-off,z,-Math.PI/2,lz);}
+  for(let i=0;i<nx;i++){const x=-HX+lx*(i+.5);place(0,x,HZ+off,0,lx);place(1,x,-HZ-off,Math.PI,lx);}
+  for(let i=0;i<nz;i++){const z=-HZ+lz*(i+.5);place(2,HX+off,z,Math.PI/2,lz);place(3,-HX-off,z,-Math.PI/2,lz);}
+  /* one draw for the boards of each side, one for their screens */
+  for(const L of side){scene.add(copies(bm.geometry,bmat,L.map(q=>q[0])),copies(scrG,scrM,L.map(q=>q[1])));}
   W.boardH=.283*k;
   const nt=A.net.clone();nt.colorSpace=THREE.SRGBColorSpace;nt.wrapS=nt.wrapT=THREE.RepeatWrapping;nt.anisotropy=8;nt.needsUpdate=true;
   const NB=W.boardH,NT=7.3,T=.6;/* one texture tile = 0.6 m of net */
@@ -156,10 +162,11 @@ export function buildWorld(scene0,Q){
    m.position.set(x,NB+(NT-NB)/2,z);m.rotation.y=ry;m.renderOrder=2;scene.add(m);};
   net(2*HX,0,-HZ-off,0);net(2*HX,0,HZ+off,0);net(2*HZ,-HX-off,0,Math.PI/2);net(2*HZ,HX-(-off),0,Math.PI/2);
   const poles=[];for(let i=0;i<=nx;i+=2){const x=-HX+lx*i;poles.push([x,HZ+off],[x,-HZ-off]);}for(let i=2;i<nz;i+=2){const z=-HZ+lz*i;poles.push([HX+off,z],[-HX-off,z]);}
-  for(const [x,z] of poles){const p=lodObject('bk_pole',[0,14,36]);p.scale.set(1.1,NT,1.1);p.position.set(x,0,z);scene.add(p);}}
+  const pm=A.bk_pole.scene.children[0];pm.updateMatrix();scene.add(copies(pm.geometry,turned(pm.material),poles.map(([x,z])=>M4(x,0,z,0,1.1,NT,1.1).multiply(pm.matrix))));}
 
  /* bunkers */
- for(const b of BUNKERS)placeBunker(scene,...b);
+ const casts=[];for(const b of BUNKERS)placeBunker(scene,casts,...b);
+ if(Q.shadows)scene.add(shadowOnly(new THREE.Mesh(mergePlaced(casts),new THREE.MeshBasicMaterial()),false));/* the shadows of all bunkers: one light shape */
  /* soft contact shadow under every bunker */
  {const t=canvasTex(128,128,(g)=>{const gr=g.createRadialGradient(64,64,8,64,64,64);gr.addColorStop(0,'rgba(0,0,0,.75)');gr.addColorStop(.55,'rgba(0,0,0,.3)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,128,128);});
   const m=new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,opacity:.5,polygonOffset:true,polygonOffsetFactor:-2}),g=new THREE.PlaneGeometry(1,1);
@@ -169,18 +176,19 @@ export function buildWorld(scene0,Q){
  return {sun};
 }
 
-/* place a bunker model so that it fills the collider box w x h x d (same rules as v1.3).
-   Each bunker is a LOD object (30k / 8k / 2-5k triangles); paint and hit tests use the middle level. */
-const LOD_D=[0,12,32];
+/* place a bunker model so that it fills the collider box w x h x d (same rules as v1.3). What is drawn (and what paint and hit
+   tests use) is the light mesh, 2-3k triangles with the fine one's look baked on; far away an even lighter one. On high
+   quality the fine mesh takes over within a few steps (assets.js). */
+const LOD_D=[0,17];
 const BKG={bean:.074};/* the bean bag's straps hang below the bag: sit the bag body on the floor */
-function placeBunker(scene,id,x,z,w,h,d,ry,opt){
+function placeBunker(scene,casts,id,x,z,w,h,d,ry,opt){
  const C=modelBounds('bk_'+id),s=C.size,cx=(C.min.x+C.max.x)/2,cz=(C.min.z+C.max.z)/2;
  const m=lodObject('bk_'+id,LOD_D),grp=new THREE.Group();grp.position.set(x,0,z);grp.rotation.y=ry||0;grp.add(m);
  if(opt&&opt.upright){m.rotation.z=Math.PI/2;m.scale.set(h/s.x,w/s.y,d/s.z);m.position.set(w/2+C.min.y*w/s.y,-cx*h/s.x+h/2,-cz*d/s.z);}
  else{const mx=opt&&opt.mirror?-1:1,g0=BKG[id]!==undefined?BKG[id]:C.min.y,sy=h/(C.max.y-g0);
   m.scale.set(mx*w/s.x,sy,d/s.z);m.position.set(-mx*cx*w/s.x,-g0*sy,-cz*d/s.z);if(opt&&opt.turn)m.rotation.y=opt.turn;}
  scene.add(grp);grp.updateMatrixWorld(true);
- let col=null;m.levels[1].object.traverse(o=>{if(o.isMesh&&!col)col=o;});
+ let col=null;m.levels[0].object.traverse(o=>{if(o.isMesh&&!col)col=o;});m.levels[m.levels.length-1].object.traverse(o=>{if(o.isMesh)casts.push([o.geometry,o.matrixWorld]);});
  grp.userData.col=col;grp.userData.id=id;grp.userData.box=new THREE.Box3().setFromObject(m.levels[0].object);grp.userData.lod=m;
  W.bunkers.push(grp);
 }
@@ -192,27 +200,21 @@ function hvac(scene){
  Promise.all(['hv_pipe','hv_duct','hv_vent'].map(n=>loadModel(n))).then(()=>{
   const g=new THREE.Group();g.name='hvac';
   const Y=8.95,PS=1.6,PH=.298*PS,SEG=3,TX=9,ZW=HALL.Z,ES=.95,VS=.62;
+  const L={hv_pipe:[],hv_duct:[],hv_vent:[]},o=new THREE.Object3D(),put=n=>{const q=A[n].scene.children[0];o.updateMatrix();q.updateMatrix();L[n].push(o.matrix.clone().multiply(q.matrix));o.rotation.set(0,0,0);o.scale.set(1,1,1);};
   /* a straight run: the pipe model is 1 m long on z, .374 wide, .298 high (bottom at 0) */
   const run=(x0,z0,x1,z1)=>{const len=Math.hypot(x1-x0,z1-z0),n=Math.max(1,Math.ceil(len/SEG)),ry=Math.atan2(x1-x0,z1-z0);
-   for(let i=0;i<n;i++){const a=(i+.5)/n,m=lodObject('hv_pipe',[0,24,48]);m.userData.hv='hv_pipe';m.scale.set(PS,PS,len/n+.02);m.rotation.y=ry;
-    m.position.set(x0+(x1-x0)*a,Y-PH/2,z0+(z1-z0)*a);g.add(m);}};
+   for(let i=0;i<n;i++){const a=(i+.5)/n;o.scale.set(PS,PS,len/n+.02);o.rotation.y=ry;o.position.set(x0+(x1-x0)*a,Y-PH/2,z0+(z1-z0)*a);put('hv_pipe');}};
   const zEnd=ZW-4.5;
   for(const sx of [-1,1])run(sx*TX,-ZW,sx*TX,zEnd);
   /* the 90-degree bends: the elbow model turns from an opening facing +z (centre x -.19) to one facing +x (centre z -.235) */
-  for(const sx of [-1,1]){const m=lodObject('hv_duct',[0,24,48]);m.userData.hv='hv_duct';m.scale.set(-sx*ES,ES,ES);m.rotation.y=Math.PI;
-   m.position.set(sx*(TX-.19*ES),Y-.315*ES,zEnd+.5*ES);g.add(m);}
+  const bend=[];for(const sx of [-1,1]){const q=A.hv_duct.scene.children[0].clone(),w=new THREE.Group();w.add(q);q.castShadow=q.receiveShadow=false;w.scale.set(-sx*ES,ES,ES);w.rotation.y=Math.PI;w.position.set(sx*(TX-.19*ES),Y-.315*ES,zEnd+.5*ES);bend.push(w);}/* one of the two is mirrored, so these stay single */
   const zc=zEnd+.735*ES,xc=TX-.68*ES;
   run(-xc,zc,xc,zc);
   run(0,zc+PS*.187,0,ZW);/* the feed through the end wall */
-  /* diffusers: face down, collar up into the duct; one per roof bay */
-  for(let z=-ZW+3.5;z<zEnd-1;z+=7)for(const sx of [-1,1]){const m=lodObject('hv_vent',[0,22,44]);m.userData.hv='hv_vent';m.scale.setScalar(VS);m.rotation.x=Math.PI/2;
-   m.position.set(sx*TX,Y-PH/2+.17*VS-.06,z-.5*VS);g.add(m);}
-  /* the far levels were simplified by merging points, which scrambles their texture coordinates: they get a plain finish instead */
-  const plain={hv_pipe:new THREE.MeshStandardMaterial({color:0x34383e,roughness:.45,metalness:.55}),hv_duct:null,hv_vent:new THREE.MeshStandardMaterial({color:0xdfe2e6,roughness:.7})};plain.hv_duct=plain.hv_pipe;
-  for(const lod of g.children)if(lod.isLOD)lod.levels.forEach((L,i)=>{if(i>0)L.object.traverse(o=>{if(o.isMesh)o.material=plain[lod.userData.hv];});});
-  g.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;}});
-  /* the diffusers face the floor, away from the roof lights: a little glow keeps them reading as white */
-  for(const lod of g.children)if(lod.userData.hv==='hv_vent')lod.traverse(o=>{if(o.isMesh&&o.material&&o.material.emissive&&!o.material.userData.vg){o.material.userData.vg=1;o.material.emissive.setHex(0x3a3d42);}});
+  /* diffusers: face down, collar up into the duct; one per roof bay. They face the floor, away from the roof lights: plain white with a little glow */
+  for(let z=-ZW+3.5;z<zEnd-1;z+=7)for(const sx of [-1,1]){o.scale.setScalar(VS);o.rotation.x=Math.PI/2;o.position.set(sx*TX,Y-PH/2+.17*VS-.06,z-.5*VS);put('hv_vent');}
+  const pq=A.hv_pipe.scene.children[0],vq=A.hv_vent.scene.children[0];
+  g.add(copies(pq.geometry,turned(pq.material),L.hv_pipe),copies(vq.geometry,new THREE.MeshStandardMaterial({color:0xdfe2e6,roughness:.7,emissive:0x3a3d42}),L.hv_vent),...bend);
   scene.add(g);
  }).catch(e=>console.warn('hvac',e));
 }

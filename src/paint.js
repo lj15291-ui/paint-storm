@@ -2,7 +2,7 @@
 import {SN} from './snowfeet.js';
 import * as THREE from 'three';
 import {sfx} from './sound.js';
-import {DecalGeometry} from 'three/addons/geometries/DecalGeometry.js';
+import {soup,ray,cut,HIT} from './rays.js';
 import {W,HX,HZ,HALL} from './world.js';
 
 export const BALL_V=85,GRAV=7.5,DRAG=.28;
@@ -156,10 +156,10 @@ export function updatePaint(dt,bodies,onHit){
    else if(tb<best){if(th<tb+bd.hr*1.2){best=Math.max(tb,Math.min(th,len));hit={kind:'body',body:bd,head:true};}else{best=tb;hit={kind:'body',body:bd,head:false};}}
   }
   /* bunkers */
-  _ray.set(_p0,_d);_ray.far=best;
-  for(const g of W.bunkers){const bx=g.userData.box;if(!_ray.ray.intersectsBox(bx))continue;
-   /* hit test on the bunker's middle LOD (8k triangles), whichever level is on screen */
-   const r=_ray.intersectObject(g.userData.col,false);if(r.length&&r[0].distance<best){best=r[0].distance;hit={kind:'bunker',obj:r[0].object,point:r[0].point.clone(),face:r[0].face};}}
+  _ray.set(_p0,_d);
+  for(const g of W.bunkers){const bx=g.userData.box;if(bx.distanceToPoint(_p0)>best||!_ray.ray.intersectsBox(bx))continue;/* only what lies within this step */
+   /* hit test on the bunker's light model, whichever level is on screen */
+   const q=soup(g.userData.col);if(ray(q.P,q.I,_p0,_d,best,q.side)){best=HIT.t;hit={kind:'bunker',obj:g.userData.col,at:HIT.i};}}
   /* floor */
   {const fy=SN.deep*.9;if(b.p.y<=fy&&_p0.y>fy){const t=(_p0.y-fy)/(_p0.y-b.p.y)*len;if(t<best){best=t;hit={kind:'floor'};}}}
   /* boards (1.15 m) and nets: a ball reaching the field edge stops there */
@@ -191,19 +191,18 @@ function drawBalls(){
 
 function splat(col,hit,P,dir){
  const k=Math.random()*4|0,s=.32+Math.random()*.22;
- if(hit.kind==='bunker'&&hit.face){
-  const o=hit.obj;_n.copy(hit.face.normal);_m3.getNormalMatrix(o.matrixWorld);_n.applyMatrix3(_m3).normalize();
+ if(hit.kind==='bunker'){
+  const o=hit.obj,q=soup(o),i=q.I[hit.at],j=q.I[hit.at+1],l=q.I[hit.at+2];_v1.fromArray(q.P,i*3);_n.fromArray(q.P,j*3).sub(_v1).cross(_v2.fromArray(q.P,l*3).sub(_v1)).normalize();_m3.getNormalMatrix(o.matrixWorld);
   if(_n.dot(dir)>0)_n.negate();/* _n: the surface at the hit, facing the shooter */
   burst(P,_n,col);
   /* fl: +1 when the model's own normals at the hit point towards the shooter, -1 when they point inwards */
   const na0=o.geometry.attributes.normal;let fl=1;
-  if(na0){_v1.fromBufferAttribute(na0,hit.face.a).add(_v2.fromBufferAttribute(na0,hit.face.b)).add(_v2.fromBufferAttribute(na0,hit.face.c)).applyMatrix3(_m3);fl=_v1.dot(_n)<0?-1:1;}
+  if(na0){_v1.fromBufferAttribute(na0,i).add(_v2.fromBufferAttribute(na0,j)).add(_v2.fromBufferAttribute(na0,l)).applyMatrix3(_m3);fl=_v1.dot(_n)<0?-1:1;}
   _look.lookAt(P.clone().add(_n),P,_up);_e.setFromRotationMatrix(_look);_e.z=Math.random()*6.28;
-  let g;try{g=new DecalGeometry(o,P,_e,new THREE.Vector3(s,s,.5));}catch(e){return;}
-  if(!g.attributes.position||!g.attributes.position.count)return;
+  const g=cut(q.P,q.I,na0?(i,v)=>v.fromBufferAttribute(na0,i).transformDirection(o.matrixWorld):null,P,_e,_v2.set(s,s,.5));if(!g.p.length)return;
   /* keep only the side facing the shooter (the projector box also reaches the far side of thin bunkers),
      and lift the splat a few mm off the surface so the more detailed level drawn up close cannot cover it */
-  {const pa=g.attributes.position.array,na=g.attributes.normal.array,ua=g.attributes.uv.array,P2=[],N2=[],U2=[];
+  {const pa=g.p,na=g.n,ua=g.u,P2=[],N2=[],U2=[];
    for(let t=0;t<pa.length;t+=9){let d=0;for(let j=0;j<9;j+=3)d+=na[t+j]*_n.x+na[t+j+1]*_n.y+na[t+j+2]*_n.z;if(d*fl<=-.3)continue;
     /* normals turned to face out of the surface, and each triangle wound to face the same way,
        so the splat is lit like the surface whatever the model's winding or a mirrored placement did to it */
@@ -213,8 +212,7 @@ function splat(col,hit,P,dir){
     let sx=0,sy=0,sz=0;for(const i of q){sx+=na[i];sy+=na[i+1];sz+=na[i+2];}
     if((gx*sx+gy*sy+gz*sz)*fl<0){const k=q[1];q[1]=q[2];q[2]=k;}
     for(const i of q){P2.push(pa[i]+na[i]*.006*fl,pa[i+1]+na[i+1]*.006*fl,pa[i+2]+na[i+2]*.006*fl);N2.push(na[i]*fl,na[i+1]*fl,na[i+2]*fl);const u=i/3*2;U2.push(ua[u],ua[u+1]);}}
-   if(!P2.length){g.dispose();return;}
-   g.dispose();putSplat(P2,N2,U2,k,col);}
+   if(P2.length)putSplat(P2,N2,U2,k,col);}
   return;
  }
  if(hit.kind==='net')return;
@@ -250,7 +248,7 @@ export function ballCount(){return balls.length;}
 /* what the crosshair is on: a bunker, the floor or the field's edge */
 export function aimPoint(o,d,max){
  let best=max;_ray.set(o,d);
- for(const g of W.bunkers){if(!_ray.ray.intersectsBox(g.userData.box))continue;_ray.far=best;const r=_ray.intersectObject(g.userData.col,false);if(r.length&&r[0].distance<best)best=r[0].distance;}
+ for(const g of W.bunkers){if(!_ray.ray.intersectsBox(g.userData.box))continue;const q=soup(g.userData.col);if(ray(q.P,q.I,o,d,best,q.side))best=HIT.t;}
  if(d.y<-.001)best=Math.min(best,-o.y/d.y);
  if(Math.abs(d.x)>1e-4)best=Math.min(best,((d.x>0?HX:-HX)-o.x)/d.x);if(Math.abs(d.z)>1e-4)best=Math.min(best,((d.z>0?HZ:-HZ)-o.z)/d.z);
  return best<.8?null:{x:o.x+d.x*best,y:Math.max(0,o.y+d.y*best),z:o.z+d.z*best};

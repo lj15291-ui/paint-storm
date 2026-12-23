@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import {S} from './settings.js';
 import {season} from './season.js';
+import {shadowTarget} from './gfx.js';
 
 export const LAYER=2;
 /* hx, hy: the spot in the picture (0-1 from the top left) pinned behind the soldier; hy is the picture's horizon.
@@ -44,7 +45,7 @@ export function initStage(scene,x,z,shadows){
  hemi=new THREE.HemisphereLight(0xffffff,0x222222,.6);
  key=new THREE.DirectionalLight(0xffffff,3);rim=new THREE.DirectionalLight(0xffffff,3);
  for(const l of [key,rim]){l.target.position.set(0,1,0);grp.add(l,l.target);}
- if(shadows){key.castShadow=true;const s=key.shadow;s.mapSize.set(2048,2048);Object.assign(s.camera,{left:-1.6,right:1.6,top:1.7,bottom:-1.7,near:.5,far:9});s.bias=-.0004;s.normalBias=.012;s.radius=5;
+ if(shadows){key.castShadow=true;const s=key.shadow;s.mapSize.set(2048,2048);Object.assign(s.camera,{left:-1.6,right:1.6,top:1.7,bottom:-1.7,near:.5,far:9});s.bias=-.0004;s.normalBias=.012;shadowTarget(shadows,key);
   const f=new THREE.Mesh(new THREE.PlaneGeometry(8,8),new THREE.ShadowMaterial({opacity:.5}));f.rotation.x=-Math.PI/2;f.position.y=.004;f.receiveShadow=true;grp.add(f);}
  /* a soft dark patch under the boots */
  {const cv=document.createElement('canvas');cv.width=cv.height=128;const c=cv.getContext('2d'),g=c.createRadialGradient(64,64,4,64,64,64);g.addColorStop(0,'rgba(0,0,0,.8)');g.addColorStop(.45,'rgba(0,0,0,.42)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(0,0,128,128);

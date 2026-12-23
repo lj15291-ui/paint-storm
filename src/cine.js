@@ -24,7 +24,7 @@ export function playCine(shots,{title='',sub='',done}={}){
  /* everyone who appears gets their marker and finish */
  const who=new Set();for(const s of shots)for(const k in s.a||{})who.add(k);
  for(const k of who){const w=CAST[k],b=w.b&&w.b();if(!b)continue;const o={b,s:b.s,x:0,z:0,yaw:0,vx:0,vz:0,cr:0,pitch:0,alive:true,reload:0,rt:0,k};C.act[k]=o;b.s.revive();b.s.setHat(G.map==='snow');b.s.setArmor(k==='ti'?'ar_heavy':k==='me'?gear().arm.model:w.v||'ar_std');
-  const g=k==='me'?gear():null,id=g?g.gun:null;import('./meta.js').then(m=>{const q=id||m.GUNS.find(x=>x.id===w.g);if(q&&k!=='ti')import('./assets.js').then(a=>a.loadModel(q.model)).then(()=>{if(C&&C.act[k]===o){b.s.setGun(q.model,q.gripL||null);b.s.setLook(g?g.skin:w.k||'none',g?g.charm:'none');}}).catch(()=>{});});}
+  const g=k==='me'?gear():null,id=g?g.gun:null;import('./meta.js').then(m=>{const q=id||m.GUNS.find(x=>x.id===w.g);if(q&&k!=='ti')import('./assets.js').then(a=>a.loadModel(q.model)).then(()=>{if(C&&C.act[k]===o){b.s.setGun(q.model,q.gripL||null,'show');b.s.setLook(g?g.skin:w.k||'none',g?g.charm:'none');}}).catch(()=>{});});}
  next();
 }
 function next(){

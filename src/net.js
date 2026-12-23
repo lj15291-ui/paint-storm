@@ -10,7 +10,7 @@ import {clearHud} from './hudx.js';
 import {freeze,stepSnow,thaw,clearSnow,SNOW_COL} from './snow.js';
 import {sfx} from './sound.js';
 import {RL} from './reload.js';
-import {loadModel} from './assets.js';
+import {loadModel,loadLight} from './assets.js';
 import {gear,ARMORS,GUNS,balNo} from './meta.js';
 import {S,saveSettings} from './settings.js';
 
@@ -59,7 +59,7 @@ function onMsg(e){
 function sendLoad(){if(!guest())return;const g=gear();send({t:'load',name:NET.name||'',title:titleName(worn()),gun:g.gun.model,gripL:g.gun.gripL||null,arm:g.arm.model,plates:g.arm.plates||0,dmg:g.arm.dmg||1,sk:g.skin,ch:g.charm,of:g.fit},'host');}
 function recv(from,d){
  if(host()){
-  if(d.t==='load'){NET.loads[from]=d;loadModel(d.gun).catch(()=>{});loadModel(d.arm).catch(()=>{});info();shareCfg();}
+  if(d.t==='load'){NET.loads[from]=d;loadLight(d.gun).catch(()=>{});loadModel(d.arm).catch(()=>{});info();shareCfg();}
   else if(d.t==='st'){NET.gs[from]=d;if(d.fx)for(const s of d.fx)shotFrom(from,s);if(d.pg)friendPing(from,d.pg);}
   return;
  }
@@ -85,7 +85,7 @@ export async function hostPrepare(){
  if(!OK_MODES.includes(G.mode)){UI.toast&&UI.toast('連線目前支援：淘汰賽、奪旗賽、街機、雪人大作戰');return false;}
  fixSlots();
  for(const t of [0,1])if(!NET.slots.slice(t*5,t*5+5).some(v=>v!=null)){UI.toast&&UI.toast((t?'藍隊':'紅隊')+'一個人都沒有：放個人或電腦進去');return false;}
- const ps=[];for(const L of Object.values(NET.loads)){ps.push(loadModel(L.gun).catch(()=>{}),loadModel(L.arm).catch(()=>{}));}
+ const ps=[];for(const L of Object.values(NET.loads)){ps.push(loadLight(L.gun).catch(()=>{}),loadModel(L.arm).catch(()=>{}));}
  await Promise.all(ps);G.duel=false;G.net={host:true};
  G.lineup=NET.slots.map((v,i)=>({team:i<5?0:1,who:v===0?'host':v}));G.friendly=friendly();return true;
 }
@@ -149,7 +149,7 @@ function tick(dt){
 /* ---------- friend (guest) ---------- */
 async function guestStart(d){
  note('房主開戰了，載入中…');
- const ps=[];for(const R of d.roster){if(R.gun)ps.push(loadModel(R.gun).catch(()=>{}));if(R.arm)ps.push(loadModel(R.arm).catch(()=>{}));}
+ const ps=[];for(const R of d.roster){if(R.gun)ps.push(loadLight(R.gun).catch(()=>{}));if(R.arm)ps.push(loadModel(R.arm).catch(()=>{}));}
  await Promise.all(ps);if(UI.useMap)await UI.useMap(d.map||'arena');
  resetPaint();clearSnow();setBallSize(d.mode==='snow'?2.1:1);
  if(d.wd)setWind(d.wd[0],d.wd[1]);else setWind(0,0);

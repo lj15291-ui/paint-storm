@@ -32,7 +32,7 @@ html,body{height:100%;margin:0;background:#15171c;color:var(--ink);font-family:"
 #ammo{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));font-weight:800;text-shadow:0 2px 6px #000}
 #ammo b{font-size:44px;font-variant-numeric:tabular-nums}#ammo small{font-size:18px;color:var(--dim)}
 #fps{position:absolute;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));font:12px ui-monospace,monospace;color:var(--dim);white-space:pre;text-align:right}
-#dmg{position:absolute;inset:0;box-shadow:inset 0 0 160px rgba(255,40,60,.0);transition:box-shadow .3s}
+#dmg{position:absolute;inset:0;box-shadow:inset 0 0 160px var(--c,#ff283c);opacity:0;transition:opacity .3s;will-change:opacity}/* painted once per colour; only its strength changes */
 #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%,#262a35,#101216);padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
 .lbox{width:min(520px,100%);text-align:center}
 .lbox h1{font-size:54px;margin:0;letter-spacing:.08em;background:linear-gradient(90deg,var(--red),#ffd23f,var(--blue));-webkit-background-clip:text;background-clip:text;color:transparent}

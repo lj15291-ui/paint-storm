@@ -20,7 +20,8 @@ export function modeEmb(art){
  if(art==='official')return '<img class="emb" src="assets/ui/emb_elim.webp" alt="">';
  return `<svg class="emb" viewBox="0 0 32 36"><path class="sh" d="M16 1.5 29.5 6v11c0 9-6 14.5-13.5 17.5C8.5 31.5 2.5 26 2.5 17V6z"/><path class="sh2" d="M16 4.5 26.8 8.2V17c0 7.3-4.8 11.8-10.8 14.4C10 28.8 5.2 24.3 5.2 17V8.2z"/><g transform="translate(4 5.5)">${EMB_SVG[art]||''}</g></svg>`;}
 export function modeCard(m){return `<span class="mbg" style="background-image:url(assets/ui/mode_${MIMG[m.art]||'elim'}.webp)"></span>${modeEmb(m.art)}<span class="mt"><b>${m.name}</b><small>${m.tag}</small></span>`;}
-import {A,onHD} from './assets.js';
+import {A} from './assets.js';
+import {newBag,emptyBag,forView} from './gfx.js';
 import {dressMesh,skinOf,makeCharm,swingCharm} from './cosmetics.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 
@@ -104,7 +105,7 @@ export function setShowArmor(model){show.setArmor(model,'hi');}/* the one soldie
    stands on the right under a ring light, holding that marker / wearing that armour ---------- */
 
 function buildStand(scene){
- const g=new THREE.Group();g.position.set(shown.x,0,shown.z);
+ const g=new THREE.Group();g.position.set(shown.x,0,shown.z);g.userData.lobby=1;
  /* a soft pool of light on the floor */
  const cv=document.createElement('canvas');cv.width=cv.height=128;const cx=cv.getContext('2d'),gr=cx.createRadialGradient(64,64,0,64,64,64);
  gr.addColorStop(0,'rgba(255,240,205,.55)');gr.addColorStop(.6,'rgba(255,230,180,.18)');gr.addColorStop(1,'rgba(255,230,180,0)');cx.fillStyle=gr;cx.fillRect(0,0,128,128);
@@ -113,7 +114,7 @@ function buildStand(scene){
  g.add(pool,standSpot,standSpot.target);g.visible=false;scene.add(g);stand=g;
 }
 /* the panel's view */
-let VR=null,VS=null,VC=null,VP=null,viewDrag=null;
+let VR=null,VS=null,VC=null,VP=null,viewDrag=null;const BAG=newBag();
 function initView(){
  const cv=document.getElementById('shCv');if(!cv||VR)return;
  VR=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});VR.setPixelRatio(Math.min(2,devicePixelRatio||1));
@@ -129,19 +130,18 @@ function initView(){
 /* the item in the view: kind 'gun' or 'arm', the model's name; its own copy, centred, the camera backed off to fit it */
 export function setStandItem(kind,model,look){
  initView();if(!VS)return;
- const key=kind+':'+model+':'+(look||'');if(key===standKey)return;standKey=key;
+ const key=kind+':'+model+':'+(look||'');if(key===standKey)return;standKey=key;emptyBag(BAG);
  if(standItem){VP.remove(standItem);standItem=null;}
- if(kind==='charm'){if(!look||look==='none')return;const c=makeCharm(look,1),t=new THREE.Group();c.position.y=.036;c.rotation.y=Math.PI;t.add(c);standItem=t;VP.add(t);itemSpin=.4;itemSpinV=0;VC.userData.r=.052;VC.userData.kind='charm';return;}
- if(kind==='outfit'){outfitShow(look).then(o=>{if(standKey!==key)return;const t=new THREE.Group();t.add(o);t.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(o);o.position.sub(b.getCenter(new THREE.Vector3()));standItem=t;VP.add(t);itemSpin=.35;itemSpinV=0;VC.userData.r=b.getSize(new THREE.Vector3()).length()/2;VC.userData.kind='arm';});return;}
+ if(kind==='charm'){if(!look||look==='none')return;const c=makeCharm(look,1,q=>forView(q,BAG)),t=new THREE.Group();c.position.y=.036;c.rotation.y=Math.PI;t.add(c);standItem=t;VP.add(t);itemSpin=.4;itemSpinV=0;VC.userData.r=.052;VC.userData.kind='charm';return;}
+ if(kind==='outfit'){outfitShow(look).then(o=>{if(standKey!==key)return;const t=new THREE.Group();t.add(o);t.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(o);o.position.sub(b.getCenter(new THREE.Vector3()));standItem=forView(t,BAG);VP.add(t);itemSpin=.35;itemSpinV=0;VC.userData.r=b.getSize(new THREE.Vector3()).length()/2;VC.userData.kind='arm';});return;}
  if(!model||!A[model])return;
  const src=A[model].scene.children[0],m=src.clone(true);
  const holder=new THREE.Group();holder.add(m);if(look&&look!=='none')m.traverse(o=>{if(o.isMesh){const c=o.material.clone();c.userData={};o.material=c;dressMesh(o,holder,skinOf(look));}});holder.updateMatrixWorld(true);
  const bb=new THREE.Box3().setFromObject(m),c=bb.getCenter(new THREE.Vector3()),r=bb.getSize(new THREE.Vector3()).length()/2;
  m.position.sub(c);
  const tilt=new THREE.Group();tilt.add(holder);if(kind==='gun')tilt.rotation.z=-.1;
- standItem=tilt;VP.add(tilt);itemSpin=kind==='gun'?.9:.5;itemSpinV=0;
+ standItem=forView(tilt,BAG);VP.add(tilt);itemSpin=kind==='gun'?.9:.5;itemSpinV=0;
  VC.userData.r=r;VC.userData.kind=kind;
- onHD(model,hd=>{if(standKey!==key)return;m.geometry=hd.geometry;m.position.sub(src.position).add(hd.position);m.scale.copy(hd.scale);});
 }
 function renderView(dt){
  if(!VR||!standItem)return;
@@ -154,7 +154,7 @@ function renderView(dt){
  VC.position.set(0,d*.22,d);VC.lookAt(0,0,0);VC.updateProjectionMatrix();
  VR.render(VS,VC);
 }
-export function setShopping(on){shopOn=on;if(stand){stand.visible=on;standSpot.intensity=on?15:0;}if(on)initView();if(!on){standKey='';if(standItem&&VP)VP.remove(standItem);standItem=null;}}
+export function setShopping(on){shopOn=on;if(stand){stand.visible=on;standSpot.intensity=on?15:0;}if(on)initView();if(!on){standKey='';if(standItem&&VP)VP.remove(standItem);standItem=null;emptyBag(BAG);}}
 export function hideLobby(){stageOff(_cam);$('lobby').hidden=true;$('pick').hidden=true;$('settings').hidden=true;show.setVisible(false);}
 
 /* every frame in the lobby: the soldier idles, turned by the drag (it coasts a little after a flick); the camera sways */

@@ -214,9 +214,11 @@ body.shopping .lb-badge{visibility:hidden}
 @media (max-width:760px),(max-height:520px){.sea-bd{grid-template-columns:1fr 1fr}.sea-st{min-height:200px}#seaList{grid-template-columns:1fr;max-height:200px}.sea{padding:10px 12px 9px;gap:0 10px}.sea-t{font-size:16px}}
 @media (max-width:520px){.sea-bd{grid-template-columns:1fr}}
 .big .fl{filter:brightness(.25) saturate(2)}.big:disabled .fl{filter:grayscale(1) brightness(.6)}
-.mc-snow{--bg:linear-gradient(115deg,#0d2a5c,#3b8fd6)}#modes .mc-snow{grid-column:1/-1;aspect-ratio:6/1}#modes .mc-snow .mbg{background-position:50% 62%}
+.mc-snow{--bg:linear-gradient(115deg,#0d2a5c,#3b8fd6)}#modes .mc-snow{grid-column:1/-1;aspect-ratio:6/1}#modes .mc-snow .mbg{background-position:50% 14%}
 #modes .mc-snow::after{content:"限定";position:absolute;right:14px;top:12px;font-size:13px;font-weight:900;color:#fff;background:#d2243c;border-radius:7px;padding:3px 10px}
-@media (max-width:760px){#modes .mc-snow{aspect-ratio:3/1}}
+/* nobody's head is cut off when a card is flat */
+.mc-giant .mbg{background-position:50% 5%}.mc-arcade .mbg{background-position:50% 24%}.mc-ctf .mbg{background-position:50% 30%}.mc-official .mbg{background-position:50% 60%}
+@media (max-width:760px){#modes .mc-snow{aspect-ratio:3/1}#modes .mc-snow .mbg{background-position:50% 0}}
 .card{box-sizing:border-box}#pick .mc{aspect-ratio:4.5/1}#pick .mc-snow{aspect-ratio:9.3/1}#pick .card{gap:11px;padding:16px 20px 20px}@media (max-width:760px){#pick .mc,#pick .mc-snow{aspect-ratio:3/1}}
 
 /* map cards in the picker */

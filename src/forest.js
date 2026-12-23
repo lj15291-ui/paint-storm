@@ -123,18 +123,18 @@ function sky(top,mid,low,sun,dir){const m=new THREE.ShaderMaterial({side:THREE.B
  fragmentShader:'varying vec3 v;uniform vec3 a,b,c,s,d;float h2(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}void main(){vec3 q=normalize(v);float y=max(q.y,0.);vec3 k=mix(c,b,smoothstep(0.,.16,y));k=mix(k,a,smoothstep(.12,.75,y));vec2 u=q.xz/(q.y+.12)*1.4;float cl=ns(u)*.5+ns(u*2.1)*.3+ns(u*4.3)*.2;k=mix(k,mix(vec3(1.),s,.25),smoothstep(.52,.86,cl)*smoothstep(.03,.25,y)*.75);float g=max(dot(q,d),0.);k+=s*(pow(g,6.)*.16+pow(g,220.)*1.4);gl_FragColor=vec4(k,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'});
  const q=new THREE.Mesh(new THREE.SphereGeometry(160,32,18),m);q.renderOrder=-10;q.frustumCulled=false;return q;}
 
-let built=null,SNW=null,BK=null,TC=null;const PG={},CM=new THREE.MeshBasicMaterial();
+const built={};let SNW=null,BK=null,TC=null;const PG={},CM=new THREE.MeshBasicMaterial();
 /* models that exist (a list next to them says which); anything missing is made here */
-async function kit(onProgress){
+async function kit(onProgress,snow){
  let have=[];try{const r=await fetch('assets/forest.json');if(r.ok)have=await r.json();}catch(e){}
- const T={};const jobs=[loadXmas()];jobs.push(fetch('assets/forest_trees.json').then(r=>r.ok?r.json():null).then(j=>{TC=j;}).catch(()=>{}));jobs.push(fetch('assets/forest_bark.json').then(r=>r.ok?r.json():null).then(j=>{BK=j;}).catch(()=>{}));
- for(const n of have){if(/^fo_t_(fars?|grass|fern|twl|tws|bghs?|treesw?)\.webp$/.test(n))jobs.push(pic('assets/'+n).then(t=>{t.wrapS=/far/.test(n)?THREE.MirroredRepeatWrapping:THREE.ClampToEdgeWrapping;t.wrapT=THREE.ClampToEdgeWrapping;T[n.replace(/^fo_t_|\..*$/g,'')]=t;}).catch(()=>{}));else if(/^fo_t_(oak|pine)n?\.webp$/.test(n))jobs.push(pic('assets/'+n,!/n\.webp$/.test(n),true).then(t=>{T[n.replace(/^fo_t_|\..*$/g,'')]=t;}).catch(()=>{}));else if(/\.(webp|jpg)$/.test(n))jobs.push(load('assets/'+n).then(t=>{T[n.replace(/^fo_t_|\..*$/g,'')]=t;}).catch(()=>{}));else jobs.push(loadModel(n).catch(()=>{}));}
+ const T={};const jobs=snow?[loadXmas()]:[],other=snow?/^fo_t_(far|twl|trees|ground|grass|fern)\./:/^fo_t_(fars|tws|bghs|treesw)\./;/* the pictures of the other season stay where they are */jobs.push(fetch('assets/forest_trees.json').then(r=>r.ok?r.json():null).then(j=>{TC=j;}).catch(()=>{}));jobs.push(fetch('assets/forest_bark.json').then(r=>r.ok?r.json():null).then(j=>{BK=j;}).catch(()=>{}));
+ for(const n of have){if(other.test(n))continue;if(/^fo_t_(fars?|grass|fern|twl|tws|bghs?|treesw?)\.webp$/.test(n))jobs.push(pic('assets/'+n).then(t=>{t.wrapS=/far/.test(n)?THREE.MirroredRepeatWrapping:THREE.ClampToEdgeWrapping;t.wrapT=THREE.ClampToEdgeWrapping;T[n.replace(/^fo_t_|\..*$/g,'')]=t;}).catch(()=>{}));else if(/^fo_t_(oak|pine)n?\.webp$/.test(n))jobs.push(pic('assets/'+n,!/n\.webp$/.test(n),true).then(t=>{T[n.replace(/^fo_t_|\..*$/g,'')]=t;}).catch(()=>{}));else if(/\.(webp|jpg)$/.test(n))jobs.push(load('assets/'+n).then(t=>{T[n.replace(/^fo_t_|\..*$/g,'')]=t;}).catch(()=>{}));else jobs.push(loadModel(n).catch(()=>{}));}
  let d=0;await Promise.all(jobs.map(j=>j.then(()=>onProgress&&onProgress(++d,jobs.length))));return T;
 }
-export async function buildForest(scene,Q,onProgress){
- if(built)return built;return built=(async()=>{
- SMALL.on=!Q.grass&&!Q.shadows;const T=await kit(onProgress),M=plainMats(T),MS={};for(const k in M)MS[k]=snowy(M[k]);
- for(const snow of [false,true])make(scene,Q,T,snow?MS:M,snow);await SNW;return true;})();
+export async function buildForest(scene,Q,onProgress,id){
+ if(built[id])return built[id];return built[id]=(async()=>{const snow=id==='snow';
+ SMALL.on=!Q.grass&&!Q.shadows;const T=await kit(onProgress,snow),M=plainMats(T);if(snow)for(const k in M)M[k]=snowy(M[k]);
+ make(scene,Q,T,M,snow);if(snow)await SNW;return true;})();
 }
 /* how the models stand in for one kind of prop at scale 1: [model, matrix] list, and one plain surface of the same shape for the paint
    to land on (with the trunk going up, for a tree). null = no model, the shape is made in code */

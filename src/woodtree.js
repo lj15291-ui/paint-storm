@@ -2,12 +2,13 @@
    and crowns made of photographed boughs and leaf clusters on bent cards */
 import * as THREE from 'three';
 import {fetchRetry} from './assets.js';
+import {single} from './gfx.js';
 
 export const SMALL={on:false};
 /* pictures: colour ones and plain numbers (normals); the first picture row is the top, v runs up */
 export async function pic(url,srgb=true,mirror=false){let b=await createImageBitmap(await (await fetchRetry(url)).blob(),{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:srgb?'default':'none'});
  if(SMALL.on)try{b=await createImageBitmap(b,{resizeWidth:b.width>>1,resizeHeight:b.height>>1,resizeQuality:'high',premultiplyAlpha:'none',colorSpaceConversion:'none'});}catch(e){}/* a quarter of the memory on weak machines */
- const t=new THREE.Texture(b);t.flipY=false;t.wrapS=THREE.RepeatWrapping;t.wrapT=mirror?THREE.MirroredRepeatWrapping:THREE.RepeatWrapping;t.anisotropy=8;if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;return t;}
+ const t=new THREE.Texture(b);t.flipY=false;t.wrapS=THREE.RepeatWrapping;t.wrapT=mirror?THREE.MirroredRepeatWrapping:THREE.RepeatWrapping;t.anisotropy=8;if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;return /far/.test(url)?t:single(t,SMALL.on?null:url,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:srgb?'default':'none'});}/* the far rows are used in two versions */
 
 /* bark: every second repeat stands on its head, so its relief has to be turned as well */
 export function barkMat(map,nrm){const m=new THREE.MeshStandardMaterial({map,normalMap:nrm,roughness:.95,envMapIntensity:1});m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;','mapN.xy *= normalScale;mapN.y*=1.-2.*mod(floor(vNormalMapUv.y),2.);'));};m.customProgramCacheKey=()=>'bark';return m;}

@@ -1,5 +1,6 @@
 /* the six story missions. Each one is played with the game's normal shooting and computer players, but has its own goal:
    find the lost supplies, hold the cabin, a sniper duel, push the sled, bring the power back in the dark, beat the Titan. */
+import {moving} from './gfx.js';
 import {SN} from './snowfeet.js';
 import * as THREE from 'three';
 import {G,MISSION,endMatch,msg,feed,spawn,alive,css} from './game.js';
@@ -53,7 +54,7 @@ function goTo(f,x,z,near=8,stop=1.2){const d=hyp(f.x-x,f.z-z);if(f.ai.tgt&&d>nea
 function ally(list,bot,k,name,gun){const b=bot(0,k);b.name0=b.name;b.name=name;b.mgun=gun;list.push(b);return b;}
 function foe(list,bot,k,name,gun){const b=bot(1,k);b.name0=b.name;if(name)b.name=name;b.mgun=gun||null;list.push(b);return b;}
 function base(o){return Object.assign({time:240,goalText:'',rule:{},lives:3,used:0,
- setup(list,bot,giant){clear3d();M={};grp=new THREE.Group();E.scene.add(grp);this.used=0;this.cast(list,bot,giant);},
+ setup(list,bot,giant){clear3d();M={};grp=moving(new THREE.Group());E.scene.add(grp);this.used=0;this.cast(list,bot,giant);},
  start(){document.body.classList.add('mis');oK='';this.begin&&this.begin();},
  place(f){f.rsp=f.team===1?this.foeBack||9:5;const p=this.at?this.at(f):null;if(p){const q=free(p[0],p[1]);f.x=q.x;f.z=q.z;if(p[2]!=null)f.yaw=p[2];}},
  /* you come back while you have lives left; the computer players come back unless the mission says no */

@@ -8,6 +8,8 @@ import {SKINS,CHARMS,RAR,skinOf,charmOf,makeCharm,dressMesh} from './cosmetics.j
 import {owned} from './titles.js';
 import {OUTFITS,loadOutfit,outfitShow} from './outfit.js';
 import {A,loadModel} from './assets.js';
+import {newBag,emptyBag,forView} from './gfx.js';
+const BAG=newBag();
 import {sfx} from './sound.js';
 
 const $=id=>document.getElementById(id);
@@ -38,7 +40,7 @@ function paint(){const s=season();if(!s)return;const {miss,p}=chances(s),done=!m
  const o=$('seaOpen');o.disabled=busy||done||flakes()<s.cost;o.innerHTML=done?'全部收集完了！':`打開寶箱 <i class="fl"></i>${s.cost}`;
  $('seaOdds').textContent=done?'這一季的東西你全都有了。':'機率：'+RAR.map((R,i)=>p[i]>0?`${R.n} ${(p[i]*100).toFixed(0)}%`:'').filter(Boolean).join(' · ')+'。不會開到重複的，也不用花真錢。';}
 export function openSeason(){const s=season();if(!s)return;$('season').hidden=false;$('seaWin').hidden=true;paint();stage();}
-export function closeSeason(){$('season').hidden=true;if(V){cancelAnimationFrame(V.raf);V.dead=true;V.f.pause();V.R.dispose();V.R.forceContextLoss&&V.R.forceContextLoss();const c=V.R.domElement,n=c.cloneNode(false);c.replaceWith(n);V=null;}busy=false;badge();}
+export function closeSeason(){$('season').hidden=true;if(V){cancelAnimationFrame(V.raf);V.dead=true;V.f.pause();emptyBag(BAG);V.R.dispose();V.R.forceContextLoss&&V.R.forceContextLoss();const c=V.R.domElement,n=c.cloneNode(false);c.replaceWith(n);V=null;}busy=false;badge();}
 /* ---------- the box: a filmed chest (it shakes, the lid flies open, golden light), with the real item floating over it in 3D ---------- */
 const OPEN0=.9,LID=2.75,HOLD=9.4;/* seconds in the film: where opening starts, when the lid is up, where it stops */
 function stage(){
@@ -64,12 +66,12 @@ function tick(V,dt){
 }
 /* what came out, floating over the box */
 async function showItem(i){
- const g=V.it;while(g.children.length)g.remove(g.children[0]);g.userData.r=i.r;g.rotation.y=0;V.face=i.k==='gun'||i.k==='skin'?.35:0;let o=null;
+ const g=V.it;while(g.children.length)g.remove(g.children[0]);emptyBag(BAG);g.userData.r=i.r;g.rotation.y=0;V.face=i.k==='gun'||i.k==='skin'?.35:0;let o=null;
  if(i.k==='outfit'){try{const f=await outfitShow(i.id);f.scale.setScalar(.62);f.position.y=-.78;o=new THREE.Group();o.add(f);}catch(e){}}
- else if(i.k==='charm'){o=new THREE.Group();const c=makeCharm(i.id,9.5);c.position.y=.34;c.rotation.y=Math.PI;o.add(c);}
+ else if(i.k==='charm'){o=new THREE.Group();const c=makeCharm(i.id,9.5,q=>forView(q,BAG));c.position.y=.34;c.rotation.y=Math.PI;o.add(c);}
  else if(i.k==='skin'||i.k==='gun'){const gun=gunOf(i.k==='gun'?i.id:SAVE.eq.gun);try{await loadModel(gun.model);const m=A[gun.model].scene.children[0].clone(true);o=new THREE.Group();const f=new THREE.Group();f.add(m);m.traverse(q=>{if(q.isMesh){const c=q.material.clone();c.userData={};q.material=c;if(i.k==='skin')dressMesh(q,f,skinOf(i.id));}});const b=new THREE.Box3().setFromObject(f),c=b.getCenter(new THREE.Vector3()),k=1.4/b.getSize(new THREE.Vector3()).length();f.position.copy(c).multiplyScalar(-k);f.scale.setScalar(k);o.add(f);o.rotation.y=Math.PI/2;}catch(e){}}
  else{const cv=document.createElement('canvas');cv.width=512;cv.height=128;const x=cv.getContext('2d');x.fillStyle='#ffcf24';x.beginPath();x.roundRect(4,18,504,92,46);x.fill();x.fillStyle='#241700';x.font='900 58px "Noto Sans TC",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('聖誕老人',256,66);const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;o=new THREE.Mesh(new THREE.PlaneGeometry(1.1,.275),new THREE.MeshBasicMaterial({map:t,transparent:true,side:THREE.DoubleSide,toneMapped:false}));}
- if(o)g.add(o);
+ if(o)g.add(forView(o,BAG));
 }
 async function openBox(){
  const s=season();if(!s||busy||flakes()<s.cost||!V)return;const i=draw(s);if(!i)return;

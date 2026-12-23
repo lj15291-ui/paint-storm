@@ -10,12 +10,12 @@ import {findPath,clear} from './nav.js';
 import {watch,watchStart,watchStop,watchKill,watchDeath,watchSpawn,spotValue,likelyFoe,styleOf} from './brain.js';
 import {fire,updatePaint,paintMat,TEAM_COL,resetPaint,setBallSize,setWind,EAR,WIND,WK,flight,GRAV,aimPoint} from './paint.js';
 import {keys,mouse,takeMouse,tapped,stick} from './input.js';
-import {DETAIL,loadModel,A} from './assets.js';
+import {DETAIL,loadLight,lightOf} from './assets.js';
 import {GUNS,balOf} from './meta.js';
 import {SKINS} from './cosmetics.js';
 import {matchTitle,killNotice} from './titles.js';
 import {sfx,listener,ambience} from './sound.js';
-import {initSnow,stepSnow,freeze,unfreezeQuiet,clearSnow,rescue,SNOW_COL} from './snow.js';
+import {initSnow,stepSnow,freeze,unfreezeQuiet,clearSnow,readySnow,rescue,SNOW_COL} from './snow.js';
 import {initHud,radarMap,hudStep,hitFrom,goggles,clearHud,crosshair,marker,big,addPing,PINGS,hex} from './hudx.js';
 import {RL,ammoAt,ballsOut,podCount} from './reload.js';
 
@@ -138,7 +138,7 @@ export function startMatch(){tapped('ShiftLeft');tapped('ShiftRight');
    else if(s.who!=null){const b=bot(s.team,k[s.team]++);b.wantNet=s.who==='ai'?null:s.who;list.push(b);}}
  }else if(G.duel){list.push(bot(1,0));}/* online 1v1: just you and one friend */
  else{for(let k=0;k<4;k++)list.push(bot(0,k));for(let k=0;k<5;k++)list.push(bot(1,k));}
- list.forEach((f,i)=>{f.id=i;f.inMatch=true;f.st={k:0,d:0,h:0,c:0};});clearHud();P.col=G.gear&&G.gear.paint||null;for(const f of list){if(!f.isPlayer)f.col=null;if(M==='snow')f.col=SNOW_COL[f.team];f.frozen=false;f.sv=0;}clearSnow();setBallSize(M==='snow'?2.1:1);for(const f of list)if(f.s)f.s.setHat(M==='snow'||M==='mis'&&G.map==='snow');
+ list.forEach((f,i)=>{f.id=i;f.inMatch=true;f.st={k:0,d:0,h:0,c:0};});clearHud();P.col=G.gear&&G.gear.paint||null;for(const f of list){if(!f.isPlayer)f.col=null;if(M==='snow')f.col=SNOW_COL[f.team];f.frozen=false;f.sv=0;}clearSnow();if(M==='snow')readySnow(list);setBallSize(M==='snow'?2.1:1);for(const f of list)if(f.s)f.s.setHat(M==='snow'||M==='mis'&&G.map==='snow');
  /* places on the start line, and the computer players' jobs in capture the flag (two runners per team) */
  for(const t of [0,1]){const tm=list.filter(f=>f.team===t&&!f.giant);let na=0;tm.forEach((f,k)=>{f.slot=k;f.nTeam=tm.length;if(f.ai){f.ai.role=M==='ctf'&&na<2?'att':'def';if(f.ai.role==='att')na++;}});}
  G.fighters=list;
@@ -150,6 +150,14 @@ export function startMatch(){tapped('ShiftLeft');tapped('ShiftRight');
  if(['elim','ctf','arcade','snow'].includes(M)&&!(G.net&&G.net.guest))watchStart();else watchStop();
  armBots();if(MI)MI.start();if(P.arms)P.arms.setOutfit((G.gear||{}).fit||'none',P.team);
  newRound();
+}
+/* before the first round: a splash of paint on someone of each side (suit and vest), so that its shader exists before the first real hit.
+   Returns what takes it off again */
+export function trialPaint(){
+ const L=[],a=new THREE.Vector3(),d=new THREE.Vector3();
+ for(const t of [0,1]){const f=G.fighters.find(q=>q.s&&q.team===t&&q.alive&&!q.giant);if(!f)continue;f.s.update(1/60,f,G.cam);d.set(Math.sin(f.yaw),0,Math.cos(f.yaw));
+  for(const y of [1.25,.45,.8]){a.set(f.x-d.x*.2,y,f.z-d.z*.2);const s=f.s.paintAt(a,d,paintMat(f.col||TEAM_COL[1-t]),.18);if(s)L.push(s);}}
+ return ()=>{for(const s of L){s.parent&&s.parent.remove(s);s.geometry.dispose();}};
 }
 /* what to do, in one line, under the countdown */
 const goalOf=()=>G.mode==='mis'?MISSION.cur.goalText:G.mode==='snow'?'把對面全部變成雪人，記得救隊友':G.mode==='elim'?'把對面整隊淘汰':G.mode==='ctf'?'搶對面的旗子，帶回自己的旗台':G.mode==='arcade'?'3 分鐘內淘汰越多越好':G.player.giant?'撐住，別讓他們打倒你':'大家一起集火打巨人';
@@ -167,7 +175,7 @@ function armBots(){
  for(const f of G.fighters){if(f.isPlayer||f.giant||f.net!=null)continue;
   let r=Math.random(),gn=GUNS[0];for(const g of GUNS){r-=BOT_GUN_W[g.id]||0;if(r<=0){gn=g;break;}}if(G.mode==='snow'&&Math.random()<.3)gn=GUNS.find(q=>q.id==='xmas')||gn;if(f.mgun)gn=GUNS.find(q=>q.id===f.mgun)||gn;
   f.gun=gn;f.s.setOutfit(season()&&G.mode!=='mis'&&Math.random()<(G.mode==='snow'?.5:.2)?'santa':'none',f.team);const lk=Math.random()<.45?SKINS[1+Math.random()*16|0].id:'none';const put=()=>{if(f.gun===gn&&f.net==null){f.s.setGun(gn.model,gn.gripL||null);f.s.setLook(lk,'none');}};
-  if(A[gn.model])put();else{f.s.setGun('mk_std',null);loadModel(gn.model).then(put).catch(()=>{});}}
+  if(lightOf(gn.model))put();else{f.s.setGun('mk_std',null);loadLight(gn.model).then(put).catch(()=>{});}}
 }
 function newRound(){
  G.time=G.mode==='mis'?MISSION.cur.time:TIME[G.mode];G.inter=0;G.cd=3.3;G.cdN=9;G.tick=99;G.stats.rk=0;G.clutchArm=0;G.wipeSaid=0;
@@ -551,7 +559,7 @@ const now=()=>performance.now()/1000;
 const INTEL=[new Map(),new Map()];
 function seen(team,e){INTEL[team].set(e.id,{x:e.x,z:e.z,t:now()});}
 const PERSONA={rush:{push:1.6,hold:[.8,2.2],peek:[.6,1.3],flank:5,rand:3},bal:{push:1,hold:[2,4.5],peek:[1,2.2],flank:7,rand:2.6},
- anchor:{push:.45,hold:[4,8],peek:[1.4,3],flank:12,rand:2}};
+ anchor:{push:.45,hold:[3,6.5],peek:[1.3,2.8],flank:10,rand:2}};
 /* how far a bot will shoot with its marker, and the distance it likes to fight from */
 const reach=g=>g.scope?99:g.rng*1.5,likes=g=>g.scope?28:g.rng*.75;
 function persona(f){const g=f.gun&&!f.giant?f.gun:null,r=Math.random(),ru=!g?.3:g.rng<20?.6:g.rng>30?.1:.3,k=g&&g.scope?'anchor':r<ru?'rush':r<ru+.45?'bal':'anchor';/* close-range markers push, long ones hang back */
@@ -576,6 +584,20 @@ function peekPoint(f,ai){const g=ai.goal,o=g.o;if(!o||o.h<1.15)return {x:g.x,z:g
 const rnd01=(a,b)=>{let h=(a*374761393+b*668265263)|0;h=(h^(h>>>13))*1274126177|0;return ((h^(h>>>16))>>>0)/4294967296;};
 /* a spot a bot could not reach: left out for the rest of that life */
 function avoid(ai,g){if(g&&g.c){(ai.bad||(ai.bad=[])).push(g.c);if(ai.bad.length>6)ai.bad.shift();}}
+/* no bunker suits what it had in mind (it stands at the far end of the field, or on the edge of the half it guards): it never just stays
+   there. It goes looking: some other bunker, on either side of it, at a good distance from the nearest opponent (known, or roughly) */
+function roam(f,ai,th,mates,deep,sg,gn){
+ let e=th;if(!e){let bd=1e9;for(const q of G.fighters)if(q.alive&&q.team!==f.team){const d=Math.hypot(q.x-f.x,q.z-f.z);if(d<bd){bd=d;e=q;}}if(e)e={x:e.x+(Math.random()-.5)*12,z:e.z+(Math.random()-.5)*12};}
+ let best=null,bs=-1e9;const want=gn?Math.min(16,likes(gn)):10;
+ for(let k=0;k<2;k++)for(const c of COVER[k]){const d=Math.hypot(c.x-f.x,c.z-f.z);if(d<2.5||d>20||sg*c.z<deep||ai.bad&&ai.bad.includes(c))continue;
+  let s=-d*.12+Math.random()*2;if(ai.recent&&ai.recent.some(q=>q.c===c||q.c.o===c.o))s-=5;if(ai.goal&&ai.goal.o===c.o)s-=6;
+  if(e){s-=Math.abs(Math.hypot(e.x-c.x,e.z-c.z)-want)*.3;if(blocked(e.x,e.z,c.x,c.z,1))s+=2.5;}
+  for(const m of mates)if(m.ai&&m.ai.goal&&Math.hypot(m.ai.goal.x-c.x,m.ai.goal.z-c.z)<2.5)s-=4;
+  if(s>bs){bs=s;best=c;}}
+ if(best)return best;
+ for(let k=0;k<12;k++){const a=Math.random()*6.283,r=4+Math.random()*5,x=f.x+Math.cos(a)*r,z=f.z+Math.sin(a)*r;if(Math.abs(x)<HX-1&&Math.abs(z)<HZ-1&&clear(f.x,f.z,x,z))return {x,z};}
+ return {x:f.x,z:f.z-sg*3};
+}
 function plan(f,dt,D){G.clk=now();
  const ai=f.ai,P=ai.P||(ai.P=persona(f));ai.hurtT=(ai.hurtT==null?99:ai.hurtT)+dt;
  const sg=f.team===0?1:-1,TH=threats(f),mates=G.fighters.filter(m=>m!==f&&m.alive&&m.team===f.team);
@@ -596,15 +618,17 @@ function plan(f,dt,D){G.clk=now();
  /* caught in the open by a newly seen opponent: duck to the nearest good bunker (a rusher keeps going) */
  const caught=ai.tgt&&!arrived&&ai.goal&&!ai.goal.dive&&P.k!=='rush'&&Math.hypot(ai.goal.x-f.x,ai.goal.z-f.z)>4;
  if(far&&arrived&&mode!=='ret')ai.hold-=dt*2;/* nobody within range of its marker: do not sit here long */
+ else if(!TH.length&&arrived)ai.hold-=dt;/* nobody about: move on sooner */
  const need=!ai.goal||ai.goal.job||(arrived&&ai.hold<=0&&!ai.peek)||(mode==='ret'&&ai.mode!=='ret')||(mode==='flank'&&ai.mode!=='flank')||caught;
  if(!need)return;
  if(mode!==ai.mode)ai.modeT=0;
  if(ai.lane==null||Math.random()<.15)ai.lane=(Math.random()*3|0)-1;
- const lx=ai.lane*HX*.55,deep=G.mode==='ctf'&&ai.role==='def'?4:-99,list=COVER[f.team],th0=TH[0];
+ /* past the opponents it knows of: forward is back towards them, and the good side of a bunker is the other one */
+ const lx=ai.lane*HX*.55,deep=G.mode==='ctf'&&ai.role==='def'?4:-99,th0=TH[0],turn=!!th0&&!th0.guess&&sg*(f.z-th0.z)<-3,list=COVER[turn?1-f.team:f.team];
  let best=null,bs=-1e9;const top=[];
  for(const c of list){
   const d=Math.hypot(c.x-f.x,c.z-f.z);if(d<1.5||d>(caught?9:16))continue;if(sg*c.z<deep)continue;
-  const prog=sg*(f.z-c.z);let s=0;
+  const prog=sg*(f.z-c.z)*(turn?-1:1);let s=0;
   if((mode==='adv'||mode==='push')&&!caught&&prog<-1)continue;/* going forward means forward */
   if(ai.recent&&ai.recent.some(q=>q.c===c||q.c.o===c.o))s-=6;/* a bunker it was at a moment ago: go somewhere new */
   if(ai.bad&&ai.bad.includes(c))continue;
@@ -627,7 +651,7 @@ function plan(f,dt,D){G.clk=now();
  top.sort((a,b)=>b.s-a.s);
  for(const t of top.slice(0,3)){const R=findPath(f.x,f.z,t.c.x,t.c.z);let L=0,px=f.x,pz=f.z;for(const q of R){L+=Math.hypot(q.x-px,q.z-pz);px=q.x;pz=q.z;}
   const straight=Math.hypot(t.c.x-f.x,t.c.z-f.z),s=t.s-(L-straight)*.5;if(s>bs){bs=s;best=t.c;}}
- if(!best){if(!ai.goal)ai.goal={x:f.x,z:f.z};ai.hold=1;return;}
+ if(!best)best=roam(f,ai,th0,mates,deep,sg,gn);
  if(ai.goal&&ai.goal.c){(ai.recent||(ai.recent=[])).push({c:ai.goal.c,t:G.time});if(ai.recent.length>4)ai.recent.shift();}
  ai.goal={x:best.x,z:best.z,o:best.o,dive:caught,c:best};ai.mode=mode;ai.peek=false;ai.pside=0;ai.stand=0;
  ai.hold=(caught||mode==='ret'?.6:1)*(P.hold[0]+Math.random()*(P.hold[1]-P.hold[0]))*(mode==='push'?.4:1);
@@ -664,7 +688,7 @@ function stepBot(f,dt){
  }
  if(ai.mem){ai.mem.t-=dt;if(ai.mem.t<=0)ai.mem=null;}
  /* where to go: a flag job, the giant's push, or the next cover spot */
- const job=flagGoal(f);
+ const job=flagGoal(f);if(job||f.giant||ai.adv)ai.peek=false;/* an errand ends a look round the corner (it used to go on for ever, and the errand was never run) */
  if(job){ai.goal={x:job.x,z:job.z,job:true};ai.wait=0;}
  else if(f.giant){if(!ai.goal||ai.goal.job||ai.wait<=0){const tg=G.fighters.filter(e=>e.team!==f.team&&e.alive);const e=tg[Math.random()*tg.length|0];
    ai.goal=e?{x:THREE.MathUtils.clamp(e.x+(Math.random()-.5)*6,-HX+2,HX-2),z:THREE.MathUtils.clamp(e.z+(f.team===0?4:-4),-HZ+2,HZ-2)}:{x:0,z:0};ai.wait=2.5+Math.random()*2;}}
@@ -805,7 +829,7 @@ let msgT=0;function msg(t,col,sec){const m=$('msg');m.textContent=t;m.style.colo
 /* your ball on someone: the mark round the crosshair and its sound (b body, h head, p armour plate, k out) */
 function hitMarker(k='b'){marker(k);if(k!=='k')sfx.hit(k);else sfx.hit('b');}
 /* paint on you: the screen's edge, the way it came from, paint on the goggles, a shake */
-function flashDmg(att,col,n=2){const P=G.player;if(P)P.shake=Math.max(P.shake||0,.8);const c=hex(col||TEAM_COL[P?1-P.team:1]);const d=$('dmg');d.style.boxShadow='inset 0 0 160px '+c+'99';setTimeout(()=>d.style.boxShadow='inset 0 0 160px '+c+'00',120);
+function flashDmg(att,col,n=2){const P=G.player;if(P)P.shake=Math.max(P.shake||0,.8);const c=hex(col||TEAM_COL[P?1-P.team:1]);const d=$('dmg');d.style.setProperty('--c',c);d.style.opacity=.6;setTimeout(()=>{d.style.opacity=0;},120);
  if(att&&att!==P)hitFrom(att.x,att.z,c);goggles(c,n,n>3?1.5:1);if(document.body.classList.contains('touch')&&navigator.vibrate)try{navigator.vibrate(n>3?90:35);}catch(e){}}
 /* the lobby: hide every computer player and the flags */
 export function clearField(){

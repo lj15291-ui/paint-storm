@@ -37,7 +37,7 @@ function init(r,q){R=r;Q=q;
  clear();}
 const STM=96,SPL=24;
 function into(t,f){const o=R.getRenderTarget(),ac=R.autoClear;R.autoClear=false;R.setRenderTarget(t);f();R.setRenderTarget(o);R.autoClear=ac;}
-function clear(){if(!tr)return;const c=new THREE.Color(),a=R.getClearAlpha();R.getClearColor(c);R.setClearColor(0,0);for(const t of [tr,pn])into(t,()=>R.clear(true,false,false));/* and their small copies */for(const [t,s] of [[tr,scS],[pn,scP]]){s.m.geometry.setDrawRange(0,3);const p=s.m.geometry.attributes.position;p.array.fill(9e3,0,9);p.needsUpdate=true;into(t,()=>R.render(s,camO));}R.setClearColor(c,a);stamps.length=splats.length=0;}
+function clear(){if(!tr)return;const c=new THREE.Color(),a=R.getClearAlpha();R.getClearColor(c);R.setClearColor(0,0);for(const t of [tr,pn])into(t,()=>R.clear(true,false,false));/* and their small copies */for(const [t,s] of [[tr,scS],[pn,scP]]){s.m.geometry.setDrawRange(0,3);const p=s.m.geometry.attributes.position;p.array.fill(9e3,0,9);p.needsUpdate=true;into(t,()=>R.render(s,camO));}into(tr,()=>R.render(scF,camO));/* (its shader is ready before it is first needed) */R.setClearColor(c,a);stamps.length=splats.length=0;}
 /* a print: from a to b with those radii, depth 0..1 */
 function put(ax,az,bx,bz,ra,rb,dp){if(Math.abs(ax)>RX+.5||Math.abs(az)>RZ+.5)return;stamps.push([ax,az,bx,bz,ra,rb,dp,Math.random()*50]);}
 function flush(){
@@ -89,22 +89,27 @@ function mat(mode,o){
     vec2 n1=texture2D(uNa,p/1.8).xy*2.-1.,n2=texture2D(uNa,p.yx/4.3+.37).yx*2.-1.,n3=texture2D(uNa,p/15.+.71).xy*2.-1.;float fd=1./(1.+dc*.1);
     vec2 g=(n1*.75*fd+n2*.55+n3*.85)*uRl;float cr=0.,pr=0.;
    #if SNM<2
-    vec2 q=p*uR.zw+.5,bk=texture2D(uBk,q).rg,t=texture2D(uTr,q).rg;vec3 nb=texture2D(uNb,p/1.25).xyz;float th=${DEEP.toFixed(3)}+bk.x*${BANK.toFixed(3)},e=mix(.011,.03,smoothstep(3.,12.,dc));vec2 ex=vec2(e*uR.z,0.),ez=vec2(0.,e*uR.w);
-    float a=hT(texture2D(uTr,q+ex).rg,th,nb.z),b=hT(texture2D(uTr,q-ex).rg,th,nb.z),c=hT(texture2D(uTr,q+ez).rg,th,nb.z),d=hT(texture2D(uTr,q-ez).rg,th,nb.z);
-    pr=prs(t.r)*t.g;cr=smoothstep(.07,.42,t.r)*smoothstep(.0,.2,t.g+t.r*.3);
-    g=mix(g,g*.35+(nb.xy*2.-1.)*.62*mix(.55,1.,fd),cr);
-    g-=vec2(a-b,c-d)/(2.*e)*.8;
+    vec2 q=p*uR.zw+.5,bk=texture2D(uBk,q).rg,qx=dFdx(q),qy=dFdy(q);float nz=.5;
+    /* most of the snow is untouched: a small copy of the track picture tells whether there is a print anywhere near, and only then is
+       everything about prints worked out (the banks still lean against their props) */
+    float th=${DEEP.toFixed(3)}+bk.x*${BANK.toFixed(3)};
+    if(textureLod(uTr,q,4.).r>.002){vec2 t=textureGrad(uTr,q,qx,qy).rg;vec3 nb=textureGrad(uNb,p/1.25,qx/uR.zw/1.25,qy/uR.zw/1.25).xyz;nz=nb.z;float e=mix(.011,.03,smoothstep(3.,12.,dc));vec2 ex=vec2(e*uR.z,0.),ez=vec2(0.,e*uR.w);
+     float a=hT(textureGrad(uTr,q+ex,qx,qy).rg,th,nb.z),b=hT(textureGrad(uTr,q-ex,qx,qy).rg,th,nb.z),c=hT(textureGrad(uTr,q+ez,qx,qy).rg,th,nb.z),d=hT(textureGrad(uTr,q-ez,qx,qy).rg,th,nb.z);
+     pr=prs(t.r)*t.g;cr=smoothstep(.07,.42,t.r)*smoothstep(.0,.2,t.g+t.r*.3);
+     g=mix(g,g*.35+(nb.xy*2.-1.)*.62*mix(.55,1.,fd),cr);
+     g-=vec2(a-b,c-d)/(2.*e)*.8;
+    #if SNM==0
+     /* the wall of a print throws its own shadow into it */
+     {float h0=hT(t,th,nb.z),tn=uSunW.y/length(uSunW.xz),oc=0.;vec2 sd=normalize(uSunW.xz);for(int i=1;i<6;i++){float s=.017*float(i)*(1.+.22*float(i));oc=max(oc,(hT(textureGrad(uTr,q+sd*s*uR.zw,qx,qy).rg,th,.5)-h0-s*tn)/(.01+s*.16));}gSelf=1.-.95*clamp(oc,0.,1.);}
+    #endif
+    }
     gAo=1.-.5*pr-.34*bk.y;
-   #if SNM==0
-    /* the wall of a print throws its own shadow into it */
-    {float h0=hT(t,th,nb.z),tn=uSunW.y/length(uSunW.xz),oc=0.;vec2 sd=normalize(uSunW.xz);for(int i=1;i<6;i++){float s=.017*float(i)*(1.+.22*float(i));oc=max(oc,(hT(texture2D(uTr,q+sd*s*uR.zw).rg,th,.5)-h0-s*tn)/(.01+s*.16));}gSelf=1.-.95*clamp(oc,0.,1.);}
-   #endif
    #endif
     gN=normalize(vec3(g.x,1.,g.y));
     vec3 k=vec3(.875,.905,.95)*(.955+.075*texture2D(uNa,p/7.7+.2).b);k=mix(k,k*vec3(.79,.865,.955),pr*.85);
     k*=texture2D(uSh,vec2(p.x,-p.y)/124.+.5).rgb*mix(vec3(1.),vec3(.8,.85,.93)*(.86+.22*vn(p*.35)),step(1.5,uRl));
    #if SNM<2
-    vec4 pc=texture2D(uPn,q);if(pc.a>.02){float w=smoothstep(.12,.55,pc.a);k=mix(k,pc.rgb/pc.a*(.75+.4*nb.z),w*.94);gRg=mix(gRg,.42,w);}
+    vec4 pc=texture2D(uPn,q);if(pc.a>.02){float w=smoothstep(.12,.55,pc.a);k=mix(k,pc.rgb/pc.a*(.75+.4*nz),w*.94);gRg=mix(gRg,.42,w);}
    #endif
     diffuseColor.rgb=k*gAo;}`)
    .replace('#include <roughnessmap_fragment>','float roughnessFactor=gRg;')

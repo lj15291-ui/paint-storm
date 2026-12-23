@@ -1,21 +1,17 @@
 /* Paint Storm, new engine: start-up, quality settings, render loop */
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
-import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
-import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
-import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {checkPerm} from './titles.js';
 import {learn,sendShared,loadShared,brainN,brainMap,watchStop} from './brain.js';
 import {lbSubmit,initBoards,lobbyTitle} from './boards.js';
-import {loadAll,streamDetail,streamGate,loadModel} from './assets.js';
-import {buildWorld,setMap,hasMap,loadMap,mapsFor,MAPS,W as __W} from './world.js';
+import {loadAll,streamDetail,streamGate,loadModel,quiet} from './assets.js';
+import {buildWorld,setMap,hasMap,loadMap,mapsFor,MAPS,otherMaps,placeOf,W as __W} from './world.js';
 import {navReset} from './nav.js';
 import {dressXmas,loadXmas,XM,xmasFor} from './xmas.js';
 import {snowTick} from './snowground.js';
 import {SN} from './snowfeet.js';
 import {initPaint} from './paint.js';
-import {initGame,step,G,startMatch,clearField,mapChanged} from './game.js';
+import {initGame,step,G,startMatch,clearField,mapChanged,trialPaint} from './game.js';
 import {initLobby,showLobby,hideLobby,lobbyStep,showPause,hidePause,showResult,setShowGun,setShowLook,setShowFit,setShowArmor,setStandItem,setShopping,toast} from './lobby.js';
 import {SAVE,persist,addCoins,gear,matchReward,MIGRATED,GUNS} from './meta.js';
 import {initShop,openShop,offerDaily} from './shop.js';
@@ -30,6 +26,7 @@ import {initNet,hostPrepare,hostStarted,matchDone,netGuestWaiting,netHosting,sen
 import {initInput,lock,mouse} from './input.js';
 import {audioOn,sfx,ambience,surface} from './sound.js';
 import {initSoldierTex,setFpTilt} from './soldier.js';
+import {fastShadowShader,hookShadows,stillChanged,park,unpark,Picture} from './gfx.js';
 import * as PAINT from './paint.js';
 import * as INPUT from './input.js';
 import * as WORLD from './world.js';
@@ -47,24 +44,28 @@ addEventListener('unhandledrejection',e=>{if(started&&netErr(e.reason)){console.
 
 /* quality: low for phones / weak machines, remembered per browser */
 /* pr = the sharpest pixel ratio allowed; the game lowers it by itself while the frame rate is too low (dynamic resolution) */
-const QUAL={low:{pr:1,shadows:false,shadowSize:1024,aa:false,grass:0,bloom:false},mid:{pr:1.5,shadows:true,shadowSize:2048,aa:true,grass:120000,bloom:true},high:{pr:2,shadows:true,shadowSize:4096,aa:true,grass:220000,bloom:true}};
+/* grass = blades per square metre round you; bloom = the glow of lamps and neon */
+const QUAL={low:{pr:1,shadows:false,shadowSize:1024,aa:false,grass:0,bloom:false},mid:{pr:1.5,shadows:true,shadowSize:2048,aa:true,grass:60,bloom:true},high:{pr:2,shadows:true,shadowSize:4096,aa:true,grass:95,bloom:true}};
 const mobile=matchMedia('(pointer:coarse)').matches;
 let qname=mobile?'low':'high';try{qname=localStorage.getItem('ps2_q2')||qname;}catch(e){}
 const Q=Object.assign({},QUAL[qname]||QUAL.mid,window.__Qx);
 
 const canvas=$('c');
-const renderer=new THREE.WebGLRenderer({canvas,antialias:Q.aa,powerPreference:'high-performance'});
-const PRMAX=Math.min(devicePixelRatio||1,Q.pr);let PR=PRMAX;renderer.setPixelRatio(PR);
+const renderer=new THREE.WebGLRenderer({canvas,antialias:Q.aa&&!Q.bloom,powerPreference:'high-performance'});/* with bloom the smooth edges are made in Picture */
+if(Q.shadows)fastShadowShader(renderer);
+/* the sharpness to start with: what ran smoothly here last time, else a guess from the graphics chip */
+const PRMAX=Math.min(devicePixelRatio||1,Q.pr);let PR=PRMAX;
+{let g='';try{const gl=renderer.getContext(),x=gl.getExtension('WEBGL_debug_renderer_info');g=String(x?gl.getParameter(x.UNMASKED_RENDERER_WEBGL):'');}catch(e){}
+ const weak=/Apple A\d|Intel|UHD|Iris|Mali|Adreno|PowerVR|SwiftShader|llvmpipe|Radeon\(TM\) Graphics|Vega \d/i.test(g)&&!/Arc/i.test(g);let k=weak?1.5:PRMAX;try{const q=+localStorage.getItem('ps2_pr_'+qname);if(q>=.5&&q<=3)k=q;}catch(e){}PR=Math.min(PRMAX,k);}
+renderer.setPixelRatio(PR);
 renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;
-renderer.shadowMap.enabled=Q.shadows;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled=Q.shadows;renderer.shadowMap.type=THREE.PCFShadowMap;hookShadows(renderer);
 const scene=new THREE.Scene();
 const cam=new THREE.PerspectiveCamera(75,1,.03,200);cam.rotation.order='YXZ';scene.add(cam);
 {const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;pm.dispose();}
-/* post: render with MSAA into a target, bloom on the bright parts (light panels, neon strips, LED boards), then tone map */
-let composer=null,bloom=null;
-if(Q.bloom){const rt=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,samples:Q.aa?4:0});composer=new EffectComposer(renderer,rt);composer.addPass(new RenderPass(scene,cam));
- bloom=new UnrealBloomPass(new THREE.Vector2(1,1),.28,.22,1.0);composer.addPass(bloom);composer.addPass(new OutputPass());}
-function resize(){const w=innerWidth,h=innerHeight;renderer.setPixelRatio(PR);renderer.setSize(w,h,false);if(composer){composer.setPixelRatio(PR);composer.setSize(w,h);}cam.aspect=w/h;cam.updateProjectionMatrix();}
+/* the glow of lamps, neon and screens, and the film tone curve: see Picture in gfx.js */
+const post=Q.bloom?new Picture(renderer,{samples:Q.aa?4:0}):null;
+function resize(){const w=innerWidth,h=innerHeight;renderer.setPixelRatio(PR);renderer.setSize(w,h,false);if(post)post.size(w,h,PR);cam.aspect=w/h;cam.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();
 
 
@@ -74,13 +75,11 @@ loadAll((g,t)=>{$('lbar').style.width=(100*g/t).toFixed(1)+'%';$('ltxt').textCon
 .then(()=>initSoldierTex(ANISO)).then(()=>{
  started=true;Q.renderer=renderer;xmasFor(Q);buildWorld(scene,Q);initPaint(scene);initGame(scene,cam);
  initInput(canvas,pause);
- /* compile shaders before the first frame of play */
- renderer.compile(scene,cam);
  initSettings({renderer,qname,onQuality:q=>{try{localStorage.setItem('ps2_q2',q);}catch(e){}location.reload();}});
  initTouch(()=>pause());
  /* the old version's progress came across: say so once */
  if(MIGRATED)setTimeout(()=>toast(`已從舊版搬來你的進度：金幣 ${MIGRATED.coins}${MIGRATED.refund?`（含舊配件退款 ${MIGRATED.refund}）`:''}、${MIGRATED.guns} 把槍、${MIGRATED.arms} 件護甲`,7000),1200);
- initLobby(scene,{onPlay:()=>netHosting()?startNet():netGuestWaiting()?toast('等房主按開戰'):start(),onResume:resume,onLobby:toLobby,qname,shadows:Q.shadows,onQuality:q=>{try{localStorage.setItem('ps2_q2',q);}catch(e){}location.reload();}});
+ initLobby(scene,{onPlay:()=>netHosting()?startNet():netGuestWaiting()?toast('等房主按開戰'):start(),onResume:resume,onLobby:toLobby,qname,shadows:Q.shadows&&renderer,onQuality:q=>{try{localStorage.setItem('ps2_q2',q);}catch(e){}location.reload();}});
  /* after a match: coins, and for a story chapter its stars and the closing talk */
  G.onOver=r=>{try{document.exitPointerLock();}catch(e){}
   /* the bots fold in what they saw people do this match (and the shared brain on the game site learns it too) */
@@ -99,67 +98,101 @@ loadAll((g,t)=>{$('lbar').style.width=(100*g/t).toFixed(1)+'%';$('ltxt').textCon
  $('navShop').onclick=openShop;$('coinBtn').onclick=openShop;$('navStory').onclick=openStory;
  $('navTut').onclick=()=>{G.mode='tut';start();};
  $('resNext').onclick=()=>{const i=G.story?G.story.i+1:0;$('result').hidden=true;startChapter(i);};
- initNet({toast,toLobby,useMap,startUI:()=>{dressXmas(G.mode==='snow'&&G.map==='arena');uiPlay();toast('點一下畫面開始');}});
+ initNet({toast,toLobby,useMap,startUI:()=>{dressXmas(G.mode==='snow'&&G.map==='arena');begin().then(ok=>{if(ok){uiPlay();toast('點一下畫面開始');}});}});
  applyGear();
- /* the lobby no longer draws the arena, so draw it once from both ends now, behind the loading screen: its textures are then
-    already on the graphics card when the first match starts */
- for(const z of [27,-27]){cam.position.set(0,1.6,z);cam.rotation.set(0,z>0?0:Math.PI,0);cam.updateMatrixWorld(true);draw();}
+ /* the hall's shaders are built in the background from now on (the lobby has its own), so the first match starts quickly */
+ {const c=new THREE.PerspectiveCamera();renderer.setRenderTarget(post?post.rt:null);renderer.compileAsync(scene,c).catch(()=>{});renderer.setRenderTarget(null);}
  $('load').hidden=true;toLobby();setTimeout(()=>{if(G.state==='lobby')offerDaily();},700);
  /* the LED boards behind the lobby soldier: muted video may start without a click */
  try{const v=__W.video;if(v){v.autoplay=true;const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});}}catch(e){}
  window.__ready=true;
  /* sharper normal maps and the near meshes download in the background; play does not wait for them */
- streamGate(()=>G.state==='play',renderer);setTimeout(()=>streamDetail(qname,[gear().gun.model]).then(()=>{window.__detail=true;if(season())loadXmas();}),400);
+ streamGate(()=>G.state==='play',renderer);setTimeout(()=>streamDetail(qname,[gear().gun.model]).then(()=>{window.__detail=true;}),400);
 }).catch(showErr);
 
+/* everything a match can show is drawn once before it starts, a few pixels small and unseen: the shaders are built and the pictures go
+   to the graphics card now, behind the loading note, and not one by one in the middle of a fight, where each made the picture stop */
+const nap=ms=>new Promise(r=>setTimeout(r,ms));
+export async function warm(){
+ const rt=post?post.rt:null,off=new Set(otherMaps()),mine=new Set();for(const f of G.fighters||[])if(f.s){mine.add(f.s);}
+ const V=[],C=[],L=[],I=[],R=[],walk=o=>{if(off.has(o)||o.isLight||o.userData.cast||o.userData.lobby||o.userData.body&&!mine.has(o.userData.body))return;
+  if(!o.visible){V.push(o);o.visible=true;}if(o.isLOD&&o.autoUpdate){L.push([o,o.levels.map(q=>q.object.visible)]);o.autoUpdate=false;for(const q of o.levels)q.object.visible=true;}
+  if(o.isMesh||o.isPoints||o.isLine){if(o.frustumCulled){C.push(o);o.frustumCulled=false;}if(o.isInstancedMesh&&!o.count){I.push(o);o.count=1;}const g=o.geometry;if(g&&g.drawRange.count===0&&g.attributes.position&&g.attributes.position.count>2){R.push(g);g.drawRange.count=3;}}
+  for(const c of o.children)walk(c);},
+ back=()=>{for(const o of V)o.visible=false;for(const [o,v] of L){o.autoUpdate=true;o.levels.forEach((q,i)=>{q.object.visible=v[i];});}for(const o of C)o.frustumCulled=true;for(const o of I)o.count=0;for(const g of R)g.drawRange.count=0;};
+ let wipe=null;try{
+  cam.layers.set(0);wipe=trialPaint();
+  /* the shaders, built side by side while the page stays awake */
+  renderer.setRenderTarget(rt);const p=renderer.compileAsync(scene,cam).catch(()=>{});renderer.setRenderTarget(null);await Promise.race([p,nap(9000)]);
+  /* then one drawing with everything in it */
+  for(const c of scene.children)walk(c);
+  try{if(rt){rt.viewport.set(0,0,8,8);rt.scissor.set(0,0,8,8);rt.scissorTest=true;renderer.setRenderTarget(rt);}
+   stillChanged();renderer.render(scene,cam);}finally{back();if(rt){rt.viewport.set(0,0,rt.width,rt.height);rt.scissor.set(0,0,rt.width,rt.height);rt.scissorTest=false;renderer.setRenderTarget(null);}}
+  wipe();wipe=null;stillChanged();draw();const gl=renderer.getContext();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));/* waits for the card */
+ }catch(e){console.warn('warm',e);if(wipe)wipe();}
+}
+/* from the start button to the first frame: the match is built, its people, clothes and markers arrive, everything is drawn once */
+let going=0;
+async function begin(){
+ const me=++going,b=$('mload'),h=b.querySelector('.lb-h');G.state='load';$('result').hidden=true;h.textContent='準備比賽';$('mlbar').style.width='5%';b.hidden=false;hideLobby();
+ await nap(30);await quiet(7000,k=>{$('mlbar').style.width=(8+k*50).toFixed(0)+'%';});if(me!==going)return false;$('mlbar').style.width='70%';await nap(30);
+ await warm();b.hidden=true;h.textContent='載入地圖';
+ {const id=G.map;setTimeout(()=>{if(G.map===id&&__W.map===id)park(otherMaps(),placeOf(id),()=>__W.map===id);},2500);}/* what the other fields hold on the graphics card can go */
+ return me===going;
+}
 /* the field for this match: built on first use (behind a loading note), then switched to */
 export async function useMap(id){
  if(!MAPS[id])id='arena';
  if(!hasMap(id)){const b=$('mload');b.hidden=false;try{await loadMap(id,(g,t)=>{$('mlbar').style.width=(100*g/t).toFixed(0)+'%';});}catch(e){console.warn('map',e);toast('地圖載入失敗，先用室內漆彈館');id='arena';}b.hidden=true;if(!hasMap(id))id='arena';}
- if(G.map!==id||__W.map!==id){setMap(id);G.map=id;navReset();mapChanged();brainMap(id);renderer.shadowMap.needsUpdate=true;}
+ if(G.map!==id||__W.map!==id){const g=placeOf(id);if(g){const b=$('mload');b.hidden=false;await unpark(g,renderer).catch(e=>console.warn('unpark',e));b.hidden=true;}setMap(id);G.map=id;navReset();mapChanged();brainMap(id);renderer.shadowMap.needsUpdate=true;}
  return id;
 }
 /* which field a mode is played on: the tutorial and the training range stay indoors, a story mission brings its own */
 const mapFor=()=>{if(G.mode==='tut')return 'arena';if(G.story)return MAPS[G.story.map]?G.story.map:'arena';const L=mapsFor(G.mode);return L.includes(G.mapPick)?G.mapPick:G.mapPick==='rnd'?L[Math.floor(Math.random()*L.length)]:G.mode==='snow'?'snow':'arena';};
-function start(){audioOn();const id=mapFor(),x=G.mode==='snow'&&!XM.ready;if(hasMap(id)&&!x){useMap(id);startNow();}else (x?xmasWait():Promise.resolve()).then(()=>useMap(id)).then(startNow);}
+function start(){audioOn();lock();/* while the click still counts */const id=mapFor(),x=G.mode==='snow'&&!XM.ready;if(hasMap(id)&&!x){useMap(id);startNow();}else (x?xmasWait():Promise.resolve()).then(()=>useMap(id)).then(startNow);}
 /* the season's trees, presents and snowman, at most a few seconds (what is missing then is made in code) */
 const xmasWait=()=>{const b=$('mload');if(!XM.ready)b.hidden=false;return Promise.race([loadXmas(),new Promise(r=>setTimeout(r,8000))]).then(()=>{b.hidden=true;});};
 function startNow(){dressXmas(G.mode==='snow'&&G.map==='arena');G.friendly=false;G.lineup=null;try{const v=__W.video;if(v){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});}}catch(e){}
  G.gear=gear();if(G.story&&G.story.gun){const q=GUNS.find(x=>x.id===G.story.gun);G.gear={...G.gear,gun:q};G.story.lent=1;loadModel(q.model).then(()=>{if(G.story&&G.gear.gun===q){G.player.arms.setGun(q.model,q.gripL);G.player.arms.setLook('none','none');}});}
- startMatch();uiPlay();}
+ startMatch();begin().then(ok=>{if(ok)uiPlay();});}
 /* into the match: lobby and menus away, HUD on */
 /* every button in the menus clicks */
 addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(!b||b.disabled||G.state==='play')return;audioOn();sfx.ui(b.id==='play'||b.id==='again'?'go':b.id==='dlyGo'?'coin':'tap');});
-function uiPlay(){audioOn();surface(G.mode==='snow'||G.map==='snow'?'snow':G.map==='arena'?'arena':'forest');ambience(G.map);for(const id of ['result','daily','net','shop','story','pick','settings'])if($(id))$(id).hidden=true;hideLobby();hidePause();if(cam.view&&cam.view.enabled){cam.clearViewOffset();cam.updateProjectionMatrix();}$('hud').hidden=false;G.state='play';lock();}
+function uiPlay(){audioOn();surface(G.mode==='snow'||G.map==='snow'?'snow':G.map==='arena'?'arena':'forest');ambience(G.map);for(const id of ['result','daily','net','shop','story','pick','settings'])if($(id))$(id).hidden=true;hideLobby();hidePause();if(cam.view&&cam.view.enabled){cam.clearViewOffset();cam.updateProjectionMatrix();}$('hud').hidden=false;G.state='play';if(!mouse.locked)lock();}
 /* hosting a room: everyone's gear loaded, the match built, friends put in bots' places, then they get the roster */
-async function startNet(){if(!(await hostPrepare()))return;G.story=null;if(G.mode==='snow')await xmasWait();await useMap(mapFor());G.winAt=null;G.gear=gear();dressXmas(G.mode==='snow'&&G.map==='arena');startMatch();hostStarted();uiPlay();}
+async function startNet(){if(!(await hostPrepare()))return;G.story=null;if(G.mode==='snow')await xmasWait();await useMap(mapFor());G.winAt=null;G.gear=gear();dressXmas(G.mode==='snow'&&G.map==='arena');startMatch();hostStarted();if(await begin())uiPlay();}
 function pause(){if(G.state!=='play')return;G.state='pause';showPause();}
 function resume(){hidePause();G.state='play';lock();}
-function toLobby(){try{document.exitPointerLock();}catch(e){}cineOff();missionOff();if(G.story&&G.story.lent)setTimeout(applyGear,0);watchStop();ambience(null);if(G.net)matchDone();leaveTutorial();clearField();showLobby();$('tutNew').hidden=!!SAVE.tut;}
+function toLobby(){going++;$('mload').hidden=true;try{document.exitPointerLock();}catch(e){}cineOff();missionOff();if(G.story&&G.story.lent)setTimeout(applyGear,0);watchStop();ambience(null);if(G.net)matchDone();leaveTutorial();clearField();showLobby();$('tutNew').hidden=!!SAVE.tut;}
 /* the shop's choices: stats into the game; the marker model into your hands and the lobby soldier's (loaded on first use) */
 function applyGear(){const g=gear();G.gear=g;sendLoad();setShowArmor(g.arm.model);
  loadModel(g.gun.model).then(()=>{if(gear().gun.id!==g.gun.id)return;if(G.player&&G.player.arms){G.player.arms.setGun(g.gun.model,g.gun.gripL);G.player.arms.setLook(g.skin,g.charm);}setShowGun(g.gun);setShowLook(g.skin,g.charm);}).catch(e=>console.warn('gun',e));
  setShowFit(g.fit);if(G.player&&G.player.arms)G.player.arms.setOutfit(g.fit,G.player.team||0);}
+/* the graphics card started over (sleep, too little memory, a driver update): everything on it is gone, so the page starts over too */
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();let t=0;try{t=+sessionStorage.getItem('ps2_gl')||0;sessionStorage.setItem('ps2_gl',Date.now());}catch(x){}
+ if(G.state!=='play'&&Date.now()-t>60000){location.reload();return;}G.state='pause';try{document.exitPointerLock();}catch(x){}
+ const b=$('err');b.hidden=false;b.textContent='顯示卡重新啟動了，畫面要重新載入（進度都有存）。';const k=document.createElement('button');k.textContent='重新載入';k.style.cssText='margin-left:12px;padding:6px 14px;font:inherit;font-weight:800;border:0;border-radius:6px;background:#f2b705;color:#111;cursor:pointer';k.onclick=()=>location.reload();b.appendChild(k);});
 canvas.addEventListener('mousedown',()=>{if(G.state==='play'&&!mouse.locked&&!mouse.noLock)lock();});
 
-/* dynamic resolution: keep ~55+ fps by trading sharpness, never above the quality's limit */
-let fAcc=0,fN=0,fBad=0;
-/* computers never go below 75% of the screen's own sharpness (1.5x on a Retina Mac); only a few phones may go lower.
-   Lower it only when the frame rate stays under 42 for two 3-second windows in a row; raise it again above 56 */
-const PRMIN=mobile?.75:Math.min(PRMAX,Math.max(1,(devicePixelRatio||1)*.75));
-function adapt(dt){if(G.state!=='play'||dt<=0)return;if(dt>.2){fAcc=0;fN=0;return;}fAcc+=dt;fN++;if(fAcc<3)return;const fps=fN/fAcc;fAcc=0;fN=0;
- let np=PR;if(fps<42){fBad++;if(fBad>=2){np=Math.max(PRMIN,PR-.25);fBad=0;}}else{fBad=0;if(fps>56&&PR<PRMAX)np=Math.min(PRMAX,PR+.25);}
- if(np!==PR){PR=np;resize();}}
+/* dynamic resolution: smooth comes first, sharp second. Every 0.8 s the middle frame time of that stretch is looked at (a single
+   hitch does not count): under ~52 a second in two stretches running, the picture gets as much coarser as it takes, at once;
+   after a good while at full speed it tries one step sharper, and a step that did not hold is not tried again for a minute */
+const PRMIN=Math.min(PRMAX,mobile?.7:1),FT=[];let fBad=0,fGood=0,failPR=9,failT=0,prSave=0;
+function setPR(np){np=Math.round(Math.max(PRMIN,Math.min(PRMAX,np))*20)/20;if(np===PR)return;PR=np;resize();clearTimeout(prSave);prSave=setTimeout(()=>{try{localStorage.setItem('ps2_pr_'+qname,PR);}catch(e){}},4000);}
+function adapt(dt,now){if(G.state!=='play'&&G.state!=='lobby'||dt<=0||dt>.25||document.hidden){FT.length=0;return;}FT.push(dt);let t=0;for(const x of FT)t+=x;if(t<.8||FT.length<8)return;
+ const m=FT.sort((a,b)=>a-b)[FT.length>>1];FT.length=0;
+ if(m>.0192){fGood=0;if(++fBad>=2){fBad=0;if(PR>PRMIN){failPR=PR;failT=now;setPR(PR*Math.max(.72,Math.min(.93,Math.sqrt(.0155/m))));}}}
+ else{fBad=0;if(m<.0175&&++fGood>=10){fGood=0;const np=PR+.15;if(PR<PRMAX&&(np<failPR-.01||now-failT>60000))setPR(np);}}}
 /* snow thrown up by running feet and by a slide, near you only */
 {const p=new THREE.Vector3(),u=new THREE.Vector3(0,1,0);SN.kick=(x,z,k)=>{p.set(x,SN.deep,z);if(p.distanceTo(cam.position)<15)PAINT.burst(p,u,0xf3f8ff,k===2?4:5,k===2?2.3:1.35);};}
 let last=performance.now();
 function frame(now){
  const raw=(now-last)/1000,dt=Math.max(0,Math.min(.05,raw));last=now;
  try{if(G.state==='lobby')lobbyStep(dt,cam);else if(G.state==='cine')cineStep(dt,cam);else step(dt);if(SN.on&&G.state!=='lobby'){cam.updateMatrixWorld();snowTick(dt,cam,G.fighters||[]);}}catch(e){showErr(e);G.state='error';}
- draw();
- adapt(raw);
+ adapt(raw,now);/* before drawing: a new size empties the picture */
+ if(G.state!=='load')draw();
  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-function draw(){if(composer)composer.render();else renderer.render(scene,cam);}
+function draw(){if(post)post.draw(scene,cam);else renderer.render(scene,cam);}window.__post=post;
 window.__mods={PAINT,INPUT,WORLD,THREE,setFpTilt,ASSETS:{loadModel},META:{SAVE,GUNS}};window.__render=draw;window.__G=G;window.__scene=scene;window.__cam=cam;window.__renderer=renderer;

@@ -6,6 +6,7 @@ import {burst} from './paint.js';
 import {HX,HZ} from './layout.js';
 import {sfx} from './sound.js';
 import {A,lodObject,modelBounds} from './assets.js';
+import {moving} from './gfx.js';
 
 export const SNOW_COL=[0xffc2d6,0xc2ecff];/* snowballs with a touch of the thrower's side */
 const THAW=2,REACH=1.8;
@@ -30,10 +31,12 @@ function make(team){
  g.userData.fill=fill;g.userData.team=team;return g;
 }
 const UP=new THREE.Vector3(0,1,0),_v=new THREE.Vector3();
+const man=f=>{let g=men.get(f);if(g&&(g.userData.team!==f.team||A.xm_snowman&&!g.userData.model)){G.scene.remove(g);g=null;}if(!g){g=make(f.team);g.userData.model=!!A.xm_snowman;men.set(f,g);G.scene.add(moving(g));g.visible=false;}return g;};
+/* one snowman of each side stands ready (unseen) before the match */
+export function readySnow(L){for(const t of [0,1]){const f=L.find(q=>q.team===t);if(f)man(f);}}
 /* f turns into a snowman where it stands */
 export function freeze(f){f.frozen=true;f.thaw=0;f.tz=(f.tz||0)+1;/* every time takes a little longer to thaw */f.fz=0;f.vx=f.vz=0;
- let g=men.get(f);if(g&&(g.userData.team!==f.team||A.xm_snowman&&!g.userData.model)){G.scene.remove(g);g=null;}
- if(!g){g=make(f.team);g.userData.model=!!A.xm_snowman;men.set(f,g);G.scene.add(g);}
+ const g=man(f);
  g.position.set(f.x,0,f.z);g.rotation.y=(f.yaw||0)+Math.PI;g.visible=true;g.scale.setScalar(.01);
  _v.set(f.x,1,f.z);for(let i=0;i<3;i++)burst(_v,UP,0xeef6ff,12,3.4);sfx.freeze&&sfx.freeze({x:f.x,y:1,z:f.z});}
 /* free again, on the same spot */

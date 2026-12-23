@@ -6,12 +6,10 @@ import {OBS} from './layout.js';
 import {makeSnow,useSnow} from './snowground.js';
 import {SN} from './snowfeet.js';
 import {A,loadModel,modelBounds} from './assets.js';
+import {turned} from './gfx.js';
 
 /* the season's models: tree, present, snowman (what is missing is made in code) */
 let LX=null;export const XM={ready:false},loadXmas=()=>LX=LX||Promise.all(['xm_tree','xm_tree2','xm_gift2','xm_snowman','xm_chest'].map(n=>loadModel(n).catch(()=>{}))).then(()=>{XM.ready=true;});
-/* the normals of the models are baked in object space, so for instanced copies they are turned along with each copy */
-const TM=new Map();function turned(m){if(TM.has(m))return TM.get(m);const q=m.clone(),pr=m.onBeforeCompile,k=m.customProgramCacheKey();q.onBeforeCompile=(s,r)=>{pr&&pr.call(m,s,r);s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying mat3 vTurn;').replace('#include <begin_vertex>','#include <begin_vertex>\n {mat3 im=mat3(instanceMatrix);vTurn=mat3(normalize(im[0]),normalize(im[1]),normalize(im[2]));}');
- s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying mat3 vTurn;').replace('#include <normal_fragment_maps>',THREE.ShaderChunk.normal_fragment_maps.replace('normal = normalize( normalMatrix * normal );','normal = normalize( normalMatrix * ( vTurn * normal ) );'));};q.customProgramCacheKey=()=>'turned'+k;TM.set(m,q);return q;}
 /* many copies of one level of a model, each standing on the ground: list of [x, z, height, turn] */
 function standing(name,lv,list,mat){const ch=A[name].scene.children,m=ch[Math.min(lv,ch.length-1)],mt=turned(mat||m.material),b=modelBounds(name),o=new THREE.Object3D(),q=new THREE.Matrix4(),im=new THREE.InstancedMesh(m.geometry,mt,list.length);m.updateMatrix();q.makeTranslation(-(b.min.x+b.max.x)/2,-b.min.y,-(b.min.z+b.max.z)/2).multiply(m.matrix);
  list.forEach(([x,z,h,a],i)=>{o.position.set(x,0,z);o.rotation.set(0,a,0);o.scale.setScalar(h/b.size.y);o.updateMatrix();im.setMatrixAt(i,o.matrix.multiply(q));});im.frustumCulled=false;im.receiveShadow=true;im.castShadow=false;return im;}

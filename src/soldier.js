@@ -5,10 +5,11 @@
 import {wear,outfitOf,hatOnly,coolGLSL} from './outfit.js';
 import {SN} from './snowfeet.js';
 import * as THREE from 'three';
-import {DecalGeometry} from 'three/addons/geometries/DecalGeometry.js';
-import {A,onHD,loadModel} from './assets.js';
-import {dressMesh,skinOf,makeCharm,swingCharm} from './cosmetics.js';
+import {ray,cut,posed,HIT} from './rays.js';
+import {A,onHD,loadModel,lightOf,inHands} from './assets.js';
+import {dressMesh,skinOf,makeCharm,swingCharm,skinAvg} from './cosmetics.js';
 import {RL,launchT,ballsOut,lidAt,rlSmooth,podCount,fillAt} from './reload.js';
+import {shadowOnly,ball,dropCaster,single} from './gfx.js';
 /* the two sides' colours on the field: vests, and a rim of light round everyone */
 const TEAM_LIN=[new THREE.Color(0xff1f6e),new THREE.Color(0x159cff)];
 const rimGLSL='totalEmissiveRadiance+=uTeam*pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),2.6)*uRim;';
@@ -49,6 +50,8 @@ function soldGeo(){
  g.setAttribute('skinIndex',new THREE.BufferAttribute(j,4));
  g.setAttribute('skinWeight',new THREE.BufferAttribute(w,4));
  g.setIndex(new THREE.BufferAttribute(new Uint16Array(ix),1));
+ /* the same corners joined into fewer triangles: [whole, 6000, 3000, 1500 (its shadow only)] */
+ g.userData.lod=[g];for(const b of SOLD.lod||[]){const q=new THREE.BufferGeometry();for(const k in g.attributes)q.setAttribute(k,g.attributes[k]);q.setIndex(new THREE.BufferAttribute(new Uint16Array(b64buf(b)),1));g.userData.lod.push(q);}
  _sg=g;return g;
 }
 
@@ -485,16 +488,22 @@ function armorGeo(S,model,lv){
   if(wa+wsh>0){const rest=Math.max(0,1-wa-wsh),k1=swt[i*4]+swt[i*4+1];swt[i*4]*=rest/k1;swt[i*4+1]*=rest/k1;
    si[i*4+2]=Z.sh[side];swt[i*4+2]=wsh;si[i*4+3]=S.bones.length+side;swt[i*4+3]=wa;}}/* the pad's own hinge (padSetup) */
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));if(N)g.setAttribute('normal',new THREE.BufferAttribute(nor,3));
- if(src.attributes.uv)g.setAttribute('uv',src.attributes.uv);g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));g.setAttribute('skinWeight',new THREE.BufferAttribute(swt,4));
+ if(src.attributes.uv)g.setAttribute('uv',src.attributes.uv);if(src.attributes.color)g.setAttribute('color',src.attributes.color);g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));g.setAttribute('skinWeight',new THREE.BufferAttribute(swt,4));
  g.setIndex(src.index);g.computeBoundingSphere();_armorGeo.set(key,g);return g;
 }
 /* the armour's material: its baked normals are in the model's own space, so the shader turns them by the fit and by each
    vertex's skinning before lighting (three's object-space normal maps ignore skinning) */
 const _armorMat=new Map();
-function armorMat(model,team=-1,fit0=null,as=''){
- const key=(as||model)+':'+team,own=model.startsWith('of_');let m=_armorMat.get(key);if(m)return m;/* own: an outfit keeps its own colours (ice blue for the blue side) */
- let src=null;A[model].scene.traverse(o=>{if(o.isMesh&&!src)src=o.material;});
- m=src.clone();const fit={value:fit0||_armorFit.get(model)||new THREE.Matrix3()};
+function armorMat(model,team=-1,fit0=null,as='',lv=0){
+ const ch=A[model].scene.children,own=model.startsWith('of_');let src=null;ch[Math.min(lv,ch.length-1)].traverse(o=>{if(o.isMesh&&!src)src=o.material;});
+ const key=(as||model)+':'+team+':'+src.uuid;let m=_armorMat.get(key);if(m)return m;/* own: an outfit keeps its own colours (ice blue for the blue side) */
+ m=src.clone();
+ if(!src.normalMap){/* the far version: its colours are in its corners */
+  m.onBeforeCompile=sh=>{if(own){sh.uniforms.uCool={value:team===1?1:0};sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uCool;').replace('#include <color_fragment>','#include <color_fragment>\n'+coolGLSL);}
+   else if(team>=0){sh.uniforms.uTeam={value:TEAM_LIN[team]};sh.uniforms.uRim={value:.36};sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uTeam;uniform float uRim;')
+    .replace('#include <color_fragment>','#include <color_fragment>\n{float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,uTeam*min(1.4,l*3.2+.06),.82);}').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n'+rimGLSL);}};
+  m.customProgramCacheKey=()=>'armorFar'+(own?'O':team>=0?'T':'');_armorMat.set(key,m);return m;}
+const fit={value:fit0||_armorFit.get(model)||new THREE.Matrix3()};
  m.onBeforeCompile=sh=>{fit.value=fit0||_armorFit.get(model)||fit.value;sh.uniforms.uFit=fit;
   if(own){sh.uniforms.uCool={value:team===1?1:0};sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uCool;').replace('#include <map_fragment>','#include <map_fragment>\n'+coolGLSL);}
   else if(team>=0){sh.uniforms.uTeam={value:TEAM_LIN[team]};sh.uniforms.uRim={value:.36};
@@ -507,7 +516,7 @@ function armorMat(model,team=-1,fit0=null,as=''){
    .replace('#include <normal_fragment_maps>',THREE.ShaderChunk.normal_fragment_maps.replace('normal = normalize( normalMatrix * normal );','normal = normalize( normalMatrix * ( mat3( vSk0, vSk1, vSk2 ) * ( uFit * normal ) ) );'));};
  m.customProgramCacheKey=()=>'armorSkin'+(own?'O':team>=0?'T':'');
  /* the sharper baked normals arrive later (high quality) */
- onHD(model+':osn',t=>{m.normalMap=t;m.needsUpdate=true;});
+ onHD(model+(lv>0&&!own?'_l':'')+':osn',t=>{m.normalMap=t;m.needsUpdate=true;});
  _armorMat.set(key,m);return m;
 }
 class Soldier{
@@ -522,7 +531,7 @@ class Soldier{
   this.B={};BN.forEach(n=>{this.B[n]=this.bones[NAME2K[n]];});
   const inv=JN.map((n,k)=>new THREE.Matrix4().fromArray(SOLD.ibm,k*16));
   this.skel=new THREE.Skeleton(this.bones,inv);
-  this.mesh=new THREE.SkinnedMesh(soldGeo(),mat);
+  this.fullG=soldGeo();this.mesh=new THREE.SkinnedMesh(this.fullG,mat);
   this.mesh.frustumCulled=false;this.mesh.castShadow=true;this.mesh.receiveShadow=true;
   root.add(this.mesh);
   this.holder=new THREE.Group();this.holder.add(root);
@@ -574,7 +583,8 @@ class Soldier{
   {const c=Math.cos(-this.faceAngle),s=Math.sin(-this.faceAngle),ch=this._chest;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,z0=1e9,z1=-1e9;
    for(let i=0;i<ch.length;i+=3){const x=c*ch[i]+s*ch[i+2],z=-s*ch[i]+c*ch[i+2],y=ch[i+1];x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);z0=Math.min(z0,z);z1=Math.max(z1,z);}
    this.torso={x:(x0+x1)/2,w:x1-x0,y0,y1,z:(z0+z1)/2,d:z1-z0};this._chest=null;
-   this.spineInv=B.Spine2.matrixWorld.clone().invert();this.meshInv0=this.mesh.matrixWorld.clone().invert();}
+   this.spineInv=B.Spine2.matrixWorld.clone().invert();this.meshInv0=this.mesh.matrixWorld.clone().invert();
+   ball(this.mesh,new THREE.Vector3(0,this.gy0+this.hu*.5,0),this.hu*1.14);this.ballS=this.mesh.boundingSphere;this.mesh.frustumCulled=false;}
   /* bind frames of the arm bones for ik2Arm: bone axis + 'elbow sticks out backwards' axis */
   this.armBind={};
   ['Left','Right'].forEach(sd=>{const fr=(b,ch)=>{const p0=b.getWorldPosition(new THREE.Vector3()),p1=ch.getWorldPosition(new THREE.Vector3()),d=p1.sub(p0).normalize();
@@ -638,10 +648,10 @@ class Soldier{
  setArmor(model,detail='lod'){
   if(this.armor){this.armor.parent&&this.armor.parent.remove(this.armor);this.armor=null;}
   this.armorModel=model;if(!model||!A[model])return;
-  const mat=armorMat(model,this.team==null?-1:this.team),mesh=this.mesh;
-  const mk=lv=>{const m=new THREE.SkinnedMesh(armorGeo(this,model,lv),mat);m.position.copy(mesh.position);m.quaternion.copy(mesh.quaternion);m.scale.copy(mesh.scale);
-   m.bind((ARMOR_FIT[model]||{}).pads?this.padSetup():this.skel,mesh.bindMatrix);m.frustumCulled=false;m.castShadow=true;m.receiveShadow=true;m.userData.armor=model;return m;};
-  let o;if(detail==='hi')o=mk(0);else{o=new THREE.LOD();o.addLevel(mk(0),0);o.addLevel(mk(1),2.5);o.addLevel(mk(2),8);}
+  const mesh=this.mesh,far=this.field;
+  const mk=lv=>{const m=new THREE.SkinnedMesh(armorGeo(this,model,lv),armorMat(model,this.team==null?-1:this.team,null,'',lv));m.position.copy(mesh.position);m.quaternion.copy(mesh.quaternion);m.scale.copy(mesh.scale);
+   m.bind((ARMOR_FIT[model]||{}).pads?this.padSetup():this.skel,mesh.bindMatrix);m.frustumCulled=false;m.castShadow=!far;m.receiveShadow=true;m.userData.armor=model;if(far&&this.ballS){m.boundingSphere=m.userData.bs=this.ballS;m.frustumCulled=true;}return m;};
+  let o;if(detail==='hi')o=mk(0);else{o=new THREE.LOD();o.addLevel(mk(0),0);o.addLevel(mk(1),2.2);o.addLevel(mk(2),12);}
   o.userData.armor=model;mesh.parent.add(o);this.armor=o;
  }
  toe(j){return this.bones[NAME2K[(j?'Right':'Left')+'ToeBase']];}
@@ -651,10 +661,10 @@ class Soldier{
   const ch=A[name].scene.children,node=ch[Math.min(lv,ch.length-1)],src=node.geometry;node.updateMatrix();const W=new THREE.Matrix4().multiplyMatrices(at,node.matrix),G=new THREE.Matrix4().multiplyMatrices(this.meshInv0,W),flip=G.determinant()<0;
   const P=src.attributes.position,n=P.count,pos=new Float32Array(n*3),nor=new Float32Array(n*3),si=new Uint16Array(n*4),sw=new Float32Array(n*4),v=new THREE.Vector3(),nm=new THREE.Matrix3().getNormalMatrix(G),a=NAME2K[bones[0]],b=NAME2K[bones[1]],N=src.attributes.normal;
   for(let i=0;i<n;i++){v.fromBufferAttribute(P,i);const y=v.clone().applyMatrix4(W).y;v.applyMatrix4(G);pos.set([v.x,v.y,v.z],i*3);v.fromBufferAttribute(N,i).applyMatrix3(nm).normalize();nor.set([v.x,v.y,v.z],i*3);const t=THREE.MathUtils.smoothstep(y,lo,hi);si[i*4]=a;si[i*4+1]=b;sw[i*4]=1-t;sw[i*4+1]=t;}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nor,3));g.setAttribute('uv',src.attributes.uv);g.setAttribute('skinIndex',new THREE.BufferAttribute(si,4));g.setAttribute('skinWeight',new THREE.BufferAttribute(sw,4));
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nor,3));if(src.attributes.uv)g.setAttribute('uv',src.attributes.uv);if(src.attributes.color)g.setAttribute('color',src.attributes.color);g.setAttribute('skinIndex',new THREE.BufferAttribute(si,4));g.setAttribute('skinWeight',new THREE.BufferAttribute(sw,4));
   if(flip){const I=src.index.array.slice();for(let i=0;i<I.length;i+=3){const q=I[i];I[i]=I[i+1];I[i+1]=q;}g.setIndex(new THREE.BufferAttribute(I,1));}else g.setIndex(src.index);
-  const key=name+(flip?'R':'L')+':'+(cool?1:0);if(!_armorMat.has(key)){const e=new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().extractRotation(G));if(flip){const q=new THREE.Matrix4().multiplyMatrices(G,new THREE.Matrix4().makeScale(-1,1,1));e.setFromMatrix4(new THREE.Matrix4().extractRotation(q)).multiply(new THREE.Matrix3().set(-1,0,0,0,1,0,0,0,1));}_armorFit.set(name+(flip?'R':'L'),e);_armorMat.set(key,armorMat(name,cool?1:0,e,name+(flip?'R':'L')));}
-  const m=new THREE.SkinnedMesh(g,_armorMat.get(key)),mesh=this.mesh;m.position.copy(mesh.position);m.quaternion.copy(mesh.quaternion);m.scale.copy(mesh.scale);m.bind(this.skel,mesh.bindMatrix);m.frustumCulled=false;m.castShadow=m.receiveShadow=true;m.userData.outfit=1;return m;}
+  const key=name+(flip?'R':'L')+':'+(cool?1:0)+(src.attributes.uv?'':'f');if(!_armorMat.has(key)){const e=new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().extractRotation(G));if(flip){const q=new THREE.Matrix4().multiplyMatrices(G,new THREE.Matrix4().makeScale(-1,1,1));e.setFromMatrix4(new THREE.Matrix4().extractRotation(q)).multiply(new THREE.Matrix3().set(-1,0,0,0,1,0,0,0,1));}_armorFit.set(name+(flip?'R':'L'),e);_armorMat.set(key,armorMat(name,cool?1:0,e,name+(flip?'R':'L'),lv));}
+  const m=new THREE.SkinnedMesh(g,_armorMat.get(key)),mesh=this.mesh;m.position.copy(mesh.position);m.quaternion.copy(mesh.quaternion);m.scale.copy(mesh.scale);m.bind(this.skel,mesh.bindMatrix);m.frustumCulled=false;m.castShadow=!this.field;m.receiveShadow=true;m.userData.outfit=1;if(this.field&&this.ballS){m.boundingSphere=this.ballS;m.frustumCulled=true;}return m;}
  /* shoulder pads hang from a hinge at each shoulder joint: it swings with part of the upper arm's lift but none of its
     twist, so a raised arm lifts the pad a little instead of turning it into a flap beside the arm */
  padSetup(){
@@ -1401,7 +1411,7 @@ export async function initSoldierTex(aniso){
    const c=v*s,xx=c*(1-Math.abs(h%2-1)),m=v-c,k=h|0;let R,G,B;
    if(k===0){R=c;G=xx;B=0;}else if(k===1){R=xx;G=c;B=0;}else if(k===2){R=0;G=c;B=xx;}else if(k===3){R=0;G=xx;B=c;}else if(k===4){R=xx;G=0;B=c;}else{R=c;G=0;B=xx;}
    o[i]=r+((R+m)*255-r)*w;o[i+1]=g+((G+m)*255-g)*w;o[i+2]=b+((B+m)*255-b)*w;}
-  ctx.putImageData(img,0,0);const t=new THREE.CanvasTexture(cv);t.flipY=false;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=aniso;TEX.team[ti]=t;});
+  ctx.putImageData(img,0,0);const t=new THREE.CanvasTexture(cv);t.flipY=false;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=aniso;TEX.team[ti]=single(t);});
 }
 function soldierMat(team,rim){const m=new THREE.MeshStandardMaterial({map:TEX.team[team?1:0],normalMap:TEX.nrm,roughnessMap:TEX.mr,metalnessMap:TEX.mr,roughness:1,metalness:1,side:THREE.DoubleSide,envMapIntensity:.6});
  if(rim){m.onBeforeCompile=sh=>{sh.uniforms.uTeam={value:TEAM_LIN[team?1:0]};sh.uniforms.uRim={value:.38};sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uTeam;uniform float uRim;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n'+rimGLSL);};m.customProgramCacheKey=()=>'suitT';}
@@ -1426,10 +1436,10 @@ export const muzzleOf=model=>MUZZLES[model]||MUZZLE;
 /* the other markers (mk_rapid, mk_tact, mk_heavy) were fitted into mk_std's own frame when they were made (same pistol grip and trigger),
    so any of them can sit in the same holder */
 function gunInner(detail,model){
- const ch=A[model].scene.children;let inner;
- if(detail==='hi'||detail==='show')inner=ch[0].clone(true);
- else{inner=new THREE.LOD();inner.addLevel(ch[1].clone(true),0);inner.addLevel(ch[2].clone(true),6);}
- inner.traverse(o=>{if(o.isMesh){o.castShadow=detail!=='hi';o.receiveShadow=true;}});
+ let inner;
+ if(detail==='hi'||detail==='show')inner=A[model].scene.children[0].clone(true);
+ else{const [near,far]=lightOf(model)||lightOf('mk_std'),f=far.clone(true),d=far.clone(true);inner=new THREE.LOD();inner.addLevel(near.clone(true),0);inner.addLevel(f,12);for(const q of [f,d])q.traverse(o=>{if(o.isMesh){o.userData.isLid=true;o.userData.far=1;}});inner.add(shadowOnly(d));}/* the far one keeps its hopper shut */
+ inner.traverse(o=>{if(o.isMesh&&!o.customDepthMaterial){o.castShadow=detail==='show';o.receiveShadow=true;}});
  try{soldierLib().capLid(inner,model);}catch(e){}/* a built feed port is part of the marker from the start */
  return inner;
 }
@@ -1439,19 +1449,22 @@ function gunForSoldier(detail,model='mk_std'){
  w.userData.inner=inner;w.userData.model=model;
  return w;
 }
-function swapGun(w,detail,model){const old=w.userData.inner,inner=gunInner(detail,model);old.parent.add(inner);old.parent.remove(old);w.userData.inner=inner;w.userData.model=model;return inner;}
+function swapGun(w,detail,model){const old=w.userData.inner,inner=gunInner(detail,model);old.parent.add(inner);old.parent.remove(old);old.traverse(o=>{if(o.userData.cast)dropCaster(o);});w.userData.inner=inner;w.userData.model=model;return inner;}
 /* a finish and a charm on a marker. The first-person one has its own materials; the others share one dressed copy per finish */
 const _skinMats=new Map();
+/* far away a finish is just its average colour */
+function farSkin(m0,sk){if(sk.id==='none')return m0;const k=m0.uuid+sk.id;let m=_skinMats.get(k);if(m)return m;m=m0.clone();const a=skinAvg(sk);m.roughness=sk.r==null?.4:Math.max(.25,sk.r);m.metalness=(sk.m||0)*.5;
+ m.onBeforeCompile=sh=>{sh.uniforms.uAv={value:a};sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uAv;').replace('#include <color_fragment>','#include <color_fragment>\n{float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,uAv*mix(.5,1.35,smoothstep(0.,.42,l)),smoothstep(.004,.03,l));}');};m.customProgramCacheKey=()=>'farskin';_skinMats.set(k,m);return m;}
 const CHARM_AT={mk_std:[-.036,-.03,-.02],mk_rapid:[-.036,-.03,-.02],mk_tact:[-.038,-.03,-.04],mk_heavy:[-.038,-.03,-.04],mk_snp:[-.04,-.045,-.02]};
 export function dressGun(w,skin,charm,fp){
  const sk=skinOf(skin),g=w.children[0];
  w.userData.inner.traverse(o=>{if(!o.isMesh||o.userData.keep)return;
   if(fp){dressMesh(o,g,sk);return;}
-  const m0=o.userData.mat0||(o.userData.mat0=o.material);if(!m0.map||!m0.isMeshStandardMaterial)return;
+  const m0=o.userData.mat0||(o.userData.mat0=o.material);if(o.userData.far&&!m0.map&&m0.vertexColors){o.material=farSkin(m0,sk);return;}if(!m0.map||!m0.isMeshStandardMaterial)return;
   if(sk.id==='none'){o.material=m0;return;}
   const k=m0.uuid+sk.id;let m=_skinMats.get(k);if(!m){m=m0.clone();m.userData={};_skinMats.set(k,m);o.material=m;dressMesh(o,g,sk);}else o.material=m;});
  const id=charm&&charm!=='none'?charm:'',c=w.userData.charm;if(c&&(w.userData.charmId!==id)){c.parent&&c.parent.remove(c);w.userData.charm=null;}
- if(id){let q=w.userData.charm;if(!q){q=w.userData.charm=makeCharm(id,fp?1.05:1.5,o=>{if(fp){o.material=o.material.clone();vmDepth(o);}o.castShadow=!fp;},fp);w.userData.charmId=id;g.add(q);}
+ if(id){let q=w.userData.charm;if(!q){q=w.userData.charm=makeCharm(id,fp?1.05:1.5,o=>{if(fp){o.material=o.material.clone();vmDepth(o);}o.castShadow=false;},fp);w.userData.charmId=id;g.add(q);}
   q.position.fromArray(CHARM_AT[w.userData.model]||CHARM_AT.mk_std);}else w.userData.charmId='';
 }
 const baseState=()=>({mode:0,speed:1,crouch:false,ads:false,gun:true,dead:false,raw:false,pitch:0,yaw:0,gunS:.82,gx:0,gy:0,gz:0,wr:.07,drop:.55,lean:.2,bodyH:1.8,out:false,slide:false,floorMove:false,clear:true,fing:true});
@@ -1462,7 +1475,7 @@ const _rc=new THREE.Raycaster(),_p=new THREE.Vector3(),_q=new THREE.Vector3(),_d
 let PIX=null;
 function paintIndex(S){
  if(PIX)return PIX;
- const g=S.mesh.geometry,p=g.attributes.position.array,ix=g.index.array,sj=g.attributes.skinIndex.array,sw=g.attributes.skinWeight.array,nb=S.bones.length;
+ const g=S.fullG,p=g.attributes.position.array,ix=g.index.array,sj=g.attributes.skinIndex.array,sw=g.attributes.skinWeight.array,nb=S.bones.length;
  const by=[...Array(nb)].map(()=>[]),acc=new Float32Array(nb);
  for(let t=0;t<ix.length/3;t++){acc.fill(0);for(let j=0;j<3;j++){const v=ix[t*3+j];for(let q=0;q<4;q++)acc[sj[v*4+q]]+=sw[v*4+q];}
   let bj=0;for(let k=1;k<nb;k++)if(acc[k]>acc[bj])bj=k;by[bj].push(t);}
@@ -1471,7 +1484,7 @@ function paintIndex(S){
  const segs=[];for(let k=0;k<nb;k++)if(par[k]>=0)segs.push([par[k],k]);
  const cache=new Map();
  const region=j=>{let r=cache.get(j);if(r)return r;const set=new Set([j]);if(par[j]>=0)set.add(par[j]);for(let k=0;k<nb;k++)if(par[k]===j){set.add(k);for(let q=0;q<nb;q++)if(par[q]===k)set.add(q);}
-  r=[];for(const k of set)for(const t of by[k])r.push(t);cache.set(j,r);return r;};
+  r=[];for(const k of set)for(const t of by[k])r.push(ix[t*3],ix[t*3+1],ix[t*3+2]);r=new Uint32Array(r);cache.set(j,r);return r;};/* the corners of its triangles, three by three */
  PIX={p,ix,sj,sw,segs,region};return PIX;
 }
 const _ray=new THREE.Ray(),_ln=new THREE.Line3(),_wv=new THREE.Vector3(),_ow=new THREE.Vector3(),_dw=new THREE.Vector3(),_A=new THREE.Vector3(),_B=new THREE.Vector3(),_C=new THREE.Vector3(),_h=new THREE.Vector3(),_hit=new THREE.Vector3(),_mi=new THREE.Matrix4();
@@ -1504,33 +1517,30 @@ function vmDepth(o){vmDepthM(o.material);}
 /* ---------- a computer player's body ---------- */
 /* paint on the armour (skinned): the ray tested against its middle level as posed now, the splat cut from the posed
    triangles around the hit and carried by the bone that moves that spot most */
-const _arRay=new THREE.Raycaster(),_arM=new THREE.Matrix4(),_arE=new THREE.Euler(),_arL=new THREE.Matrix4(),_arP=new THREE.Vector3(),_arV=new THREE.Vector3();
+const _arM=new THREE.Matrix4(),_arE=new THREE.Euler(),_arL=new THREE.Matrix4(),_arP=new THREE.Vector3(),_arO=new THREE.Vector3();
 function armorPaint(AR,P,dir,mat,size,skel){
  const mesh=AR.isLOD?AR.levels[Math.min(1,AR.levels.length-1)].object:AR;if(!mesh||!mesh.isSkinnedMesh)return null;
- mesh.updateMatrixWorld(true);mesh.skeleton.update();mesh.boundingSphere=null;
- _arRay.set(_arP.copy(P).addScaledVector(dir,-.7),dir);_arRay.far=1.1;
- const hit=_arRay.intersectObject(mesh,false)[0];if(!hit||!hit.face)return null;
- const g=mesh.geometry,ix=g.index.array,nv=g.attributes.position.count,R2=size*size*1.2,wp=new Float32Array(nv*3),near=new Uint8Array(nv);
- for(let i=0;i<nv;i++){mesh.getVertexPosition(i,_arV).applyMatrix4(mesh.matrixWorld);wp[i*3]=_arV.x;wp[i*3+1]=_arV.y;wp[i*3+2]=_arV.z;if(_arV.distanceToSquared(hit.point)<R2)near[i]=1;}
- const tp=[];for(let t=0;t<ix.length;t+=3){if(!(near[ix[t]]||near[ix[t+1]]||near[ix[t+2]]))continue;for(let j=0;j<3;j++){const q=ix[t+j]*3;tp.push(wp[q],wp[q+1],wp[q+2]);}}
- if(!tp.length)return null;
- const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.Float32BufferAttribute(tp,3));tg.computeVertexNormals();const tm=new THREE.Mesh(tg);tm.updateMatrixWorld(true);
- const n=new THREE.Vector3().subVectors(_arP.copy(hit.point),_arRay.ray.origin).normalize().negate();
- _arL.lookAt(_arP.copy(hit.point).add(n),hit.point,Math.abs(n.y)>.9?_ux:_uy);_arE.setFromRotationMatrix(_arL);_arE.z=Math.random()*6.28;
- let dg;try{dg=new DecalGeometry(tm,hit.point,_arE,new THREE.Vector3(size,size,.1));}catch(e){tg.dispose();return null;}
- tg.dispose();if(!dg.attributes.position.count){dg.dispose();return null;}
- const p=dg.attributes.position,nn=dg.attributes.normal;for(let i=0;i<p.count;i++)p.setXYZ(i,p.getX(i)+nn.getX(i)*.003,p.getY(i)+nn.getY(i)*.003,p.getZ(i)+nn.getZ(i)*.003);
+ mesh.updateMatrixWorld(true);mesh.skeleton.update();
+ const g=mesh.geometry,ix=g.index.array,wp=posed(mesh).o;_arO.copy(P).addScaledVector(dir,-.7);if(!ray(wp,ix,_arO,dir,1.1,mesh.material.side===THREE.DoubleSide?0:1))return null;
+ const at=HIT.i,pt=_arO.clone().addScaledVector(dir,HIT.t),n=dir.clone().negate();
+ _arL.lookAt(_arP.copy(pt).add(n),pt,Math.abs(n.y)>.9?_ux:_uy);_arE.setFromRotationMatrix(_arL);_arE.z=Math.random()*6.28;
+ const c0=cut(wp,ix,null,pt,_arE,_arP.set(size,size,.1));if(!c0.p.length)return null;for(let i=0;i<c0.p.length;i++)c0.p[i]+=c0.n[i]*.003;
+ const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.Float32BufferAttribute(c0.p,3));dg.setAttribute('normal',new THREE.Float32BufferAttribute(c0.n,3));dg.setAttribute('uv',new THREE.Float32BufferAttribute(c0.u,2));
  /* carried by the hit vertex's main bone */
- const sw=g.attributes.skinWeight,sj=g.attributes.skinIndex,vi=hit.face.a;let bj=sj.getComponent(vi,0),bw=0;for(let c=0;c<4;c++){const w=sw.getComponent(vi,c);if(w>bw){bw=w;bj=sj.getComponent(vi,c);}}
+ const sw=g.attributes.skinWeight,sj=g.attributes.skinIndex,vi=ix[at];let bj=sj.getComponent(vi,0),bw=0;for(let c=0;c<4;c++){const w=sw.getComponent(vi,c);if(w>bw){bw=w;bj=sj.getComponent(vi,c);}}
  const bone=mesh.skeleton.bones[bj];bone.updateMatrixWorld(true);dg.applyMatrix4(_arM.copy(bone.matrixWorld).invert());
- const d=new THREE.Mesh(dg,mat);d.userData.isDecal=true;d.renderOrder=2;d.frustumCulled=false;bone.add(d);return d;
+ const d=new THREE.Mesh(dg,mat);d.userData.isDecal=true;d.renderOrder=2;d.frustumCulled=false;bone.add(d);d.updateMatrixWorld(true);return d;
 }
 export class Body{
  constructor(team,scene,H=1.8,field=false){
   const L=soldierLib();this.L=L;
   this.gun=gunForSoldier('lod');scene.add(this.gun);/* the rig places the marker in world space */
   this.S=new L.Soldier(soldierMat(team,field),()=>this.gun,H);if(field)this.S.team=team;
-  this.root=new THREE.Group();this.root.rotation.order='YXZ';
+  /* on the field: whoever is out of view is not drawn, and a light double of body and marker casts the shadow */
+  if(field){const S=this.S,m=S.mesh,q=m.geometry.userData.lod;S.field=true;m.frustumCulled=true;m.castShadow=false;
+   if(q.length>1){const d=new THREE.SkinnedMesh(q[3]||q[q.length-1],m.material);d.position.copy(m.position);d.quaternion.copy(m.quaternion);d.scale.copy(m.scale);d.bind(S.skel,m.bindMatrix);d.frustumCulled=false;d.userData.noTint=1;shadowOnly(d);d.layers.mask=m.layers.mask;m.parent.add(d);this.dbl=d;}}
+  this.root=new THREE.Group();this.root.rotation.order='YXZ';this.root.userData.body=this.gun.userData.body=this;
+  this.root.matrixWorldAutoUpdate=false;/* update() places it, bones and all */
   this.root.add(this.S.place);this.root.add(this.S.pod,this.S.pod.userData.stream);this.S.pod.userData.ballMat.color.set(team===0?0xff2a86:0x1fc4ff);
   this.st=baseState();this.st.gunS*=H/1.8;this.st.bodyH=H;this.n=Math.random()*4|0;this.acc=0;this.rel=null;this.was='';
  }
@@ -1552,9 +1562,11 @@ export class Body{
   /* level of detail: the full rig update (IK, fingers, floor contact) costs ~1 ms, so far / off-screen bodies update less often;
      in between, the marker just rides along with the body */
   _v.copy(this.root.position).sub(cam.position);const cd=_v.length();cam.getWorldDirection(_v2);
-  const behind=_v.dot(_v2)<-.3*cd,every=behind?6:cd>26?4:cd>15?3:cd>7?2:1;
-  if(cd<14&&this.gun.userData.charm)swingCharm(this.gun.userData.charm,dt);
+  /* out of the picture: farther to the side than the corner of the view, with room for an outstretched body */
+  const k9=(S.H||1.8)/1.8,ty=Math.tan((cam.fov||75)*Math.PI/360),corner=Math.atan(ty*Math.hypot(1,cam.aspect||1.8))+Math.asin(Math.min(1,1.5*k9/Math.max(cd,1.5*k9))),out=corner<3&&_v.dot(_v2)<Math.cos(corner)*cd,every=out?6:cd>26?4:cd>15?3:cd>7?2:1;
+  if(cd<14&&!out&&this.gun.userData.charm)swingCharm(this.gun.userData.charm,dt);
   S.noClr=cd>4.5;st.clear=!S.noClr;st.fing=cd<9;
+  if(S.field){const q=S.fullG.userData.lod,k=S.lk=cd<(S.lk===0?3.9:3.4)?0:cd<(S.lk<2?12.6:11.4)?1:2;if(q[k]&&S.mesh.geometry!==q[k])S.mesh.geometry=q[k];}
   this.acc+=dt;this.n++;
   const key=st.dead+'|'+st.crouch+'|'+st.slide,chg=key!==this.was;this.was=key;
   if(!chg&&this.n%every&&this.rel){_m.multiplyMatrices(this.root.matrixWorld,this.rel);_m.decompose(this.gun.position,this.gun.quaternion,this.gun.scale);this.gun.updateMatrixWorld(true);}
@@ -1565,7 +1577,7 @@ export class Body{
  }
  setVisible(v){this.root.visible=v;this.gun.visible=v;}
  /* hold another marker (the lobby soldier shows the one picked in the shop) */
- setGun(model,gripL,detail='show'){if(this.gun.userData.model===model){this.st.gripL=gripL||null;return;}swapGun(this.gun,detail,model);this.st.gripL=gripL||null;this.rel=null;if(this.look)dressGun(this.gun,...this.look,false);}
+ setGun(model,gripL,detail=this.S.field?'lod':'show'){if(this.gun.userData.model===model&&(this.gunD||'lod')===detail){this.gunD=detail;this.st.gripL=gripL||null;return;}this.gunD=detail;swapGun(this.gun,detail,model);this.st.gripL=gripL||null;this.rel=null;if(this.look)dressGun(this.gun,...this.look,false);}
  /* finish and charm (looks only) */
  setLook(skin,charm){if(!this.look&&(!skin||skin==='none')&&(!charm||charm==='none'))return;this.look=[skin,charm];dressGun(this.gun,skin,charm,false);}
  /* back in play at the start line: standing at once (the fall pose must not blend out over the first second of the new life,
@@ -1590,35 +1602,28 @@ export class Body{
   this.root.updateMatrixWorld(true);
   /* the bones whose stretch of the body is nearest the hit; each one maps the ray back to the bind pose through its own bone
      (mesh.matrixWorld * bindMatrixInverse * bone.matrixWorld * boneInverse * bindMatrix) and searches its own region */
-  const ds=[];for(const [a,b] of X.segs){S.bones[a].getWorldPosition(_p);S.bones[b].getWorldPosition(_q);_ln.set(_p,_q);const cp=_ln.closestPointToPoint(P,true,new THREE.Vector3());ds.push([cp.distanceTo(P),a,cp]);}
+  const ds=[];for(const [a,b] of X.segs){_p.setFromMatrixPosition(S.bones[a].matrixWorld);_q.setFromMatrixPosition(S.bones[b].matrixWorld);_ln.set(_p,_q);const cp=_ln.closestPointToPoint(P,true,new THREE.Vector3());ds.push([cp.distanceTo(P),a,cp]);}
   ds.sort((u,v)=>u[0]-v[0]);const cands=[];for(const e of ds){if(!cands.includes(e[1]))cands.push(e[1]);if(cands.length>=3)break;}
   let best=1e9,bt=-1,bj=-1,sw=1,d=null;
   const tryRay=(ow,dw)=>{for(const j of cands){
     _m.copy(mesh.matrixWorld).multiply(mesh.bindMatrixInverse).multiply(S.bones[j].matrixWorld).multiply(S.skel.boneInverses[j]).multiply(mesh.bindMatrix);_mi.copy(_m).invert();
-    const o=_p.copy(ow).applyMatrix4(_mi),dl=_q.copy(dw).transformDirection(_mi);_ray.set(o,dl);
-    for(const t of X.region(j)){const a=ix[t*3]*3,b=ix[t*3+1]*3,cc=ix[t*3+2]*3;
-     _A.set(pa[a],pa[a+1],pa[a+2]);_B.set(pa[b],pa[b+1],pa[b+2]);_C.set(pa[cc],pa[cc+1],pa[cc+2]);
-     if(_ray.intersectTriangle(_A,_B,_C,false,_h)){const wd=_wv.copy(_h).applyMatrix4(_m).distanceTo(ow);if(wd<best){best=wd;bt=t;bj=j;_hit.copy(_h);sw=_m.getMaxScaleOnAxis();d=dl.clone();}}}}};
+    const o=_p.copy(ow).applyMatrix4(_mi),dl=_q.copy(dw).transformDirection(_mi);
+    if(ray(pa,X.region(j),o,dl,1e9)){_h.copy(o).addScaledVector(dl,HIT.t);const wd=_wv.copy(_h).applyMatrix4(_m).distanceTo(ow);if(wd<best){best=wd;bt=HIT.i;bj=j;_hit.copy(_h);sw=_m.getMaxScaleOnAxis();d=dl.clone();}}}};
   tryRay(_ow.copy(P).addScaledVector(dir,-.7),dir);
   if(bt<0){/* the ball crossed the hit volume beside the suit: paint where it came closest, on the nearest bone's stretch */
    const cp=ds[0][2],d2=_dw.subVectors(cp,P).normalize();tryRay(_ow.copy(P).addScaledVector(d2,-.3),d2.clone());}
   if(bt<0)return null;
   const tris=X.region(bj);
-  const Pb=_hit.clone(),i0=ix[bt*3]*3,i1=ix[bt*3+1]*3,i2=ix[bt*3+2]*3;
+  const Pb=_hit.clone(),i0=tris[bt]*3,i1=tris[bt+1]*3,i2=tris[bt+2]*3;
   _A.set(pa[i0],pa[i0+1],pa[i0+2]);_B.set(pa[i1],pa[i1+1],pa[i1+2]);_C.set(pa[i2],pa[i2+1],pa[i2+2]);
   const nb=THREE.Triangle.getNormal(_A,_B,_C,new THREE.Vector3());if(nb.dot(d)>0)nb.negate();/* out of the suit, towards the shooter */
   if(!isFinite(Pb.x)||nb.lengthSq()<.5)return null;
   /* the triangles near the spot */
   const R=(size*.75)/sw,R2=R*R,near=[];
-  for(const t of tris){for(let j=0;j<3;j++){const v=ix[t*3+j]*3;const dx=pa[v]-Pb.x,dy=pa[v+1]-Pb.y,dz=pa[v+2]-Pb.z;if(dx*dx+dy*dy+dz*dz<R2){near.push(ix[t*3],ix[t*3+1],ix[t*3+2]);break;}}}
+  for(let t=0;t<tris.length;t+=3)for(let j=0;j<3;j++){const v=tris[t+j]*3,dx=pa[v]-Pb.x,dy=pa[v+1]-Pb.y,dz=pa[v+2]-Pb.z;if(dx*dx+dy*dy+dz*dz<R2){near.push(tris[t],tris[t+1],tris[t+2]);break;}}
   if(!near.length)return null;
-  const tmp=new THREE.BufferGeometry();tmp.setAttribute('position',geo.attributes.position);tmp.setAttribute('normal',geo.attributes.normal);tmp.setIndex(near);
-  const tm=new THREE.Mesh(tmp);tm.updateMatrixWorld(true);
   _lk.lookAt(_p.copy(Pb).add(nb),Pb,Math.abs(nb.y)>.9?_ux:_uy);_eu.setFromRotationMatrix(_lk);_eu.z=Math.random()*6.28;
-  let dg;try{dg=new DecalGeometry(tm,Pb,_eu,new THREE.Vector3(size/sw,size/sw,.12/sw));}catch(e){return null;}
-  tmp.setIndex(null);
-  const dp=dg.attributes.position.array,dn=dg.attributes.normal.array,du=dg.attributes.uv.array;
-  if(!dp.length){dg.dispose();return null;}
+  const nr=geo.attributes.normal,dg=cut(pa,near,(i,v)=>v.fromBufferAttribute(nr,i).normalize(),Pb,_eu,new THREE.Vector3(size/sw,size/sw,.12/sw)),dp=dg.p,dn=dg.n,du=dg.u;if(!dp.length)return null;
   /* bone weights: of the nearest suit vertex, among the few dozen nearest the spot */
   const cand=[...new Set(near)].map(v=>{const q=v*3,dx=pa[q]-Pb.x,dy=pa[q+1]-Pb.y,dz=pa[q+2]-Pb.z;return [dx*dx+dy*dy+dz*dz,v];}).sort((a,b)=>a[0]-b[0]).slice(0,48).map(a=>a[1]);
   const sj=X.sj,swt=X.sw,P2=[],N2=[],U2=[],J2=[],W2=[],lift=.004/sw;
@@ -1628,7 +1633,6 @@ export class Body{
     P2.push(x+dn[i]*lift*fl,y+dn[i+1]*lift*fl,z+dn[i+2]*lift*fl);N2.push(dn[i]*fl,dn[i+1]*fl,dn[i+2]*fl);U2.push(du[i/3*2],du[i/3*2+1]);
     let bv=cand[0],be=1e18;for(const v of cand){const q=v*3,dx=pa[q]-x,dy=pa[q+1]-y,dz=pa[q+2]-z,dd=dx*dx+dy*dy+dz*dz;if(dd<be){be=dd;bv=v;}}
     const q=bv*4;J2.push(sj[q],sj[q+1],sj[q+2],sj[q+3]);W2.push(swt[q],swt[q+1],swt[q+2],swt[q+3]);}}
-  dg.dispose();
   if(!P2.length)return null;
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(P2,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N2,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U2,2));
@@ -1650,7 +1654,7 @@ export class FPArms{
   this.gun=gunForSoldier('hi');this.gun.userData.fp=true;scene.add(this.gun);
   const mat=soldierMat(0);
   this.S=new L.Soldier(mat,()=>this.gun,1.8);
-  this.root=new THREE.Group();this.root.rotation.order='YXZ';this.root.add(this.S.place);scene.add(this.root);
+  this.root=new THREE.Group();this.root.rotation.order='YXZ';this.root.add(this.S.place);scene.add(this.root);this.root.matrixWorldAutoUpdate=false;/* placed by update() */
   this.root.add(this.S.pod,this.S.pod.userData.stream);this.S.pod.traverse(o=>{if(o.isMesh){if(o!==this.S.pod.userData.balls)o.material=o.material.clone();vmDepth(o);}});/* the paint pod of a reload, drawn like the arms */
   /* forearm / hand / finger triangles only */
   const geo=this.S.mesh.geometry,ix=geo.index.array,sj=geo.attributes.skinIndex.array,sw=geo.attributes.skinWeight.array;
@@ -1678,7 +1682,15 @@ export class FPArms{
   st.mode=0;st.speed=1;
   st.crouch=false;st.slide=false;st.dead=false;st.pitch=Math.min(.9,Math.max(-.9,p.pitch));st.yaw=0;st.floorMove=true;st.ads=true;
   st.rl=p.reload>0?Math.min(1,Math.max(0,1-p.reload/RELOAD_T)):0;st.rlFrac=p.rlFrac||0;this.pump(dt,p);const rw=st.rl>0?Math.min(1,st.rl/.14,(1-st.rl)/.12):0,rws=rw*rw*(3-2*rw);
-  ownFrame(this.root,this.gun,p.x,p.z,p.yaw+Math.PI,()=>S.update(dt,st));
+  /* the arms are posed afresh every third frame (every frame while reloading or pumping); in between arms and marker go along with
+     the camera as one piece, which looks the same and saves most of the work */
+  const K=this.keep=this.keep||{r:new THREE.Matrix4(),g:new THREE.Matrix4(),v:new THREE.Vector3(),n:0,hot:9,acc:0,k:null,gl:null};K.acc+=dt;
+  if(st.rl>0||p.pumpT!=null||K.k!==this.gun.userData.inner||K.gl!==st.gripL||window.__fpRl){K.hot=14;K.k=this.gun.userData.inner;K.gl=st.gripL;}
+  if(K.hot>0)K.hot--;else if(++K.n%3&&K.acc<.06){cam.updateMatrixWorld();
+   for(const [o,m] of [[this.root,K.r],[this.gun,K.g]]){_m.copy(m);const e=_m.elements;e[12]+=vm.x-K.v.x;e[13]+=vm.y-K.v.y;e[14]+=vm.z-K.v.z;_m.premultiply(cam.matrixWorld).decompose(o.position,o.quaternion,o.scale);o.updateMatrixWorld(true);}
+   if(this.gun.userData.charm){swingCharm(this.gun.userData.charm,dt);this.gun.userData.charm.updateMatrixWorld(true);}return;}
+  const da=Math.min(.1,K.acc);K.acc=0;
+  ownFrame(this.root,this.gun,p.x,p.z,p.yaw+Math.PI,()=>S.update(da,st));
   /* line the marker up with the view (the character's aim follows the camera pitch only part of the way), turning the whole rig
      about the marker so the hands stay on it; a touch inward and up, so it points at the crosshair */
   cam.updateMatrixWorld();_qc.setFromRotationMatrix(cam.matrixWorld).multiply(_qTilt);
@@ -1703,11 +1715,12 @@ export class FPArms{
   _v2.applyMatrix4(cam.matrixWorld);_v2.sub(_v);
   this.root.position.add(_v2);this.gun.position.add(_v2);
   this.root.updateMatrixWorld(true);this.gun.updateMatrixWorld(true);
-  if(this.gun.userData.charm)swingCharm(this.gun.userData.charm,dt);
+  _m.copy(cam.matrixWorld).invert();K.r.multiplyMatrices(_m,this.root.matrixWorld);K.g.multiplyMatrices(_m,this.gun.matrixWorld);K.v.copy(vm);
+  if(this.gun.userData.charm){swingCharm(this.gun.userData.charm,dt);this.gun.userData.charm.updateMatrixWorld(true);}
  }
  setVisible(v){this.root.visible=v;this.gun.visible=v;}
  /* the detail of the marker in hand arrives later: sharp baked normals, the dense mesh, a 4096 colour map */
- hook(model){const gm=[];this.gun.userData.inner.traverse(o=>{if(o.isMesh&&!o.userData.isLid)gm.push(o);});const cur=()=>this.gun.userData.model===model;
+ hook(model){inHands(model);const gm=[];this.gun.userData.inner.traverse(o=>{if(o.isMesh&&!o.userData.isLid)gm.push(o);});const cur=()=>this.gun.userData.model===model;
   onHD(model+':osn',t=>{if(!cur())return;for(const o of gm){o.material.normalMap=t;o.material.needsUpdate=true;}});
   onHD(model+':base',t=>{if(!cur())return;for(const o of gm){o.material.map=t;o.material.needsUpdate=true;}});
   onHD(model,hd=>{if(!cur())return;for(const o of gm){o.geometry=hd.geometry;o.position.copy(hd.position);o.quaternion.copy(hd.quaternion);o.scale.copy(hd.scale);}

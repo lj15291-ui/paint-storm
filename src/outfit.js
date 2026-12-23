@@ -3,7 +3,8 @@
    soldier (metres, 1.8 m tall, facing +z; pair = also mirrored onto the right side; w or h = its size, or s = scale with org = placed by the model's own origin); knit: a cloth pattern laid over the suit.
    Red for the red side; the blue side wears the same outfit in ice blue, so the teams stay easy to tell apart. Looks only. */
 import * as THREE from 'three';
-import {A,loadModel,fetchRetry} from './assets.js';
+import {A,loadModel,fetchRetry,track} from './assets.js';
+import {shadowOnly,dropCaster} from './gfx.js';
 
 export const OUTFITS=[{id:'none',n:'標準戰術服',rar:0,desc:'大家一開始都穿這套。'},
  {id:'santa',n:'聖誕老人',rar:3,sea:'xmas26',desc:'聖誕季限定造型：毛邊外套、聖誕帽、白鬍子面罩、毛靴，背上還有一袋禮物。紅隊穿紅的，藍隊會變成冰藍色。只改外觀。',vest:'of_vest',knit:'assets/tex/of_knit.webp',ks:2.6,hide:[.385],head:1,parts:[
@@ -17,22 +18,25 @@ const KN=new Map();
 const knitTex=url=>{if(!KN.has(url))KN.set(url,(async()=>{const b=await createImageBitmap(await (await fetchRetry(url)).blob());const t=new THREE.CanvasTexture(b);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;})());return KN.get(url);};
 /* everything an outfit needs, loaded once */
 const RD=new Map();
-export function loadOutfit(id){const o=outfitOf(id);if(!RD.has(o.id))RD.set(o.id,o.id==='none'?Promise.resolve(o):(async()=>{const L=[...(o.vest?[loadModel(o.vest)]:[]),...(o.parts||[]).map(p=>loadModel(p.m))];await Promise.all(L.map(q=>q.catch(()=>{})));if(o.knit)try{o.tex=await knitTex(o.knit);}catch(e){}return o;})());return RD.get(o.id);}
+export function loadOutfit(id){const o=outfitOf(id);if(!RD.has(o.id))RD.set(o.id,o.id==='none'?Promise.resolve(o):track((async()=>{const L=[...(o.vest?[loadModel(o.vest)]:[]),...(o.parts||[]).map(p=>loadModel(p.m))];await Promise.all(L.map(q=>q.catch(()=>{})));if(o.knit)try{o.tex=await knitTex(o.knit);}catch(e){}return o;})()));return RD.get(o.id);}
 /* red cloth to ice blue for the blue side */
 const swap='diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.bgr*vec3(1.25,1.12,1.),uCool*smoothstep(.04,.2,diffuseColor.r-max(diffuseColor.g,diffuseColor.b)));';
 const PM=new Map();
-function partMat(name,cool){const k=name+(cool?1:0);let m=PM.get(k);if(m)return m;let s=null;A[name].scene.traverse(q=>{if(q.isMesh&&!s)s=q.material;});m=s;if(cool){m=s.clone();const p=s.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{p&&p.call(m,sh,r);sh.uniforms.uCool={value:1};sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uCool;').replace('#include <map_fragment>','#include <map_fragment>\n'+swap);};m.customProgramCacheKey=()=>(s.customProgramCacheKey?s.customProgramCacheKey():'')+'cool';}
+function partMat(name,cool,far){const k=name+(cool?1:0)+(far?'f':'');let m=PM.get(k);if(m)return m;let s=null;(far||A[name].scene).traverse(q=>{if(q.isMesh&&!s)s=q.material;});m=s;
+ if(far){if(cool){m=s.clone();m.onBeforeCompile=sh=>{sh.uniforms.uCool={value:1};sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uCool;').replace('#include <color_fragment>','#include <color_fragment>\n'+swap);};m.customProgramCacheKey=()=>'partFarCool';}PM.set(k,m);return m;}
+ if(cool){m=s.clone();const p=s.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{p&&p.call(m,sh,r);sh.uniforms.uCool={value:1};sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uCool;').replace('#include <map_fragment>','#include <map_fragment>\n'+swap);};m.customProgramCacheKey=()=>(s.customProgramCacheKey?s.customProgramCacheKey():'')+'cool';}
  PM.set(k,m);return m;}
 /* one piece, ready to hang on a bone; S = the rig (its rest pose is known), side 1 left, -1 right */
 function piece(S,p,side,cool,detail){
  const src=A[p.m];if(!src)return null;const ch=src.scene.children,mat=partMat(p.m,cool),bx=new THREE.Box3(),v=new THREE.Vector3();
  {const n=ch[0];n.updateMatrix();const P=n.geometry.attributes.position;for(let i=0;i<P.count;i++)bx.expandByPoint(v.fromBufferAttribute(P,i).applyMatrix4(n.matrix));}
  const c=p.org?new THREE.Vector3():bx.getCenter(new THREE.Vector3()),z=bx.getSize(new THREE.Vector3()),k=p.s?1:(p.w?p.w/z.x:p.h/z.y),K=p.s||[k,k,k],u=S.H/1.8;
- const mk=i=>{const m=ch[Math.min(i,ch.length-1)].clone();m.material=mat;m.castShadow=true;m.receiveShadow=true;m.userData.outfit=1;const g=new THREE.Group();g.add(m);g.children[0].position.sub(c);return g;};
+ const fr=ch.find(q=>q.material&&q.material.vertexColors)||null;/* the far version: colours in its corners */
+ const mk=i=>{const q0=ch[Math.min(i,ch.length-1)],m=q0.clone();m.material=q0===fr?partMat(p.m,cool,fr):mat;m.castShadow=!S.field;m.receiveShadow=true;m.userData.outfit=1;const g=new THREE.Group();g.add(m);g.children[0].position.sub(c);return g;};
  const sd=side>0?'Left':'Right';
  if(p.skin&&S.skinPiece){const w=S.hu/1.8,at=new THREE.Matrix4().compose(new THREE.Vector3(p.p[0]*side,p.p[1],p.p[2]).multiplyScalar(w),new THREE.Quaternion().setFromEuler(new THREE.Euler(p.r[0],p.r[1]*side,p.r[2]*side)),new THREE.Vector3(k*w*side,k*w,k*w)).multiply(new THREE.Matrix4().makeTranslation(-c.x,-c.y,-c.z)),sk=i=>S.skinPiece(p.m,i,at,[sd+p.b,sd+p.skin[0]],p.skin[1]*w,p.skin[2]*w,cool);
-  let q;if(detail==='hi')q=sk(0);else{q=new THREE.LOD();q.addLevel(sk(0),0);q.addLevel(sk(1),4);}S.mesh.parent.add(q);return q;}
- let o;if(detail==='hi')o=mk(0);else{o=new THREE.LOD();o.addLevel(mk(0),0);o.addLevel(mk(1),3);o.addLevel(mk(2),9);}
+  let q;if(detail==='hi')q=sk(0);else{q=new THREE.LOD();q.addLevel(sk(0),0);q.addLevel(sk(1),3.5);if(fr)q.addLevel(sk(2),11);}S.mesh.parent.add(q);return q;}
+ let o;if(detail==='hi')o=mk(0);else{o=new THREE.LOD();o.addLevel(mk(0),0);o.addLevel(mk(1),3);o.addLevel(mk(2),11);if(S.field&&fr&&!p.pair&&p.b!=='Head'||S.field&&fr&&p.m==='of_hat')o.add(shadowOnly(mk(2)));}
  const h=new THREE.Group();h.add(o);
  const bone=S.B[p.pair?(side>0?'Left':'Right')+p.b:p.b],M0=S.restM[p.pair?(side>0?'Left':'Right')+p.b:p.b];if(!bone||!M0)return null;
  const R=M0.clone().invert();
@@ -42,7 +46,7 @@ function piece(S,p,side,cool,detail){
 /* put an outfit on a rig (null or 'none' takes it off). fp: only the pieces seen in first person */
 export function wear(S,id,{team=0,fp=false,detail='lod',armor=null}={}){
  S.outfitWant=id||'none';
- const off=()=>{for(const h of S.outfitParts||[])h.parent&&h.parent.remove(h);S.outfitParts=[];S.outfitId='none';if(S.setKnit)S.setKnit(null);};
+ const off=()=>{for(const h of S.outfitParts||[]){h.parent&&h.parent.remove(h);h.traverse(q=>{if(q.userData.cast)dropCaster(q);});}S.outfitParts=[];S.outfitId='none';if(S.setKnit)S.setKnit(null);};
  if(!id||id==='none'){off();return Promise.resolve();}
  return loadOutfit(id).then(o=>{if(S.outfitWant!==id)return;off();S.outfitId=id;const cool=team===1;
   for(const p of o.parts||[]){if(fp&&!p.fp)continue;for(const s of p.pair?[1,-1]:[1]){const h=piece(S,p,s,cool,fp?'hi':detail);if(h)S.outfitParts.push(h);}}
