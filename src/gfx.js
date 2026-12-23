@@ -45,6 +45,8 @@ const RAW={premultiplyAlpha:'none',colorSpaceConversion:'none'},BLOB=new WeakMap
 const file=async u=>{if(u instanceof Blob)return u;const r=await fetch(u);if(!r.ok)throw new Error(u);return r.blob();};
 const shut=t=>{t.onUpdate=()=>{t.onUpdate=null;const b=t.source.data;if(!b)return;const w=b.width,h=b.height;if(b.close)b.close();else if(b.getContext)b.width=b.height=1;else return;t.source.data={width:w,height:h};};return t;};
 export function single(t,url,opt){if(!t||!t.source.data)return t;if(url)SRC.set(t,[url,opt||RAW]);if(t.userData.one)return t;t.userData.one=1;return shut(t);}
+/* a sharper picture takes the place of the one a texture has: every material that uses it (also copies made for a finish) shows it at once */
+export function become(old,t){old.dispose();old.source=t.source;SRC.set(old,SRC.get(t));BLOB.delete(old);old.userData.one=1;old.userData.away=0;old.anisotropy=t.anisotropy;shut(old);old.needsUpdate=true;return old;}
 /* a second view (the shop, the season's box) is a graphics card of its own: what it shows gets pictures of its own, and is seen when they
    are there. bag: what this view holds; empty it before the next thing is shown */
 export const newBag=()=>({m:new Map(),n:0});
@@ -118,7 +120,9 @@ export function copies(geo,mat,list){const im=new THREE.InstancedMesh(geo,mat,li
 
 /* the finished picture: the field is drawn once with smooth edges into a compact picture that keeps brightness above white, the
    bright parts are blurred at half size and below (the same glow as three's bloom pass), and one last pass over the screen adds
-   the glow, the film tone curve and a grain finer than the eye sees, which keeps smooth gradients from banding.
+   the glow, the film tone curve and a grain finer than the eye sees, which keeps smooth gradients from banding. The screen itself
+   always gets its full number of points: the last pass enlarges the field to it with a sharp curve (Catmull-Rom), so the field can be
+   drawn with a few points less where the graphics card would not keep up, and still looks crisp.
    Every full-size copy that the usual chain of passes makes in between is left out: on a laptop's graphics chip those copies
    took longer than drawing the field itself. */
 export class Picture{
@@ -138,12 +142,17 @@ export class Picture{
    return mat('uniform sampler2D a;uniform vec2 d;varying vec2 u;void main(){'+f+'gl_FragColor=vec4(c,1.);}',{a:{value:null},d:{value:new THREE.Vector2()}});});
   const F=[1,.8,.6,.4,.2].map(f=>(strength*(f+(1.2-f-f)*radius)).toFixed(5));
   this.add=mat('uniform sampler2D a,b,c,d,e;varying vec2 u;void main(){gl_FragColor=vec4(texture2D(a,u).rgb*'+F[0]+'+texture2D(b,u).rgb*'+F[1]+'+texture2D(c,u).rgb*'+F[2]+'+texture2D(d,u).rgb*'+F[3]+'+texture2D(e,u).rgb*'+F[4]+',1.);}',Object.fromEntries('abcde'.split('').map((k,i)=>[k,{value:this.L[i][1].texture}])));
-  this.end=new THREE.ShaderMaterial({uniforms:{a:{value:this.rt.texture},b:{value:this.sum.texture},toneMappingExposure:{value:1}},depthTest:false,depthWrite:false,toneMapped:false,
+  this.end=new THREE.ShaderMaterial({uniforms:{a:{value:this.rt.texture},b:{value:this.sum.texture},px:{value:new THREE.Vector4(1,1,1,1)},toneMappingExposure:{value:1}},depthTest:false,depthWrite:false,toneMapped:false,
    vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
-   fragmentShader:'uniform sampler2D a,b;varying vec2 u;\n'+THREE.ShaderChunk.tonemapping_pars_fragment+'\nvoid main(){vec3 c=texture2D(a,u).rgb;c=ACESFilmicToneMapping((c.g<9e4?c:vec3(0.))+texture2D(b,u).rgb);c=mix(pow(c,vec3(.41666))*1.055-.055,c*12.92,vec3(lessThanEqual(c,vec3(.0031308))));gl_FragColor=vec4(c+(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.,1.);}'});
+   fragmentShader:'uniform sampler2D a,b;uniform vec4 px;varying vec2 u;\n'+THREE.ShaderChunk.tonemapping_pars_fragment+`
+/* very bright points are pressed together before mixing, so lamps get no dark rims; what is not a number is dark */
+vec3 s(float x,float y){vec3 c=texture2D(a,vec2(x,y)).rgb;c=c.g<9e4?c:vec3(0.);return c/(1.+max(c.r,max(c.g,c.b)));}
+void main(){vec2 q=u*px.zw-.5,i=floor(q),f=q-i,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),m=w1+w2,l=(i-.5)*px.xy,t=(i+.5+w2/m)*px.xy,h=(i+2.5)*px.xy;
+vec3 c=(s(t.x,l.y)*m.x*w0.y+s(l.x,t.y)*w0.x*m.y+s(t.x,t.y)*m.x*m.y+s(h.x,t.y)*w3.x*m.y+s(t.x,h.y)*m.x*w3.y)/(m.x*w0.y+w0.x*m.y+m.x*m.y+w3.x*m.y+m.x*w3.y);c=max(c,vec3(0.));c/=max(1e-3,1.-max(c.r,max(c.g,c.b)));
+c=ACESFilmicToneMapping(c+texture2D(b,u).rgb);`+'c=mix(pow(c,vec3(.41666))*1.055-.055,c*12.92,vec3(lessThanEqual(c,vec3(.0031308))));gl_FragColor=vec4(c+(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.,1.);}'});
   this.calls=this.tris=0;
  }
- size(w,h,pr){w=Math.floor(w*pr);h=Math.floor(h*pr);this.rt.setSize(w,h);this.bright.uniforms.p.value.set(1/w,1/h);let x=Math.max(2,Math.round(w/4)),y=Math.max(2,Math.round(h/4));this.sum.setSize(x,y);for(const [a,b] of this.L){a.setSize(x,y);b.setSize(x,y);x=Math.max(2,Math.round(x/2));y=Math.max(2,Math.round(y/2));}}
+ size(w,h,pr){w=Math.floor(w*pr);h=Math.floor(h*pr);this.rt.setSize(w,h);this.bright.uniforms.p.value.set(1/w,1/h);this.end.uniforms.px.value.set(1/w,1/h,w,h);let x=Math.max(2,Math.round(w/4)),y=Math.max(2,Math.round(h/4));this.sum.setSize(x,y);for(const [a,b] of this.L){a.setSize(x,y);b.setSize(x,y);x=Math.max(2,Math.round(x/2));y=Math.max(2,Math.round(y/2));}}
  draw(scene,cam){const r=this.r,q=this.q,gl=r.getContext(),ac=r.autoClear;
   r.setRenderTarget(this.rt);const P=r.properties.get(this.rt);P.__ignoreDepthValues=true;/* the depth is not needed afterwards */
   r.render(scene,cam);this.calls=r.info.render.calls;this.tris=r.info.render.triangles;

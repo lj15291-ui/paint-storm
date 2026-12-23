@@ -3,7 +3,7 @@
    closes, and what you won stays yours. The next season is another entry in SEASONS. */
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {SAVE,persist,addCoins,gunOf,GUNS} from './meta.js';
+import {SAVE,persist,addCoins,gunOf,GUNS,LOOKS,lookOf} from './meta.js';
 import {SKINS,CHARMS,RAR,skinOf,charmOf,makeCharm,dressMesh} from './cosmetics.js';
 import {owned} from './titles.js';
 import {OUTFITS,loadOutfit,outfitShow} from './outfit.js';
@@ -20,7 +20,7 @@ export const daysLeft=s=>Math.max(1,Math.ceil((day(s.to)-Date.now())/864e5));
 const bag=()=>SAVE.sea||(SAVE.sea={});
 export const flakes=()=>bag().n|0;
 /* everything in this season's box */
-export function pool(s){const L=[];for(const o of OUTFITS)if(o.sea===s.id)L.push({k:'outfit',id:o.id,n:'造型「'+o.n+'」',r:o.rar});for(const k of SKINS)if(k.sea===s.id)L.push({k:'skin',id:k.id,n:k.n,r:k.rar});for(const g of GUNS)if(g.sea===s.id)L.push({k:'gun',id:g.id,n:g.name,r:g.rar});for(const c of CHARMS)if(c.sea===s.id)L.push({k:'charm',id:c.id,n:c.n,r:c.rar});L.push({k:'title',id:'santa',n:'稱號「聖誕老人」',r:3});return L;}
+export function pool(s){const L=[];for(const o of OUTFITS)if(o.sea===s.id)L.push({k:'outfit',id:o.id,n:'造型「'+o.n+'」',r:o.rar});for(const k of SKINS)if(k.sea===s.id)L.push({k:'skin',id:k.id,n:k.n,r:k.rar});for(const g of GUNS)if(g.sea===s.id)L.push({k:'gun',id:g.id,n:g.name,r:g.rar});for(const l of LOOKS)if(l.sea===s.id)L.push({k:'look',id:l.id,n:gunOf(l.gun).name+'造型「'+l.n+'」',r:l.rar});for(const c of CHARMS)if(c.sea===s.id)L.push({k:'charm',id:c.id,n:c.n,r:c.rar});L.push({k:'title',id:'santa',n:'稱號「聖誕老人」',r:3});return L;}
 const has=i=>i.k==='title'?owned().includes(i.id):(SAVE.own[i.k]||[]).includes(i.id);
 /* after a match: how many snowflakes */
 export function seasonReward(r){const s=season();if(!s)return 0;let n=3+(r.win>0?3:r.win===0?1:0)+Math.min(4,Math.floor((r.stats.elims|0)/3));if(r.mode===s.mode)n=Math.ceil(n*1.5);bag().n=flakes()+n;persist();badge();return n;}
@@ -34,7 +34,7 @@ export function badge(){const s=season(),b=$('seaBtn');if(!b)return;b.hidden=!s;
 function frost(){if(!season())return;const cap=(q,c)=>{const e=document.querySelector(q);if(!e||e.querySelector(':scope>.xcap'))return;const i=document.createElement('i');i.className='xcap '+(c||'');i.style.setProperty('--cx',-(Math.random()*900|0)+'px');e.append(i);};
  for(const q of ['navShop','navStory','navNet','navLb','navTitle','navTut'])cap('#'+q);cap('#play','lg');cap('#seaBtn');cap('.sea-card','edge');cap('.sea-st','lamps');cap('#result .card','edge');const l=document.createElement('i');l.className='xcap string';$('lobby').prepend(l);}
 export function initSeason(h){H=h;$('seaBtn').onclick=openSeason;$('seaX').onclick=closeSeason;frost();$('seaOpen').onclick=openBox;$('seaCv').parentNode.onclick=()=>{if(V&&V.phase===1&&!V.pop&&V.f.readyState>=2)try{V.f.currentTime=Math.max(V.f.currentTime,LID-.35);}catch(e){}};$('seaPlay').onclick=()=>{closeSeason();H.play(season().mode);};badge();}
-const row=(s)=>pool(s).sort((a,b)=>b.r-a.r).map(i=>`<div class="si${has(i)?'':' no'}" style="--rc:${RAR[i.r].c}"><b>${i.n}</b><small>${i.k==='outfit'?'整套造型':i.k==='gun'?'漆彈槍':i.k==='skin'?'槍皮':i.k==='charm'?'吊飾':'稱號'} · ${RAR[i.r].n}${has(i)?' · 已擁有':''}</small></div>`).join('');
+const row=(s)=>pool(s).sort((a,b)=>b.r-a.r).map(i=>`<div class="si${has(i)?'':' no'}" style="--rc:${RAR[i.r].c}"><b>${i.n}</b><small>${i.k==='outfit'?'整套造型':i.k==='gun'?'漆彈槍':i.k==='look'?'整把槍造型':i.k==='skin'?'槍皮':i.k==='charm'?'吊飾':'稱號'} · ${RAR[i.r].n}${has(i)?' · 已擁有':''}</small></div>`).join('');
 function paint(){const s=season();if(!s)return;const {miss,p}=chances(s),done=!miss.length;$('seaCnt').textContent=flakes();$('seaLeft').textContent='還有 '+daysLeft(s)+' 天';$('seaList').innerHTML=row(s);
  $('seaGot').textContent=`已收集 ${pool(s).length-miss.length} / ${pool(s).length}`;
  const o=$('seaOpen');o.disabled=busy||done||flakes()<s.cost;o.innerHTML=done?'全部收集完了！':`打開寶箱 <i class="fl"></i>${s.cost}`;
@@ -66,19 +66,19 @@ function tick(V,dt){
 }
 /* what came out, floating over the box */
 async function showItem(i){
- const g=V.it;while(g.children.length)g.remove(g.children[0]);emptyBag(BAG);g.userData.r=i.r;g.rotation.y=0;V.face=i.k==='gun'||i.k==='skin'?.35:0;let o=null;
+ const g=V.it;while(g.children.length)g.remove(g.children[0]);emptyBag(BAG);g.userData.r=i.r;g.rotation.y=0;V.face=i.k==='gun'||i.k==='skin'||i.k==='look'?.35:0;let o=null;
  if(i.k==='outfit'){try{const f=await outfitShow(i.id);f.scale.setScalar(.62);f.position.y=-.78;o=new THREE.Group();o.add(f);}catch(e){}}
  else if(i.k==='charm'){o=new THREE.Group();const c=makeCharm(i.id,9.5,q=>forView(q,BAG));c.position.y=.34;c.rotation.y=Math.PI;o.add(c);}
- else if(i.k==='skin'||i.k==='gun'){const gun=gunOf(i.k==='gun'?i.id:SAVE.eq.gun);try{await loadModel(gun.model);const m=A[gun.model].scene.children[0].clone(true);o=new THREE.Group();const f=new THREE.Group();f.add(m);m.traverse(q=>{if(q.isMesh){const c=q.material.clone();c.userData={};q.material=c;if(i.k==='skin')dressMesh(q,f,skinOf(i.id));}});const b=new THREE.Box3().setFromObject(f),c=b.getCenter(new THREE.Vector3()),k=1.4/b.getSize(new THREE.Vector3()).length();f.position.copy(c).multiplyScalar(-k);f.scale.setScalar(k);o.add(f);o.rotation.y=Math.PI/2;}catch(e){}}
+ else if(i.k==='skin'||i.k==='gun'||i.k==='look'){const gun=i.k==='look'?lookOf(i.id):gunOf(i.k==='gun'?i.id:SAVE.eq.gun);try{await loadModel(gun.model);const m=A[gun.model].scene.children[0].clone(true);o=new THREE.Group();const f=new THREE.Group();f.add(m);m.traverse(q=>{if(q.isMesh&&i.k!=='look'){const c=q.material.clone();c.userData={};q.material=c;if(i.k==='skin')dressMesh(q,f,skinOf(i.id));}});const b=new THREE.Box3().setFromObject(f),c=b.getCenter(new THREE.Vector3()),k=1.4/b.getSize(new THREE.Vector3()).length();f.position.copy(c).multiplyScalar(-k);f.scale.setScalar(k);o.add(f);o.rotation.y=Math.PI/2;}catch(e){}}
  else{const cv=document.createElement('canvas');cv.width=512;cv.height=128;const x=cv.getContext('2d');x.fillStyle='#ffcf24';x.beginPath();x.roundRect(4,18,504,92,46);x.fill();x.fillStyle='#241700';x.font='900 58px "Noto Sans TC",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('聖誕老人',256,66);const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;o=new THREE.Mesh(new THREE.PlaneGeometry(1.1,.275),new THREE.MeshBasicMaterial({map:t,transparent:true,side:THREE.DoubleSide,toneMapped:false}));}
  if(o)g.add(forView(o,BAG));
 }
 async function openBox(){
  const s=season();if(!s||busy||flakes()<s.cost||!V)return;const i=draw(s);if(!i)return;
  busy=true;bag().n=flakes()-s.cost;/* yours from this moment, also if the page is closed halfway */
- if(i.k==='title'){owned().push(i.id);}else{(SAVE.own[i.k]=SAVE.own[i.k]||['none']).push(i.id);}persist();
+ if(i.k==='title'){owned().push(i.id);}else{(SAVE.own[i.k]=SAVE.own[i.k]||['none']).push(i.id);/* a look comes with its marker */if(i.k==='look'){const g=lookOf(i.id).gun;if(!SAVE.own.gun.includes(g))SAVE.own.gun.push(g);}}persist();
  $('seaWin').hidden=true;$('seaOpen').disabled=true;V.phase=0;await showItem(i);if(!V)return;V.phase=1;V.pt=0;V.pop=false;sfx.ui('go');
  {const f=V.f;f.classList.remove('up');try{f.currentTime=OPEN0;const q=f.play();q&&q.catch(()=>{});}catch(e){}}
  const me=V;V.done=()=>setTimeout(()=>{if(V!==me)return;busy=false;if($('season').hidden)return;const w=$('seaWin');w.hidden=false;w.style.setProperty('--rc',RAR[i.r].c);w.innerHTML=`<small>${RAR[i.r].n}</small><b>${i.n}</b><button class="big alt" id="seaUse">${i.k==='title'?'配戴':'裝上'}</button>`;
-  $('seaUse').onclick=()=>{if(i.k==='title')SAVE.title=i.id;else SAVE.eq[i.k]=i.id;persist();H.equip();$('seaUse').textContent='已裝上';$('seaUse').disabled=true;};paint();},900);
+  $('seaUse').onclick=()=>{if(i.k==='title')SAVE.title=i.id;else if(i.k==='look'){const g=lookOf(i.id).gun;SAVE.eq.gun=g;(SAVE.eq.look=SAVE.eq.look||{})[g]=i.id;sfx.whistle();}else SAVE.eq[i.k]=i.id;persist();H.equip();$('seaUse').textContent='已裝上';$('seaUse').disabled=true;};paint();},900);
 }

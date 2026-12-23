@@ -5,6 +5,7 @@ import {HX,HZ} from './world.js';
 import {OBS} from './layout.js';
 import {SN} from './snowfeet.js';
 import {Body,FPArms,MUZZLE,muzzleOf} from './soldier.js';
+import {gunShot} from './gunfx.js';
 import {collide,blocked} from './physics.js';
 import {findPath,clear} from './nav.js';
 import {watch,watchStart,watchStop,watchKill,watchDeath,watchSpawn,spotValue,likelyFoe,styleOf} from './brain.js';
@@ -443,7 +444,7 @@ function stepPlayer(p,dt){
  /* shooting */
  p.cd-=dt;
  if(p.reload>0){const t0=1-p.reload/RL.T;p.reload-=dt;const t1=Math.min(1,1-p.reload/RL.T);reloadSfx(t0,t1);
-  if(p.reload<=0)p.ammo=PMAG();else p.ammo=Math.max(p.ammo,ammoAt(t1,p.rlFrom||0,PMAG()));}
+  if(p.reload<=0){p.ammo=PMAG();if(GN.fx==='train')sfx.whistle();}else p.ammo=Math.max(p.ammo,ammoAt(t1,p.rlFrom||0,PMAG()));}
  if(live&&keys.KeyR&&p.reload<=0&&p.ammo<PMAG()){if(p.pods>0){p.pods--;p.reload=RL.T;p.rlFrom=p.ammo;p.rlFrac=p.ammo/PMAG();}else if(!p.noPodMsg){p.noPodMsg=1;msg('沒有彈管了！省著打','#ff6b7a',1.6);}}
  if(!keys.KeyR)p.noPodMsg=0;
  /* auto-fire: shoots by itself when the crosshair is on an opponent (always, or only while aiming) */
@@ -461,7 +462,7 @@ function stepPlayer(p,dt){
   else{/* from the muzzle, aimed so it crosses the crosshair at the distance the marker is made for (12 m close-range, 30 m sniper) */
    _v.copy(muzzleOf(p.arms.gun.userData.model)).applyMatrix4(p.arms.gun.matrixWorld);
    const aim=cam.position.clone().addScaledVector(_d,GN.zero||15);dir=aim.sub(_v).normalize();}
-  fire(p.team,p.id,_v,dir,null,bal,p.col);HOOK.fire&&HOOK.fire(p,_v,dir,bal);}heard(p);G.stats.shots=(G.stats.shots|0)+1;
+  const fb=fire(p.team,p.id,_v,dir,null,bal,p.col);if(GN.fx&&!q){fb.fx=GN.fx;p.shotN=(p.shotN|0)+1;gunShot(GN.fx,p.arms.gun,_v,dir,true,{x:p.vx,z:p.vz});sfx.gunfx(GN.fx);}HOOK.fire&&HOOK.fire(p,_v,dir,bal);}heard(p);G.stats.shots=(G.stats.shots|0)+1;
   if(p.ammo===0){if(p.pods>0){p.pods--;p.reload=RL.T;p.rlFrom=0;p.rlFrac=0;}else msg('彈藥用完了！','#ff6b7a',2);}
  }
  if(live&&!hold&&(tapped('KeyZ')|tapped('Mouse1')))ping(tg);

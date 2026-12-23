@@ -132,7 +132,7 @@ export function setStandItem(kind,model,look){
  initView();if(!VS)return;
  const key=kind+':'+model+':'+(look||'');if(key===standKey)return;standKey=key;emptyBag(BAG);
  if(standItem){VP.remove(standItem);standItem=null;}
- if(kind==='charm'){if(!look||look==='none')return;const c=makeCharm(look,1,q=>forView(q,BAG)),t=new THREE.Group();c.position.y=.036;c.rotation.y=Math.PI;t.add(c);standItem=t;VP.add(t);itemSpin=.4;itemSpinV=0;VC.userData.r=.052;VC.userData.kind='charm';return;}
+ if(kind==='charm'){if(!look||look==='none')return;const c=makeCharm(look,1,q=>forView(q,BAG)),t=new THREE.Group();c.rotation.y=Math.PI;t.add(c);itemSpin=.4;itemSpinV=0;(c.userData.ready||Promise.resolve()).then(()=>{if(standKey!==key)return;const b=new THREE.Box3();c.updateMatrixWorld(true);c.traverse(o=>{if(o.isMesh){o.geometry.boundingBox||o.geometry.computeBoundingBox();b.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));}});/* hung in the middle, whatever its height */c.position.y-=(b.min.y+b.max.y)/2;standItem=t;VP.add(t);VC.userData.r=Math.hypot(b.max.y-b.min.y,(b.max.x-b.min.x)*.7)/2*1.04;VC.userData.kind='charm';});return;}
  if(kind==='outfit'){outfitShow(look).then(o=>{if(standKey!==key)return;const t=new THREE.Group();t.add(o);t.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(o);o.position.sub(b.getCenter(new THREE.Vector3()));standItem=forView(t,BAG);VP.add(t);itemSpin=.35;itemSpinV=0;VC.userData.r=b.getSize(new THREE.Vector3()).length()/2;VC.userData.kind='arm';});return;}
  if(!model||!A[model])return;
  const src=A[model].scene.children[0],m=src.clone(true);
@@ -148,9 +148,9 @@ function renderView(dt){
  const cv=VR.domElement,w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;
  if(cv.width!==Math.round(w*VR.getPixelRatio())||cv.height!==Math.round(h*VR.getPixelRatio()))VR.setSize(w,h,false);
  if(!viewDrag){itemSpin+=(.45+itemSpinV)*dt;itemSpinV*=Math.exp(-dt*3);}
- VP.rotation.y=itemSpin;VP.position.y=Math.sin(performance.now()/1000*1.6)*.01;
- const r=VC.userData.r||.5;VC.aspect=w/h;const fv=VC.fov*Math.PI/360,fit=Math.min(1,VC.aspect);
- const d=r/Math.sin(Math.atan(Math.tan(fv)*fit))*(VC.userData.kind==='gun'?.78:.86);
+ const r=VC.userData.r||.5;VP.rotation.y=itemSpin;VP.position.y=Math.sin(performance.now()/1000*1.6)*Math.min(.01,r*.03);
+ VC.aspect=w/h;const fv=VC.fov*Math.PI/360,fit=Math.min(1,VC.aspect);
+ const d=r/Math.sin(Math.atan(Math.tan(fv)*fit))*(VC.userData.kind==='gun'?.78:VC.userData.kind==='charm'?1:.86);
  VC.position.set(0,d*.22,d);VC.lookAt(0,0,0);VC.updateProjectionMatrix();
  VR.render(VS,VC);
 }

@@ -3,13 +3,14 @@
    later. Browsers cache all of it for the next visit. (made by embed.py) */
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {single} from './gfx.js';
+import {single,become} from './gfx.js';
+import {fit as fitTrain} from './train.js';
 
 export const A={};/* loaded assets by name */
 /* models with a light version (NAME_l.json): a mesh of a few thousand triangles with the look of the fine one baked onto it.
    things of the hall: the light version is what is drawn; the fine one only comes close by, on high quality.
    what people wear and hold: [fine, light, far], the far one has its colours in its corners and no pictures */
-const HALLM=/^(bk_|hv_)/,GEARM=/^(ar_(std|lite|plate|heavy)|mk_(std|rapid|tact|heavy|snp))$/;
+const HALLM=/^(bk_|hv_)/,GEARM=/^(ar_(std|lite|plate|heavy)|mk_(std|rapid|tact|heavy|snp|train))$/;
 const LIST=['bk_tri','bk_cyl','bk_mat','bk_bean','bk_can','bk_board','bk_pole','mk_std','pod'];
 const IMGS=[['wall_col','assets/wall_col.jpg'],['wall_emi','assets/wall_emi.jpg'],['net','assets/net.png'],['turf_col','assets/turf_col.webp'],['turf_nrm','assets/turf_nrm.webp']];
 /* expected sizes for the progress bar when the server sends no Content-Length */
@@ -68,7 +69,7 @@ async function build(name,onBytes){
  if(!GEARM.test(name))return parse(name,onBytes);
  /* low quality: vests are always the light one; the marker in your hands stays fine */
  const thin=LOWQ&&name[0]==='a',[g,L]=await Promise.all([thin?null:parse(name,onBytes),name[0]==='m'?lightNodes(name,onBytes):parse(name+'_l',onBytes).then(l=>l.scene.children.slice())]);
- if(g){for(const c of L)g.scene.add(c);return g;}
+ if(g){if(name==='mk_train')fitTrain(g.scene);for(const c of L)g.scene.add(c);return g;}
  const s=new THREE.Group();s.add(L[0].clone());for(const c of L)s.add(c);return {scene:s,userData:{}};
 }
 export async function loadAll(onProgress,opt){
@@ -86,13 +87,17 @@ export async function loadAll(onProgress,opt){
  for(const k of LIST)prep(k);/* sharp textures at grazing angles; shadows */
 }
 let ANISO=8,LOWQ=false;
+/* lit parts of a model (windows, lamps): marked in the red channel of its metal/rough picture, they shine in their own colour */
+const GLOW={mk_train:2.1};
+function glow(m,k){if(m.userData.key||!m.roughnessMap)return;m.userData.key='glow';m.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*texture2D(roughnessMap,vRoughnessMapUv).r*${k.toFixed(2)};`);};m.customProgramCacheKey=()=>'glow';m.needsUpdate=true;}
 const prep=k=>prepNode(k,A[k].scene);
 function prepNode(k,node){
  const cast=!HALLM.test(k);/* in the hall one light stand-in casts all the shadows (world.js) */
  node.traverse(o=>{if(!o.isMesh)return;o.castShadow=cast;o.receiveShadow=true;
   const m=o.material;for(const t of [m.map,m.normalMap,m.roughnessMap,m.metalnessMap])if(t){t.anisotropy=Math.min(t===m.map?8:4,ANISO);single(t);}
   /* the normal map is baked in object space from the original 5M-triangle surface: every level, near or far, shades like the original */
-  if((GEARM.test(k)||A[k]&&A[k].userData.osn)&&m.normalMap&&m.normalMapType!==THREE.ObjectSpaceNormalMap){m.normalMapType=THREE.ObjectSpaceNormalMap;m.needsUpdate=true;}});
+  if((GEARM.test(k)||A[k]&&A[k].userData.osn)&&m.normalMap&&m.normalMapType!==THREE.ObjectSpaceNormalMap){m.normalMapType=THREE.ObjectSpaceNormalMap;m.needsUpdate=true;}
+  if(GLOW[k])glow(m,GLOW[k]);});
 }
 /* a model needed later (the other markers): loaded once, on first use */
 const LOADING={};
@@ -150,7 +155,7 @@ export async function detailFor(name,level){
   await new Promise(r=>setTimeout(r,50));return true;
  }catch(e){console.warn('detail',name,e);return false;}})();
 }
-async function sharp(m,f){const t=await texture('assets/tex/'+f+'_osn.webp');if(HALLM.test(f))await calm();upload(t);const old=m.normalMap;m.normalMap=t;m.needsUpdate=true;if(old)old.dispose();fire(f+':osn',t);}
+async function sharp(m,f){const t=await texture('assets/tex/'+f+'_osn.webp');if(HALLM.test(f))await calm();if(m.normalMap)upload(become(m.normalMap,t));else{m.normalMap=upload(t);m.needsUpdate=true;}fire(f+':osn',m.normalMap);}
 /* the markers of the computer players: their light version with its sharp normal map */
 const SL={};function sharpLight(name){if(!GEARM.test(name))return;const o=AL[name][0];let m=null;o.traverse(q=>{if(q.isMesh&&!m)m=q.material;});return SL[name]=SL[name]||track(sharp(m,name+'_l').catch(e=>{console.warn('detail',name,e);}));}
 /* the marker in your hands: the fine model's sharp normal map and, on high, a 4096 colour map; the last one's big picture goes */

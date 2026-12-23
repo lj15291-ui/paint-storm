@@ -8,10 +8,17 @@ export const GUNS=[
  {id:'snp',model:'mk_snp',name:'長距狙擊槍',price:1200,gripL:[0,-.164,-.057,-.3,.3],rof:.32,spr:.35,mag:40,spd:.88,scope:4,vel:1.6,drop:.4,dmg:1.8,rng:60,far:1,zero:30,desc:'全場都打得到。狙擊型：按住右鍵（手機按瞄準）開鏡放大 4 倍，子彈幾乎不偏、飛最快最遠，一發傷害 +80%。但射速很慢、彈斗 40 發、移動 -12%。'},
  {id:'heavy',model:'mk_heavy',name:'重裝雙瓶',price:500,gripL:[0,-.149,-.25,-.3,.3],rof:1.2,spr:1.25,mag:100,spd:.88,rng:22,far:3.5,wob:45,zero:15,desc:'近中距離壓制：100 發、射速 +20%，但準度 -25%、移動 -12%。有效射程 22 公尺，再遠子彈會亂飄。'},
  {id:'shot',model:'mk_shot',name:'橡木三管',price:900,isNew:1,gripL:[0,-.09,-.3,-.3,.3],n:5,cone:.052,rof:.15,spr:1.5,mag:60,spd:1.02,vel:.88,drop:1.25,dmg:.8,rng:11,far:7,zero:10,desc:'新槍！近距離噴射型：一次噴出 5 顆漆彈，打完自動拉一下木頭護木。貼臉一槍就能淘汰，超過 11 公尺就散掉、掉下去。60 發等於 12 次噴射，適合樹林和衝鋒。'},
- {id:'xmas',model:'mk_xmas',name:'聖誕雪球槍',price:0,sea:'xmas26',rar:3,rof:1,spr:1,mag:75,spd:1,rng:26,far:4,zero:15,desc:'聖誕寶箱限定！糖果手杖槍管、真的會下雪的雪花球彈斗。數值和標準款一模一樣，只是比較好看，不會比較強。'}];
+ {id:'xmas',model:'mk_xmas',name:'聖誕雪球槍',price:0,sea:'xmas26',rar:3,fx:'snow',rof:1,spr:1,mag:75,spd:1,rng:26,far:4,zero:15,desc:'聖誕寶箱限定！糖果手杖槍管、真的會下雪的雪花球彈斗。數值和標準款一模一樣，只是比較好看，不會比較強。'}];
 /* how a marker's balls fly (used by paint.js): v, g = muzzle speed and drop / drag / wind as multipliers; r = effective range in
    metres; past it drop and drag grow to k times over the next 8 m, and w pushes each ball off to a random side.
    i = its number in the list + 1, which is what an online room sends with a shot */
+/* whole-gun looks: another model for one marker, with its own attack effects; the numbers stay the marker's own */
+export const LOOKS=[{id:'train',gun:'tact',model:'mk_train',n:'聖誕特快',rar:3,sea:'xmas26',fx:'train',desc:'一整列聖誕小火車！開槍時煙囪會噴蒸汽、車輪會轉，漆彈拖著星光和雪花飛出去。數值和原本的戰術長槍一模一樣。'}];
+export const lookOf=id=>LOOKS.find(l=>l.id===id)||null;
+/* a marker the way you have it: with its look, if one is on */
+const DR={};export function dressed(g,look){const l=lookOf(look);if(!l||!g||l.gun!==g.id)return g;return DR[l.id]=DR[l.id]||{...g,model:l.model,look:l.id,fx:l.fx};}
+/* which marker models have attack effects */
+export const FXOF={};for(const g of [...GUNS,...LOOKS])if(g.fx)FXOF[g.model]=g.fx;
 const BAL=GUNS.map((g,i)=>({v:g.vel||1,g:g.drop||1,dmg:g.dmg||1,r:g.rng,k:g.far,w:g.wob||0,i:i+1}));
 export const balOf=gun=>BAL[GUNS.indexOf(gun)]||BAL[GUNS.findIndex(g=>gun&&g.id===gun.id)]||null;
 export const balNo=i=>BAL[(i|0)-1]||null;
@@ -20,7 +27,7 @@ export const ARMORS=[
  {id:'lite',model:'ar_lite',plates:0,name:'輕便胸帶',price:400,dmg:1.15,spd:1.12,desc:'只有背帶和彈管袋：移動 +12%，但被打中時多受 15% 傷害。適合跑位繞側翼。'},
  {id:'plate',model:'ar_plate',plates:1,name:'複合護板背心',price:600,dmg:.85,spd:.94,desc:'前胸裝護板：受到的傷害 -15%，移動 -6%。比賽規則（淘汰賽、奪旗賽）：護板可擋 1 發。'},
  {id:'heavy',model:'ar_heavy',plates:2,name:'重裝突擊護甲',price:900,dmg:.72,spd:.85,desc:'全身護板加肩甲：受到的傷害 -28%，但移動 -15%。比賽規則（淘汰賽、奪旗賽）：護板可擋 2 發。'}];
-const def=()=>({v:1,coins:300,own:{gun:['std'],arm:['std'],skin:['none'],charm:['none'],outfit:['none']},eq:{gun:'std',arm:'std',skin:'none',charm:'none',outfit:'none'},login:{last:'',streak:0},story:{c:0,s:[0,0,0]},st2:{c:0,s:[]},tut:0,st:{m:0,w:0,k:0,h:0},titles:[],title:''});
+const def=()=>({v:1,coins:300,own:{gun:['std'],arm:['std'],skin:['none'],charm:['none'],outfit:['none'],look:['none']},eq:{gun:'std',arm:'std',skin:'none',charm:'none',outfit:'none',look:{}},login:{last:'',streak:0},story:{c:0,s:[0,0,0]},st2:{c:0,s:[]},tut:0,st:{m:0,w:0,k:0,h:0},titles:[],title:''});
 export let SAVE=def();
 try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.v===1){const d=def();SAVE=Object.assign(d,j);SAVE.own=Object.assign(d.own,j.own);SAVE.eq=Object.assign(def().eq,j.eq);SAVE.login=Object.assign(def().login,j.login);SAVE.story=Object.assign(def().story,j.story);SAVE.st=Object.assign(def().st,j.st);}}catch(e){SAVE=def();}
 /* progress from the old version (v1.x, saved as pb_save1 on the same site) comes across once: coins, markers and vests,
@@ -53,7 +60,8 @@ export function persist(){try{localStorage.setItem(KEY,JSON.stringify(SAVE));}ca
 const coinListeners=[];export function onCoins(fn){coinListeners.push(fn);fn(SAVE.coins);}
 export function addCoins(n){SAVE.coins=Math.max(0,Math.round(SAVE.coins+n));persist();for(const fn of coinListeners)fn(SAVE.coins);}
 export const gunOf=id=>GUNS.find(g=>g.id===id)||GUNS[0],armOf=id=>ARMORS.find(a=>a.id===id)||ARMORS[0];
-export function gear(){return {gun:gunOf(SAVE.eq.gun),arm:armOf(SAVE.eq.arm),skin:SAVE.eq.skin||'none',charm:SAVE.eq.charm||'none',fit:SAVE.eq.outfit||'none'};}
+export const lookOn=gun=>(SAVE.eq.look&&typeof SAVE.eq.look==='object'&&SAVE.eq.look[gun])||'none';
+export function gear(){const g0=gunOf(SAVE.eq.gun);return {gun:dressed(g0,lookOn(g0.id)),arm:armOf(SAVE.eq.arm),skin:SAVE.eq.skin||'none',charm:SAVE.eq.charm||'none',fit:SAVE.eq.outfit||'none'};}
 
 /* the daily reward: one claim per calendar day; a missed day starts the 7-day ladder again */
 const dayStr=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');

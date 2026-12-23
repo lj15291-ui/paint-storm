@@ -11,6 +11,7 @@ import {dressXmas,loadXmas,XM,xmasFor} from './xmas.js';
 import {snowTick} from './snowground.js';
 import {SN} from './snowfeet.js';
 import {initPaint} from './paint.js';
+import {initFx} from './gunfx.js';
 import {initGame,step,G,startMatch,clearField,mapChanged,trialPaint} from './game.js';
 import {initLobby,showLobby,hideLobby,lobbyStep,showPause,hidePause,showResult,setShowGun,setShowLook,setShowFit,setShowArmor,setStandItem,setShopping,toast} from './lobby.js';
 import {SAVE,persist,addCoins,gear,matchReward,MIGRATED,GUNS} from './meta.js';
@@ -53,10 +54,11 @@ const Q=Object.assign({},QUAL[qname]||QUAL.mid,window.__Qx);
 const canvas=$('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:Q.aa&&!Q.bloom,powerPreference:'high-performance'});/* with bloom the smooth edges are made in Picture */
 if(Q.shadows)fastShadowShader(renderer);
-/* the sharpness to start with: what ran smoothly here last time, else a guess from the graphics chip */
-const PRMAX=Math.min(devicePixelRatio||1,Q.pr);let PR=PRMAX;
+/* the sharpness the field is drawn with (points per screen point): what ran smoothly here last time on this map, else a guess from the
+   graphics chip. See govern() below */
+const PRMAX=Math.min(devicePixelRatio||1,Q.pr);let PR=PRMAX,PR0=PRMAX,prKey='';
 {let g='';try{const gl=renderer.getContext(),x=gl.getExtension('WEBGL_debug_renderer_info');g=String(x?gl.getParameter(x.UNMASKED_RENDERER_WEBGL):'');}catch(e){}
- const weak=/Apple A\d|Intel|UHD|Iris|Mali|Adreno|PowerVR|SwiftShader|llvmpipe|Radeon\(TM\) Graphics|Vega \d/i.test(g)&&!/Arc/i.test(g);let k=weak?1.5:PRMAX;try{const q=+localStorage.getItem('ps2_pr_'+qname);if(q>=.5&&q<=3)k=q;}catch(e){}PR=Math.min(PRMAX,k);}
+ const weak=/Apple A\d|Intel|UHD|Iris|Mali|Adreno|PowerVR|SwiftShader|llvmpipe|Radeon\(TM\) Graphics|Vega \d/i.test(g)&&!/Arc/i.test(g);PR=PR0=Math.min(PRMAX,weak?1.4:PRMAX);}
 renderer.setPixelRatio(PR);
 renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;
 renderer.shadowMap.enabled=Q.shadows;renderer.shadowMap.type=THREE.PCFShadowMap;hookShadows(renderer);
@@ -65,7 +67,8 @@ const cam=new THREE.PerspectiveCamera(75,1,.03,200);cam.rotation.order='YXZ';sce
 {const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;pm.dispose();}
 /* the glow of lamps, neon and screens, and the film tone curve: see Picture in gfx.js */
 const post=Q.bloom?new Picture(renderer,{samples:Q.aa?4:0}):null;
-function resize(){const w=innerWidth,h=innerHeight;renderer.setPixelRatio(PR);renderer.setSize(w,h,false);if(post)post.size(w,h,PR);cam.aspect=w/h;cam.updateProjectionMatrix();}
+/* the screen always gets its full number of points; only the field inside is drawn with more or fewer (Picture enlarges it) */
+function resize(){const w=innerWidth,h=innerHeight;renderer.setPixelRatio(post?PRMAX:PR);renderer.setSize(w,h,false);if(post)post.size(w,h,PR);cam.aspect=w/h;cam.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();
 
 
@@ -73,7 +76,7 @@ const t0=performance.now();
 const ANISO=Math.min(16,renderer.capabilities.getMaxAnisotropy());
 loadAll((g,t)=>{$('lbar').style.width=(100*g/t).toFixed(1)+'%';$('ltxt').textContent=`載入中… ${(g/1e6).toFixed(1)} / ${(t/1e6).toFixed(1)} MB`;},{low:qname==='low',aniso:ANISO})
 .then(()=>initSoldierTex(ANISO)).then(()=>{
- started=true;Q.renderer=renderer;xmasFor(Q);buildWorld(scene,Q);initPaint(scene);initGame(scene,cam);
+ started=true;Q.renderer=renderer;xmasFor(Q);buildWorld(scene,Q);initPaint(scene);initFx(scene);initGame(scene,cam);
  initInput(canvas,pause);
  initSettings({renderer,qname,onQuality:q=>{try{localStorage.setItem('ps2_q2',q);}catch(e){}location.reload();}});
  initTouch(()=>pause());
@@ -174,23 +177,34 @@ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();let t=0;try{t=
  const b=$('err');b.hidden=false;b.textContent='顯示卡重新啟動了，畫面要重新載入（進度都有存）。';const k=document.createElement('button');k.textContent='重新載入';k.style.cssText='margin-left:12px;padding:6px 14px;font:inherit;font-weight:800;border:0;border-radius:6px;background:#f2b705;color:#111;cursor:pointer';k.onclick=()=>location.reload();b.appendChild(k);});
 canvas.addEventListener('mousedown',()=>{if(G.state==='play'&&!mouse.locked&&!mouse.noLock)lock();});
 
-/* dynamic resolution: smooth comes first, sharp second. Every 0.8 s the middle frame time of that stretch is looked at (a single
-   hitch does not count): under ~52 a second in two stretches running, the picture gets as much coarser as it takes, at once;
-   after a good while at full speed it tries one step sharper, and a step that did not hold is not tried again for a minute */
-const PRMIN=Math.min(PRMAX,mobile?.7:1),FT=[];let fBad=0,fGood=0,failPR=9,failT=0,prSave=0;
-function setPR(np){np=Math.round(Math.max(PRMIN,Math.min(PRMAX,np))*20)/20;if(np===PR)return;PR=np;resize();clearTimeout(prSave);prSave=setTimeout(()=>{try{localStorage.setItem('ps2_pr_'+qname,PR);}catch(e){}},4000);}
-function adapt(dt,now){if(G.state!=='play'&&G.state!=='lobby'||dt<=0||dt>.25||document.hidden){FT.length=0;return;}FT.push(dt);let t=0;for(const x of FT)t+=x;if(t<.8||FT.length<8)return;
- const m=FT.sort((a,b)=>a-b)[FT.length>>1];FT.length=0;
- if(m>.0192){fGood=0;if(++fBad>=2){fBad=0;if(PR>PRMIN){failPR=PR;failT=now;setPR(PR*Math.max(.72,Math.min(.93,Math.sqrt(.0155/m))));}}}
- else{fBad=0;if(m<.0175&&++fGood>=10){fGood=0;const np=PR+.15;if(PR<PRMAX&&(np<failPR-.01||now-failT>60000))setPR(np);}}}
+/* smooth comes first, sharp second: the sharpness follows the graphics card, which may be busy for about half of each frame and never
+   for all of it. Close to its limit every second or third frame comes late, which feels like stumbling, and a laptop without a fan
+   heats up until it runs at half speed. The card's own time is read from a timer on it (every 6th frame, where the browser has one);
+   without it only the late frames count. Judged every half second; one step sharper only after some quiet seconds */
+const PRMIN=Math.min(PRMAX,mobile?.7:1),FT=[],GT=[],TQ=[];let hold=0,failPR=9,failT=-1e9,prSave=0,fN=0;
+const gx=(()=>{try{return renderer.getContext().getExtension('EXT_disjoint_timer_query_webgl2');}catch(e){return null;}})();
+function setPR(np){np=Math.round(Math.max(PRMIN,Math.min(PRMAX,np))*20)/20;if(np===PR)return;PR=np;if(post)post.size(innerWidth,innerHeight,PR);else resize();
+ clearTimeout(prSave);const k=prKey;prSave=setTimeout(()=>{try{localStorage.setItem(k,PR);}catch(e){}},3000);}
+/* every place has its own: the woods cost more than the hall */
+function prFor(){const k='ps2_pr3_'+qname+'_'+(G.state==='lobby'?'lobby':G.map);if(k===prKey)return;prKey=k;clearTimeout(prSave);let q=0;try{q=+localStorage.getItem(k);}catch(e){}FT.length=GT.length=0;failPR=9;setPR(q>=.5&&q<=3?q:PR0);hold=performance.now()+3000;}
+function govern(dt,now){
+ if(G.state!=='play'&&G.state!=='lobby'||dt<=0||dt>.25||document.hidden){FT.length=GT.length=0;return;}prFor();
+ if(TQ.length){const gl=renderer.getContext(),q=TQ[0];if(gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE)){TQ.shift();if(!gl.getParameter(gx.GPU_DISJOINT_EXT))GT.push(gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6);gl.deleteQuery(q);}}
+ FT.push(dt);let t=0;for(const x of FT)t+=x;if(t<.5||FT.length<10)return;
+ let late=0;for(const x of FT)if(x>.0215)late++;late/=FT.length;FT.length=0;const g=GT.length>1?GT.sort((a,b)=>a-b)[GT.length>>1]:0;GT.length=0;const lob=G.state==='lobby'?.75:1;
+ if(late>.08&&(!g||g>7)||g>14.5*lob){if(PR>PRMIN){failPR=PR;failT=now;hold=now+6000;setPR(PR*(g?Math.max(.75,Math.min(.94,Math.sqrt(11*lob/g))):late>.3?.82:.92));}}
+ else if(late<.03&&PR<PRMAX&&now>hold){if(g){const k=Math.sqrt(9*lob/g);if(k>1.05&&(PR*1.05<failPR-.02||now-failT>45000)){hold=now+3000;setPR(PR*Math.min(1.12,k));}else hold=now+1500;}
+  else{hold=now+10000;const np=PR+.1;if(np<failPR-.04||now-failT>120000)setPR(np);}}}
+window.__gov=()=>({PR,g:GT.slice(),late:FT.length,timer:!!gx,key:prKey});
 /* snow thrown up by running feet and by a slide, near you only */
 {const p=new THREE.Vector3(),u=new THREE.Vector3(0,1,0);SN.kick=(x,z,k)=>{p.set(x,SN.deep,z);if(p.distanceTo(cam.position)<15)PAINT.burst(p,u,0xf3f8ff,k===2?4:5,k===2?2.3:1.35);};}
 let last=performance.now();
 function frame(now){
  const raw=(now-last)/1000,dt=Math.max(0,Math.min(.05,raw));last=now;
  try{if(G.state==='lobby')lobbyStep(dt,cam);else if(G.state==='cine')cineStep(dt,cam);else step(dt);if(SN.on&&G.state!=='lobby'){cam.updateMatrixWorld();snowTick(dt,cam,G.fighters||[]);}}catch(e){showErr(e);G.state='error';}
- adapt(raw,now);/* before drawing: a new size empties the picture */
- if(G.state!=='load')draw();
+ govern(raw,now);/* before drawing: a new size empties the picture */
+ /* nothing moves while paused: a few pictures a second are enough, and the machine can cool down */
+ if(G.state!=='load'&&(G.state!=='pause'||G.net||++fN%8===0)){if(gx&&++fN%6===0&&TQ.length<4){const gl=renderer.getContext(),q=gl.createQuery();gl.beginQuery(gx.TIME_ELAPSED_EXT,q);draw();gl.endQuery(gx.TIME_ELAPSED_EXT);TQ.push(q);}else draw();}
  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

@@ -12,6 +12,8 @@ export const BALL_V=85,GRAV=7.5,DRAG=.28;
 export const EAR=new THREE.Vector3();
 export const WIND={x:0,z:0,bx:0,bz:0,t:0};export const WK=3.2;
 export function setWind(x,z){WIND.bx=WIND.x=x;WIND.bz=WIND.z=z;WIND.t=0;}
+/* what a ball of a special look leaves behind and does where it lands (gunfx.js) */
+export const BFX={step:null,hit:null,frame:null,clear:null};
 export const TEAM_COL=[0xff2a86,0x1fc4ff];/* fluorescent pink-red and sky blue: they stand out on the red, blue, yellow and orange bunkers */
 const balls=[],MAXB=360,MAXD=260;
 let scene,splatTex=[],atlas=null;
@@ -125,8 +127,8 @@ export function fire(team,owner,o,d,inherit,bal,col){
  /* the side a tired ball is pushed to comes from its direction, so everyone in an online room sees the same thing */
  let w=null;if(bal&&bal.w){const h=n=>{const q=Math.sin(n)*43758.5453;return (q-Math.floor(q))*2-1;},n=Math.round(d.x*1000)*12.9898+Math.round(d.y*1000)*78.233+Math.round(d.z*1000)*37.719;w=[h(n)*bal.w,h(n+1.7)*bal.w*.6];}
  if(balls.length>=MAXB)balls.shift();
- balls.push({team,owner,p:o.clone(),o:o.clone(),v,tp,t:0,g:bal&&bal.g||1,dmg:bal&&bal.dmg||1,r:bal&&bal.r||0,k:bal&&bal.k||1,w,x:0,col:col||TEAM_COL[team]});
- puff(o,d);
+ const nb={team,owner,p:o.clone(),o:o.clone(),v,tp,t:0,g:bal&&bal.g||1,dmg:bal&&bal.dmg||1,r:bal&&bal.r||0,k:bal&&bal.k||1,w,x:0,col:col||TEAM_COL[team]};balls.push(nb);
+ puff(o,d);return nb;
 }
 
 const _v1=new THREE.Vector3(),_v2=new THREE.Vector3(),_p0=new THREE.Vector3(),_d=new THREE.Vector3(),_ray=new THREE.Raycaster(),_box=new THREE.Box3(),_n=new THREE.Vector3(),_m3=new THREE.Matrix3(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),_look=new THREE.Matrix4(),_up=new THREE.Vector3(0,1,0);
@@ -166,15 +168,16 @@ export function updatePaint(dt,bodies,onHit){
   const out=!W.open&&(Math.abs(b.p.x)>HX||Math.abs(b.p.z)>HZ);/* outdoors a ball simply flies on into the trees */
   if(!hit&&out){const hp=b.p;if(hp.y<1.15){hit={kind:'board'};best=len;}else{hit={kind:'net'};best=len;}}
   if(hit){
-   const P=_p0.clone().addScaledVector(_d,best);
+   const P=_p0.clone().addScaledVector(_d,best);if(b.fx&&BFX.hit)BFX.hit(b,P,_d);
    if(hit.kind==='body'){_dv.copy(_d).negate();burst(P,_dv,b.col,12,2.2);onHit&&onHit(b,hit.body,hit.head,P);}
    else{splat(b.col,hit,P,_d);const dd=EAR.distanceTo(P);if(dd<25)sfx.splat(P);}
    balls.splice(i,1);continue;
   }
   if(b.t>3||b.p.y<-1){balls.splice(i,1);continue;}
+  if(b.fx&&BFX.step)BFX.step(b,_p0);
   {const q=b.tp;q.copyWithin(3,0,(TRN-1)*3);q[0]=b.p.x;q[1]=b.p.y;q[2]=b.p.z;}
  }
- drawBalls();stepDrops(dt);
+ drawBalls();stepDrops(dt);if(BFX.frame)BFX.frame(dt);
 }
 /* the balls in the air: a ball far away is drawn a little bigger than it is, so incoming fire can be seen */
 let bAny=0;
@@ -255,7 +258,7 @@ export function aimPoint(o,d,max){
 }
 /* a clean field for a new match */
 export const splatMaps=()=>splatTex;
-export function resetPaint(){SN.reset();balls.length=0;if(!page)return;drawBalls();page.live.length=0;page.head=page.top=0;page.g.setDrawRange(0,0);D.l.fill(0);for(let i=0;i<ND;i++)D.c[i*4+3]=0;dAny=true;stepDrops(0);}
+export function resetPaint(){SN.reset();if(BFX.clear)BFX.clear();balls.length=0;if(!page)return;drawBalls();page.live.length=0;page.head=page.top=0;page.g.setDrawRange(0,0);D.l.fill(0);for(let i=0;i<ND;i++)D.c[i*4+3]=0;dAny=true;stepDrops(0);}
 export function decalInfo(){const L=page.live,d=L[L.length-1];return {n:L.length,last:d?d.b-d.a:0};}
 /* tests: the balls in the air */
 export const ballList=()=>balls;

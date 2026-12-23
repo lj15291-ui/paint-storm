@@ -9,9 +9,10 @@ import {fire,updatePaint,paintMat,resetPaint,setBallSize,setWind,WIND,TEAM_COL} 
 import {clearHud} from './hudx.js';
 import {freeze,stepSnow,thaw,clearSnow,SNOW_COL} from './snow.js';
 import {sfx} from './sound.js';
+import {gunShot} from './gunfx.js';
 import {RL} from './reload.js';
 import {loadModel,loadLight} from './assets.js';
-import {gear,ARMORS,GUNS,balNo} from './meta.js';
+import {gear,ARMORS,GUNS,balNo,FXOF} from './meta.js';
 import {S,saveSettings} from './settings.js';
 
 const $=id=>document.getElementById(id);
@@ -20,6 +21,8 @@ export const NET={names:{},on:false,role:null,id:-1,ws:null,code:'',peers:[],loa
 const host=()=>NET.on&&NET.role==='host',guest=()=>NET.on&&NET.role==='guest';
 const r2=v=>Math.round(v*100)/100,r3=v=>Math.round(v*1000)/1000;
 let UI={};
+/* someone else's shot with a marker that has effects of its own */
+const lookShot=(f,b,o,d)=>{const x=b&&f.s&&f.s.gun&&FXOF[f.s.gun.userData.model];if(!x)return;b.fx=x;gunShot(x,f.s.gun,o,d,false,{x:f.vx||0,z:f.vz||0});sfx.gunfx(x,o);};
 
 /* ---------- connection ---------- */
 /* the game page and the room server share one address (the Render site); a preview page cannot reach it */
@@ -132,7 +135,7 @@ function shotFrom(id,s){
  const f=G.fighters.find(x=>x.net===id);if(!f||!f.alive||G.state==='over'||G.inter>0||G.cd>0||!NET.inMatch)return;
  const o=new THREE.Vector3(s[0],s[1],s[2]),d=new THREE.Vector3(s[3],s[4],s[5]).normalize();
  const bal=balNo(s[6]);/* a friend's shot flies the way their marker shoots */
- f.shotAt=G.time;fire(f.team,f.id,o,d,null,bal,f.col);NET.fx.push([f.id,s[0],s[1],s[2],s[3],s[4],s[5],bal?bal.i:0]);
+ f.shotAt=G.time;lookShot(f,fire(f.team,f.id,o,d,null,bal,f.col),o,d);NET.fx.push([f.id,s[0],s[1],s[2],s[3],s[4],s[5],bal?bal.i:0]);
  sfx.shoot(.62,gunId(bal),o);
 }
 const gunId=bal=>bal&&GUNS[bal.i-1]?GUNS[bal.i-1].id:'std';
@@ -184,7 +187,7 @@ function onSnap(s){
  G.time=s.tm;G.score=s.sc;G.inter=s.it;if(s.cd!=null&&(s.cd>0||G.cd>0)){G.cd=s.cd;if(!(G.cd>0))countdown();}
  for(const e of s.ev)event(e);
  for(const x of s.fx){if(x[0]===NET.me)continue;const f=G.fighters[x[0]];if(!f)continue;
-  fire(f.team,f.id,new THREE.Vector3(x[1],x[2],x[3]),new THREE.Vector3(x[4],x[5],x[6]),null,balNo(x[7]),f.col);f.shotAt=G.time;
+  {const o=new THREE.Vector3(x[1],x[2],x[3]),d=new THREE.Vector3(x[4],x[5],x[6]);lookShot(f,fire(f.team,f.id,o,d,null,balNo(x[7]),f.col),o,d);}f.shotAt=G.time;
   sfx.shoot(.62,gunId(balNo(x[7])),{x:x[1],y:x[2],z:x[3]});}
  if(s.fl)s.fl.forEach((a,i)=>{const F=G.flags[i];if(!F)return;F.state=a[0]===0?'home':a[0]===1?'carried':'dropped';F.carrier=a[1]>=0?G.fighters[a[1]]:null;F.pos.set(a[2],0,a[3]);});
  for(const f of G.fighters)f.carry=null;for(const F of G.flags)if(F.state==='carried'&&F.carrier)F.carrier.carry=F;

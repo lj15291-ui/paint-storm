@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import {ray,cut,posed,HIT} from './rays.js';
 import {A,onHD,loadModel,lightOf,inHands} from './assets.js';
 import {dressMesh,skinOf,makeCharm,swingCharm,skinAvg} from './cosmetics.js';
+import {turn as turnTrain,REST} from './train.js';
 import {RL,launchT,ballsOut,lidAt,rlSmooth,podCount,fillAt} from './reload.js';
 import {shadowOnly,ball,dropCaster,single} from './gfx.js';
 /* the two sides' colours on the field: vests, and a rim of light round everyone */
@@ -208,7 +209,7 @@ function ik2Arm(AB,a,b,c,T,pole){
 const GRIP_R=[0,-.14,.082],GRIP_L=[0,-.12,-.14];/* left grip height is tuned below (TUNE.glY) *//* grip points on the marker, same as the game */
 const TANK_END=[0,-.22,.48];/* back of the air tank: this end sits against the chest */
 /* markers with a shoulder stock rest the stock's butt there instead (measured from the model: the very back, 1 cm in) */
-const REAR_END={mk_tact:[0,-.16,.377],mk_heavy:[0,-.22,.41],mk_snp:[0,-.245,.475]};/* tact / heavy: their foregrips are far forward, so the marker rides further back (stock deeper in the shoulder) for the left hand to reach them */
+const REAR_END={mk_tact:[0,-.16,.377],mk_train:[0,-.16,.377],mk_heavy:[0,-.22,.41],mk_snp:[0,-.245,.475]};/* tact / heavy: their foregrips are far forward, so the marker rides further back (stock deeper in the shoulder) for the left hand to reach them */
 const PAD_K=.6,_pa=new THREE.Vector3(),_pq=new THREE.Quaternion();window.__REAR=REAR_END;const rearEnd=g=>REAR_END[g.userData.model]||TANK_END;
 const BN=['Hips','Spine','Spine1','Spine2','Neck','Head','LeftUpLeg','LeftLeg','LeftFoot','RightUpLeg','RightLeg','RightFoot','LeftArm','LeftForeArm','LeftHand','RightArm','RightForeArm','RightHand'];
 const D2R=Math.PI/180;
@@ -268,7 +269,7 @@ function podBalls(pod,m,shift){const B=pod.userData.balls;B.count=m;_bs.set(1,1,
 /* The hopper lid. Each marker model is one solid piece, so the lid is cut out of it here: the triangles of the top skin
    inside the lid's outline become a separate part turning on a hinge at the lid's front edge. Underneath it a dark well
    (the hopper's inside, with the balls already in it) fills the opening. Outlines in the model's own space (x across, -z forward). */
-const LID={mk_std:{c:0,cx:0,cz:.08,hx:.035,hz:.026},mk_shot:{c:0,cx:0,cz:.08,hx:.035,hz:.026},mk_xmas:{c:1,make:1,cx:0,cz:-.046,r:.021,y0:.168,y1:.182,t:.008},mk_rapid:{c:1,cx:0,cz:.045,r:.055},mk_tact:{c:1,cx:0,cz:.045,r:.057},mk_heavy:{c:1,cx:0,cz:.047,r:.051},mk_snp:{c:1,make:1,cx:.09,cz:-.07,r:.026,y0:.096,y1:.118,t:.008}};/* the sniper's drum hopper has no lid of its own in the model: a feed port with a flip cap is built on top of the drum (make:1) */
+const LID={mk_std:{c:0,cx:0,cz:.08,hx:.035,hz:.026},mk_shot:{c:0,cx:0,cz:.08,hx:.035,hz:.026},mk_xmas:{c:1,make:1,cx:0,cz:-.046,r:.021,y0:.168,y1:.182,t:.008},mk_rapid:{c:1,cx:0,cz:.045,r:.055},mk_tact:{c:1,cx:0,cz:.045,r:.057},mk_train:{c:1,cx:0,cz:.045,r:.0545},mk_heavy:{c:1,cx:0,cz:.047,r:.051},mk_snp:{c:1,make:1,cx:.09,cz:-.07,r:.026,y0:.096,y1:.118,t:.008}};/* the sniper's drum hopper has no lid of its own in the model: a feed port with a flip cap is built on top of the drum (make:1) */
 const LID_A=1.95;/* how far it swings open (rad) */
 function lidShape(L){const c=L.c,rx=c?L.r:L.hx,rz=c?L.r:L.hz;
  return {inside:(x,z,m=0)=>c?Math.hypot(x-L.cx,z-L.cz)<L.r+m:Math.abs(x-L.cx)<L.hx+m&&Math.abs(z-L.cz)<L.hz+m,
@@ -1455,16 +1456,18 @@ const _skinMats=new Map();
 /* far away a finish is just its average colour */
 function farSkin(m0,sk){if(sk.id==='none')return m0;const k=m0.uuid+sk.id;let m=_skinMats.get(k);if(m)return m;m=m0.clone();const a=skinAvg(sk);m.roughness=sk.r==null?.4:Math.max(.25,sk.r);m.metalness=(sk.m||0)*.5;
  m.onBeforeCompile=sh=>{sh.uniforms.uAv={value:a};sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uAv;').replace('#include <color_fragment>','#include <color_fragment>\n{float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,uAv*mix(.5,1.35,smoothstep(0.,.42,l)),smoothstep(.004,.03,l));}');};m.customProgramCacheKey=()=>'farskin';_skinMats.set(k,m);return m;}
-const CHARM_AT={mk_std:[-.036,-.03,-.02],mk_rapid:[-.036,-.03,-.02],mk_tact:[-.038,-.03,-.04],mk_heavy:[-.038,-.03,-.04],mk_snp:[-.04,-.045,-.02]};
+const CHARM_AT={mk_std:[-.036,-.03,-.02],mk_rapid:[-.036,-.03,-.02],mk_tact:[-.038,-.03,-.04],mk_train:[-.0615,-.0165,.028],mk_heavy:[-.038,-.03,-.04],mk_snp:[-.04,-.045,-.02]};
+/* looks that are a whole marker of their own take no finish */
+const WHOLE=new Set(['mk_train']);
 export function dressGun(w,skin,charm,fp){
- const sk=skinOf(skin),g=w.children[0];
+ const sk=skinOf(WHOLE.has(w.userData.model)?'none':skin),g=w.children[0];
  w.userData.inner.traverse(o=>{if(!o.isMesh||o.userData.keep)return;
   if(fp){dressMesh(o,g,sk);return;}
   const m0=o.userData.mat0||(o.userData.mat0=o.material);if(o.userData.far&&!m0.map&&m0.vertexColors){o.material=farSkin(m0,sk);return;}if(!m0.map||!m0.isMeshStandardMaterial)return;
   if(sk.id==='none'){o.material=m0;return;}
   const k=m0.uuid+sk.id;let m=_skinMats.get(k);if(!m){m=m0.clone();m.userData={};_skinMats.set(k,m);o.material=m;dressMesh(o,g,sk);}else o.material=m;});
  const id=charm&&charm!=='none'?charm:'',c=w.userData.charm;if(c&&(w.userData.charmId!==id)){c.parent&&c.parent.remove(c);w.userData.charm=null;}
- if(id){let q=w.userData.charm;if(!q){q=w.userData.charm=makeCharm(id,fp?1.05:1.5,o=>{if(fp){o.material=o.material.clone();vmDepth(o);}o.castShadow=false;},fp);w.userData.charmId=id;g.add(q);}
+ if(id){let q=w.userData.charm;if(!q){q=w.userData.charm=makeCharm(id,fp?1.05:1.5,o=>{if(fp){if(o.material.transparent)o.material.userData.key='glass';fpOwn(o);}o.castShadow=false;},fp);w.userData.charmId=id;g.add(q);}
   q.position.fromArray(CHARM_AT[w.userData.model]||CHARM_AT.mk_std);}else w.userData.charmId='';
 }
 const baseState=()=>({mode:0,speed:1,crouch:false,ads:false,gun:true,dead:false,raw:false,pitch:0,yaw:0,gunS:.82,gx:0,gy:0,gz:0,wr:.07,drop:.55,lean:.2,bodyH:1.8,out:false,slide:false,floorMove:false,clear:true,fing:true});
@@ -1493,10 +1496,10 @@ const _ray=new THREE.Ray(),_ln=new THREE.Line3(),_wv=new THREE.Vector3(),_ow=new
    it sets bone and marker rotations in world terms. So run it with the body's root at the origin, unturned, then put the root
    where the game wants it and carry the marker (a separate object it placed) along by the same move and turn. */
 const _mW=new THREE.Matrix4(),_mG=new THREE.Matrix4();
-const RELOAD_T=RL.T,_qr=new THREE.Quaternion(),_qc=new THREE.Quaternion(),_qg=new THREE.Quaternion(),_qdl=new THREE.Quaternion(),_vp=new THREE.Vector3(),_qTilt=new THREE.Quaternion().setFromEuler(new THREE.Euler(.03,.18,0,'YXZ'));
+const RELOAD_T=RL.T,_qr=new THREE.Quaternion(),_qc=new THREE.Quaternion(),_qg=new THREE.Quaternion(),_qdl=new THREE.Quaternion(),_vp=new THREE.Vector3(),_qTilt=new THREE.Quaternion(),_eTilt=new THREE.Euler(0,0,0,'YXZ');
 /* first person while reloading: the marker turned so you look down into the hopper (camera space offsets, turn in rad) */
 const RL_VIEW={rx:.05,ry:-.2,rz:.6,dy:-.12,dz:-.22,mx:.42,my:.9};/* turn (rad); hopper nudge (m); how far from the middle it may sit (share of the half screen) */
-export function setFpTilt(x,y,z){_qTilt.setFromEuler(new THREE.Euler(x,y,z||0,'YXZ'));}
+export function setFpTilt(x,y,z){window.__tilt=1;_qTilt.setFromEuler(new THREE.Euler(x,y,z||0,'YXZ'));}/* test hook */
 function ownFrame(root,gun,x,z,ry,fn){
  /* the marker is still where the last frame put it in the world: bring it into the body's own frame first, or a marker the hands
     have let go of (dropped on death) gets the body's field position added a second time and lands metres away */
@@ -1511,8 +1514,10 @@ function ownFrame(root,gun,x,z,ry,fn){
    (a bunker or wall closer than the marker no longer swallows it) while keeping their own order; one pass, so MSAA and bloom are untouched */
 function vmDepthM(m){if(m.userData.vmd)return;m.userData.vmd=1;const prev=m.onBeforeCompile;
  m.onBeforeCompile=(s,r)=>{if(prev)prev(s,r);s.vertexShader=s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n gl_Position.z=gl_Position.z*.02-.98*gl_Position.w;');};
- m.customProgramCacheKey=()=>'vmDepth';m.needsUpdate=true;}
+ const k='vmDepth'+(m.userData.key||'');m.customProgramCacheKey=()=>k;m.needsUpdate=true;}
 function vmDepth(o){vmDepthM(o.material);}
+/* a mesh's own copy of its material for the first-person view (a plain clone loses what was built into the shader) */
+function fpOwn(o){const m=o.material;o.material=m.clone();if(Object.prototype.hasOwnProperty.call(m,'onBeforeCompile'))o.material.onBeforeCompile=m.onBeforeCompile;vmDepth(o);}
 
 /* ---------- a computer player's body ---------- */
 /* paint on the armour (skinned): the ray tested against its middle level as posed now, the splat cut from the posed
@@ -1682,6 +1687,7 @@ export class FPArms{
   st.mode=0;st.speed=1;
   st.crouch=false;st.slide=false;st.dead=false;st.pitch=Math.min(.9,Math.max(-.9,p.pitch));st.yaw=0;st.floorMove=true;st.ads=true;
   st.rl=p.reload>0?Math.min(1,Math.max(0,1-p.reload/RELOAD_T)):0;st.rlFrac=p.rlFrac||0;this.pump(dt,p);const rw=st.rl>0?Math.min(1,st.rl/.14,(1-st.rl)/.12):0,rws=rw*rw*(3-2*rw);
+  this.roll(dt,p);
   /* the arms are posed afresh every third frame (every frame while reloading or pumping); in between arms and marker go along with
      the camera as one piece, which looks the same and saves most of the work */
   const K=this.keep=this.keep||{r:new THREE.Matrix4(),g:new THREE.Matrix4(),v:new THREE.Vector3(),n:0,hot:9,acc:0,k:null,gl:null};K.acc+=dt;
@@ -1693,6 +1699,8 @@ export class FPArms{
   ownFrame(this.root,this.gun,p.x,p.z,p.yaw+Math.PI,()=>S.update(da,st));
   /* line the marker up with the view (the character's aim follows the camera pitch only part of the way), turning the whole rig
      about the marker so the hands stay on it; a touch inward and up, so it points at the crosshair */
+  /* the barrel's line runs to the spot under the crosshair, 15 m ahead, wherever in the view the marker is held */
+  if(!window.__tilt)_qTilt.setFromEuler(_eTilt.set(Math.atan2(-vm.y,15),Math.atan2(vm.x,15),-.11-.1*(p.ads||0)));/* and it is canted a little, so the hopper leans out of the way */
   cam.updateMatrixWorld();_qc.setFromRotationMatrix(cam.matrixWorld).multiply(_qTilt);
   /* reloading: cant the hopper toward the left hand and dip the muzzle, a little lower in view */
   const RV=window.__fpRl||RL_VIEW;if(rws>.001)_qc.multiply(_qr.setFromEuler(new THREE.Euler(RV.rx*rws,RV.ry*rws,RV.rz*rws,'YXZ')));
@@ -1727,10 +1735,13 @@ export class FPArms{
    if(this.gun.userData.lid){const R=prepLid(this.gun,this.S.pod.userData.ballMat);setLid(R,0,0);}});}
  /* switch to another marker from the shop */
  setGun(model,gripL){if(this.gun.userData.model===model){this.st.gripL=gripL||null;return;}const inner=swapGun(this.gun,'hi',model);
-  inner.traverse(o=>{if(o.isMesh){o.material=o.material.clone();vmDepth(o);}});this.st.gripL=gripL||null;this.hook(model);if(this.look)dressGun(this.gun,...this.look,true);}
+  inner.traverse(o=>{if(o.isMesh)fpOwn(o);});this.st.gripL=gripL||null;this.hook(model);if(this.look)dressGun(this.gun,...this.look,true);}
  setLook(skin,charm){this.look=[skin,charm];dressGun(this.gun,skin,charm,true);}
  setOutfit(id,team=0){const S=this.S;if(!S.setKnit){const base=this.arms.material;S.setKnit=(o,cool)=>{this.arms.material=o?knitMat(base,o,cool,S.meshInv0.clone().invert(),S.hu):base;};}
   return wear(S,id,{team,fp:true}).then(()=>{for(const h of S.outfitParts||[])h.traverse(o=>{if(o.isMesh&&!o.userData.vm){o.userData.vm=1;o.material=o.material.clone();vmDepth(o);}});});}
+ /* the train's wheels: a push with every shot, and they roll along slowly as you walk */
+ roll(dt,p){if(this.gun.userData.model!=='mk_train')return;const T=this.tr=this.tr||{a:REST,v:0,n:0};if(p.shotN!==T.n){if(p.shotN)T.v=Math.max(-26,T.v-11);T.n=p.shotN;}
+  T.v*=Math.max(0,1-2.6*dt);const f=-(p.vx*Math.sin(p.yaw)+p.vz*Math.cos(p.yaw)),w=T.v-f*1.5;if(Math.abs(w)<.02)return;T.a=(T.a+w*dt)%6.28318;turnTrain(this.gun.userData.inner,T.a);}
  /* the scatter marker's wooden pump: back and forward again after a shot, the left hand with it */
  pump(dt,p){if(this.gun.userData.model!=='mk_shot'){this.pk=null;return;}
   if(this.pk!==this.gun.userData.inner){this.pk=this.gun.userData.inner;this.pm=null;this.pk.traverse(o=>{if(o.userData.pump)this.pm=o;});this.gl=(this.st.gripL||[0,-.09,-.3,-.3,.3]).slice();}

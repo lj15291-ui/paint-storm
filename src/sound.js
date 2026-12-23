@@ -63,6 +63,11 @@ export const sfx={
   noise(.18,500,120,.34,'lowpass',.9);if(title)this.title(.28);},
  title(d=0){for(const [f,k] of [[523,0],[659,.06],[784,.12],[1047,.2]])tone(f,f,.5,.12,'sawtooth',d+k,true);},
  /* reload steps: the hopper lid (open/shut), the pod's cap, one ball dropping in, the empty pod hitting the ground */
+ /* markers with effects of their own. The train: a chuff of steam with every shot, its whistle when it is loaded again; the snow marker: a soft
+    fluff and a tiny chime */
+ gunfx(fx,P=null){const to=P?at(P,5,26):master;if(!to)return;if(fx==='snow'){noise(.11,5200,2600,.10,'bandpass',.9,false,to,.012);tone(2600+Math.random()*900,3900,.09,.022,'sine',.02,false,to);return;}noise(.15,2600+Math.random()*500,900,.17,'bandpass',.8,false,to,.015);noise(.09,520,260,.2,'lowpass',.9,false,to,.01);},
+ whistle(v=1){if(!ac)return;for(const [t0,d] of [[0,.13],[.2,.42]])for(const [f,k] of [[523,1],[659,.8],[784,.7],[988,.4]]){const t=ac.currentTime+t0,o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.setValueAtTime(f*.94,t);o.frequency.linearRampToValueAtTime(f,t+.05);o.frequency.linearRampToValueAtTime(f*.985,t+d);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.05*k*v,t+.035);g.gain.setValueAtTime(.05*k*v,t+d-.05);g.gain.linearRampToValueAtTime(.0001,t+d+.07);o.connect(g);g.connect(master);if(wet)g.connect(wet);o.start(t);o.stop(t+d+.1);}
+  noise(.5,3400,2600,.03*v,'bandpass',1.2,false,master,.02);},
  lid(o){noise(.04,o?1800:1200,o?2600:700,.35,'bandpass',2);tone(o?520:380,o?700:260,.05,.12,'square');},
  cap(){noise(.03,3200,4200,.28,'bandpass',3);},
  ball(){noise(.025,2200+Math.random()*900,1500,.16,'bandpass',4,false);tone(1900+Math.random()*500,1400,.03,.04,'sine');},

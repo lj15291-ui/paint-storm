@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import {A,loadModel,modelBounds} from './assets.js';
 
-export const RAR=[{n:'普通',c:'#a9b4c9'},{n:'稀有',c:'#4aa8ff'},{n:'史詩',c:'#b978ff'},{n:'傳說',c:'#ffb81c'}];
+export const RAR=[{n:'普通',c:'#a9b4c9'},{n:'稀有',c:'#4aa8ff'},{n:'史詩',c:'#b978ff'},{n:'傳奇',c:'#ffb81c'}];
 const hx6=n=>'#'+('000000'+(n>>>0).toString(16)).slice(-6);
 export const SKINS=[
  {id:'none',n:'原廠塗裝',rar:0,price:0},
@@ -162,62 +162,25 @@ export function dressMesh(o,frame,sk){
 
 /* ---------- charms ---------- */
 const std=(c,r,m,o)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,...o});
-const COLN=[0xff2a86,0x1fc4ff];
-/* hanging charm model: origin = the point it hangs from, hangs down -y */
-function charmModel(k,team){
- const g=new THREE.Group();
- const add=(geo,mat,x,y,z,rx,ry,rz)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x||0,y||0,z||0);if(rx||ry||rz)m.rotation.set(rx||0,ry||0,rz||0);m.castShadow=false;g.add(m);return m;};
- const gold=std(0xf2c14a,.25,1),white=std(0xf4f4f0,.5,0),dark=std(0x15171d,.5,.1);
- if(k==='dice'){
-  const dg=new THREE.Group();dg.position.y=-.02;dg.rotation.set(.5,.6,0);g.add(dg);
-  const dm=new THREE.Mesh(new THREE.BoxGeometry(.034,.034,.034),white);dm.castShadow=false;dg.add(dm);
-  const PL={1:[[0,0]],2:[[-1,-1],[1,1]],3:[[-1,-1],[0,0],[1,1]],4:[[-1,-1],[1,-1],[-1,1],[1,1]],5:[[-1,-1],[1,-1],[0,0],[-1,1],[1,1]],6:[[-1,-1],[-1,0],[-1,1],[1,-1],[1,0],[1,1]]};
-  for(const [nx,ny,nz,c] of [[0,1,0,1],[0,-1,0,6],[1,0,0,2],[-1,0,0,5],[0,0,1,3],[0,0,-1,4]])for(const [a,b] of PL[c]){
-   const u=nx?[0,1,0]:[1,0,0],v=nz?[0,1,0]:[0,0,1],d=.0085;
-   const pip=new THREE.Mesh(new THREE.SphereGeometry(.0042,8,6),dark);pip.castShadow=false;
-   pip.position.set(nx*.0172+u[0]*a*d+v[0]*b*d,ny*.0172+u[1]*a*d+v[1]*b*d,nz*.0172+u[2]*a*d+v[2]*b*d);
-   pip.scale.set(nx?.45:1,ny?.45:1,nz?.45:1);dg.add(pip);
-  }
- }else if(k==='ball'){
-  add(new THREE.SphereGeometry(.02,12,10),std(COLN[team],.15,0,{envMapIntensity:1.4}),0,-.022,0);
-  add(new THREE.SphereGeometry(.006,6,5),std(0xffffff,.1,0),.008,-.015,-.016);
- }else if(k==='chili'){
-  add(new THREE.ConeGeometry(.013,.07,8),std(0xe0261c,.35,.05),0,-.04,0,Math.PI);
-  add(new THREE.CylinderGeometry(.005,.007,.016,6),std(0x2f9a3a,.6,0),0,-.003,0);
- }else if(k==='coin'){
-  add(new THREE.CylinderGeometry(.024,.024,.005,18),gold,0,-.028,0,Math.PI/2);
-  add(new THREE.CylinderGeometry(.016,.016,.0055,18),std(0xd69a1a,.3,1),0,-.028,0,Math.PI/2);
- }else if(k==='star'){
-  const s=new THREE.Shape();for(let i=0;i<10;i++){const r=i%2?.011:.026,a=-Math.PI/2+i*Math.PI/5;s[i?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r);}s.closePath();
-  add(new THREE.ExtrudeGeometry(s,{depth:.008,bevelEnabled:false}),std(0xffd23f,.3,.6,{emissive:0xffa000,emissiveIntensity:.5}),0,-.03,-.004);
- }else if(k==='skull'){
-  const bone=std(0xeee8d8,.55,0);
-  add(new THREE.SphereGeometry(.022,12,10),bone,0,-.026,0).scale.set(1,.9,.95);
-  add(new THREE.BoxGeometry(.022,.012,.02),bone,0,-.048,.002);
-  for(const sx of [-1,1])add(new THREE.SphereGeometry(.0065,6,5),dark,sx*.009,-.026,-.017);
- }else if(k==='crown'){
-  add(new THREE.CylinderGeometry(.026,.022,.014,12,1,true),gold,0,-.02,0);
-  for(let i=0;i<5;i++){const a=i/5*6.283;add(new THREE.ConeGeometry(.006,.02,5),gold,Math.cos(a)*.024,-.005,Math.sin(a)*.024);}
-  add(new THREE.SphereGeometry(.008,8,6),std(0xff2a4a,.15,.2,{emissive:0xff1030,emissiveIntensity:.8}),0,-.02,-.024);
- }
- return g;
-}
 
 /* a charm on its little chain, hanging true to gravity from a spot on the marker and swinging as the marker moves */
 const _q=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_p=new THREE.Vector3(),_e=new THREE.Euler();
-/* the season's charms are real models: [model, height in metres] */
-const CM={candy:['ch_cane',.064],orna:['ch_sock',.06],gift:['xm_gift',.048],ginger:['ch_ginger',.06],bell:['ch_bell',.056],snowman:['xm_snowman',.068],tree:['xm_tree',.074],deer:['ch_deer',.064],flake:['ch_globe',.058]};
-/* each(mesh): what the caller wants done to every mesh, also to those that arrive later */
+/* every charm is a real model made for it (work/charms, Blender) with its own eye to hang by: [model, height in metres, glow] */
+const CM={dice:['ch_dice',.058],ball:['ch_ball',.056],chili:['ch_chili',.064],coin:['ch_coin',.054],star:['ch_star',.066,.22],skull:['ch_skull',.056],crown:['ch_crown',.054],
+ candy:['ch_candy',.064],orna:['ch_sock',.064],gift:['ch_gift',.058],ginger:['ch_ginger',.062],bell:['ch_bell',.057],snowman:['ch_snowman',.064],tree:['ch_tree',.064],deer:['ch_deer',.064],flake:['ch_globe',.064]};
+/* the glass of the snow globe: clear in the middle, bright towards its rim, with the light's reflections on it */
+let GLASS=null;const glass=()=>{if(!GLASS){GLASS=std(0xeaf6ff,.03,0,{transparent:true,envMapIntensity:1.6,depthWrite:false});GLASS.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>','#include <opaque_fragment>\n{float f=pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);vec3 s=reflectedLight.directSpecular+reflectedLight.indirectSpecular;gl_FragColor=vec4(mix(s,vec3(.62,.78,.92),f*.45),clamp(.03+f*.62+dot(s,vec3(.4)),0.,1.));}');};GLASS.customProgramCacheKey=()=>'glass';}return GLASS;};
+const LINK=[];/* one oval link of the chain, for near and far */
+/* each(mesh): what the caller wants done to every mesh, also to those that arrive later; userData.ready: when the model is there */
 export function makeCharm(id,scale=1.25,each=null,near=true){
  const pv=new THREE.Group();pv.name='charm';pv.scale.setScalar(scale);
- const steel=std(0xaeb6c2,.3,1);for(let i=0;i<4;i++){const l=new THREE.Mesh(new THREE.TorusGeometry(.0042,.0012,5,10),steel);l.position.y=-.004-i*.0066;l.rotation.y=i%2?Math.PI/2:0;pv.add(l);}
+ const lk=near?1:0;LINK[lk]=LINK[lk]||[new THREE.TorusGeometry(.0036,.00105,near?10:5,near?22:9).scale(1,1.32,1),std(0xc3cad6,.22,1,{envMapIntensity:1.25})];for(let i=0;i<4;i++){const l=new THREE.Mesh(...LINK[lk]);l.position.y=-.004-i*.0066;l.rotation.y=(i%2?Math.PI/2:0)+.35;pv.add(l);}
  const put=cm=>{cm.position.y=-.029;pv.add(cm);if(each)cm.traverse(o=>{if(o.isMesh)each(o);});},q=CM[id];
  if(each)pv.traverse(o=>{if(o.isMesh)each(o);});
- if(!q)put(charmModel(id,0));
- else{const fill=()=>{const ch=A[q[0]].scene.children,b=modelBounds(q[0]),k=q[1]/b.size.y,m=ch[near?0:Math.min(1,ch.length-1)].clone(),g=new THREE.Group(),t=new THREE.Group();g.add(m);g.position.set(-(b.min.x+b.max.x)/2*k,-b.max.y*k+.002,-(b.min.z+b.max.z)/2*k);g.scale.setScalar(k);t.rotation.y=Math.PI;t.add(g);
-   if(id==='flake'){/* the front half of the glass */const r=(b.max.x-b.min.x)*.44,s=new THREE.Mesh(new THREE.SphereGeometry(r,24,18),std(0xe4f4ff,.04,.1,{transparent:true,opacity:.2,envMapIntensity:2.2,depthWrite:false}));s.position.set((b.min.x+b.max.x)/2,b.max.y-r,b.min.z+r*1.04);s.renderOrder=3;g.add(s);}
+ if(q){const fill=()=>{const ch=A[q[0]].scene.children,b=modelBounds(q[0]),k=q[1]/b.size.y,m=ch[near?0:Math.min(1,ch.length-1)].clone(),g=new THREE.Group(),t=new THREE.Group();g.add(m);g.position.set(0,-b.max.y*k+.002,0);if(q[2]){const c=m.material=m.material.clone();c.emissive=new THREE.Color(0xffffff);c.emissiveMap=c.map;c.emissiveIntensity=q[2];}g.scale.setScalar(k);t.rotation.y=Math.PI;t.add(g);
+   if(id==='flake'){const s=new THREE.Mesh(new THREE.SphereGeometry(.62,near?48:20,near?32:14),glass());s.position.set(0,-1.03,0);s.renderOrder=3;g.add(s);}
    const w=new THREE.Group();w.add(t);put(w);};
-  if(A[q[0]])fill();else loadModel(q[0]).then(fill).catch(()=>{});}
+  pv.userData.ready=A[q[0]]?Promise.resolve(fill()):loadModel(q[0]).then(fill).catch(()=>{});}
  pv.userData.sw={ax:0,az:0,vx:0,vz:0,p:null,v:new THREE.Vector3()};return pv;
 }
 export function swingCharm(pv,dt){
