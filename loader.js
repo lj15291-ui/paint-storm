@@ -2,7 +2,7 @@
 window.__load=async(commit,q='high',dir='',W=1408,H=780,D=2)=>{const R='https://raw.githubusercontent.com/lj15291-ui/paint-storm/'+commit+'/';
  const [h,js,nw]=await Promise.all(['bench.html','bench.js','new.json'].map(f=>fetch(R+dir+f).then(r=>{if(!r.ok)throw new Error(f+' '+r.status);return r.text();})));const NEW=new Set(JSON.parse(nw));
  try{localStorage.setItem('ps2_q2',q);localStorage.removeItem('ps2_pr_'+q);}catch(e){}
- const pre=`<script>(()=>{const NEW=new Set(${JSON.stringify([...NEW])}),R=${JSON.stringify(R)},MAIN='https://raw.githubusercontent.com/lj15291-ui/paint-storm/main/',f0=window.fetch.bind(window);
+ const pre=`<script>(()=>{const NEW=new Set(${JSON.stringify([...NEW])}),R=${JSON.stringify(R)},MAIN='https://raw.githubusercontent.com/lj15291-ui/paint-storm/${dir?'0573aca':'main'}/',f0=window.fetch.bind(window);
   const map=u=>{let s=typeof u==='string'?u:u&&u.url||String(u);const m=s.match(/assets\\/.*$/);if(m&&!/^(blob|data):/.test(s)){const p=m[0].split('?')[0];return (NEW.has(p)?R+'b/':MAIN)+p;}return s;};
   window.fetch=(u,o)=>f0(map(u),o);
   for(const [k,v] of [['innerWidth',${W}],['innerHeight',${H}],['devicePixelRatio',${D}]])Object.defineProperty(window,k,{get:()=>v,configurable:true});

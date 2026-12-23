@@ -44,7 +44,7 @@ html,body{height:100%;margin:0;background:#15171c;color:var(--ink);font-family:"
 #ammo{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));font-weight:800;text-shadow:0 2px 6px #000}
 #ammo b{font-size:44px;font-variant-numeric:tabular-nums}#ammo small{font-size:18px;color:var(--dim)}
 #fps{position:absolute;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));font:12px ui-monospace,monospace;color:var(--dim);white-space:pre;text-align:right}
-#dmg{position:absolute;inset:0;box-shadow:inset 0 0 160px rgba(255,40,60,.0);transition:box-shadow .3s}
+#dmg{position:absolute;inset:0;box-shadow:inset 0 0 160px var(--c,#ff283c);opacity:0;transition:opacity .3s;will-change:opacity}/* painted once per colour; only its strength changes */
 #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%,#262a35,#101216);padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
 .lbox{width:min(520px,100%);text-align:center}
 .lbox h1{font-size:54px;margin:0;letter-spacing:.08em;background:linear-gradient(90deg,var(--red),#ffd23f,var(--blue));-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -576,9 +576,11 @@ body.shopping .lb-badge{visibility:hidden}
 @media (max-width:760px),(max-height:520px){.sea-bd{grid-template-columns:1fr 1fr}.sea-st{min-height:200px}#seaList{grid-template-columns:1fr;max-height:200px}.sea{padding:10px 12px 9px;gap:0 10px}.sea-t{font-size:16px}}
 @media (max-width:520px){.sea-bd{grid-template-columns:1fr}}
 .big .fl{filter:brightness(.25) saturate(2)}.big:disabled .fl{filter:grayscale(1) brightness(.6)}
-.mc-snow{--bg:linear-gradient(115deg,#0d2a5c,#3b8fd6)}#modes .mc-snow{grid-column:1/-1;aspect-ratio:6/1}#modes .mc-snow .mbg{background-position:50% 62%}
+.mc-snow{--bg:linear-gradient(115deg,#0d2a5c,#3b8fd6)}#modes .mc-snow{grid-column:1/-1;aspect-ratio:6/1}#modes .mc-snow .mbg{background-position:50% 14%}
 #modes .mc-snow::after{content:"限定";position:absolute;right:14px;top:12px;font-size:13px;font-weight:900;color:#fff;background:#d2243c;border-radius:7px;padding:3px 10px}
-@media (max-width:760px){#modes .mc-snow{aspect-ratio:3/1}}
+/* nobody's head is cut off when a card is flat */
+.mc-giant .mbg{background-position:50% 5%}.mc-arcade .mbg{background-position:50% 24%}.mc-ctf .mbg{background-position:50% 30%}.mc-official .mbg{background-position:50% 60%}
+@media (max-width:760px){#modes .mc-snow{aspect-ratio:3/1}#modes .mc-snow .mbg{background-position:50% 0}}
 .card{box-sizing:border-box}#pick .mc{aspect-ratio:4.5/1}#pick .mc-snow{aspect-ratio:9.3/1}#pick .card{gap:11px;padding:16px 20px 20px}@media (max-width:760px){#pick .mc,#pick .mc-snow{aspect-ratio:3/1}}
 
 /* map cards in the picker */
@@ -645,6 +647,15 @@ body.xmas .sea-bd::before{content:"";grid-column:1/-1;height:34px;margin:-12px -
 @media (max-height:520px){.xcap{height:20px;top:-6px}.xcap.lg{height:27px;top:-8px}.xcap.edge{height:30px}.xcap.string{height:38px}}
 @media (prefers-reduced-motion:reduce){.xcap.string{animation:none}}
 body.xmas .mcur::before{content:"";position:absolute;left:0;right:0;top:-3px;height:28px;z-index:3;pointer-events:none;background:url(assets/ui/x_snow.webp) -320px 0/auto 100% repeat-x;filter:drop-shadow(0 2px 2px rgba(4,10,24,.45));-webkit-mask:linear-gradient(90deg,transparent,#000 9px,#000 calc(100% - 9px),transparent);mask:linear-gradient(90deg,transparent,#000 9px,#000 calc(100% - 9px),transparent)}
+/* whole-gun looks: little cards under the list of markers */
+.it .nw.lk{background:#b07a10}
+#shLook{display:flex;gap:8px;flex:0 0 auto}
+#shLook[hidden]{display:none}
+#shLook button{flex:1 1 0;min-width:0;appearance:none;border:0;border-bottom:4px solid var(--rc);border-radius:10px;background:#0e1524;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);color:inherit;padding:7px 12px;min-height:44px;text-align:left;font:inherit;cursor:pointer}
+#shLook button b{display:block;font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#shLook button i{display:block;font-style:normal;font-size:11.5px;font-weight:800;color:var(--rc)}
+#shLook button.on{background:rgba(255,207,36,.13);box-shadow:inset 0 0 0 2.5px var(--ac)}
+#shLook button:hover{background:#172138}
 </style>
 
 </head>
