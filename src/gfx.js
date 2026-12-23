@@ -39,24 +39,25 @@ export function fastShadowShader(renderer){
  THREE.ShaderChunk.shadowmap_pars_fragment=s;
 }
 /* ---------- pictures ----------
-   A picture is held twice, by the page and by the graphics card: the page lets go of its copy as soon as the card has it. src: [file, how
-   it is decoded], for getting it again. */
-const RAW={premultiplyAlpha:'none',colorSpaceConversion:'none'},BLOB=new WeakMap();
+   A picture is held twice, by the page and by the graphics card: the page lets go of its copy as soon as the card has it. src: [file or its
+   bytes, how it is decoded], for getting it again. */
+const RAW={premultiplyAlpha:'none',colorSpaceConversion:'none'},BLOB=new WeakMap(),SRC=new WeakMap();
+const file=async u=>{if(u instanceof Blob)return u;const r=await fetch(u);if(!r.ok)throw new Error(u);return r.blob();};
 const shut=t=>{t.onUpdate=()=>{t.onUpdate=null;const b=t.source.data;if(!b)return;const w=b.width,h=b.height;if(b.close)b.close();else if(b.getContext)b.width=b.height=1;else return;t.source.data={width:w,height:h};};return t;};
-export function single(t,url,opt){if(!t||!t.source.data)return t;if(url)t.userData.src=[url,opt||RAW];if(t.userData.one)return t;t.userData.one=1;return shut(t);}
+export function single(t,url,opt){if(!t||!t.source.data)return t;if(url)SRC.set(t,[url,opt||RAW]);if(t.userData.one)return t;t.userData.one=1;return shut(t);}
 /* a second view (the shop, the season's box) is a graphics card of its own: what it shows gets pictures of its own, and is seen when they
    are there. bag: what this view holds; empty it before the next thing is shown */
 export const newBag=()=>({m:new Map(),n:0});
 export function emptyBag(b){b.n++;for(const p of b.m.values())p.then(t=>{t.dispose();const d=t.source.data;if(d&&d.close)d.close();},()=>{});b.m.clear();}
-export function forView(o,bag){o.traverse(q=>{if(!q.isMesh||q.userData.fv)return;q.userData.fv=1;const J=[],one=m=>{const K=Object.keys(m).filter(k=>m[k]&&m[k].isTexture&&m[k].userData.src);if(!K.length)return m;const ud=m.userData;m.userData={};const c=m.clone();c.userData=m.userData=ud;c.onBeforeCompile=m.onBeforeCompile;c.customProgramCacheKey=m.customProgramCacheKey;
-   for(const k of K){const t=m[k];let p=bag.m.get(t);if(!p)bag.m.set(t,p=(async()=>{const [u,w]=t.userData.src,r=await fetch(u);if(!r.ok)throw new Error(u);const n=t.clone();n.userData={};n.source=new THREE.Source(await createImageBitmap(await r.blob(),w));n.needsUpdate=true;return shut(n);})());J.push(p.then(n=>{c[k]=n;}));}return c;},
+export function forView(o,bag){o.traverse(q=>{if(!q.isMesh||q.userData.fv)return;q.userData.fv=1;const J=[],one=m=>{const K=Object.keys(m).filter(k=>m[k]&&m[k].isTexture&&SRC.has(m[k]));if(!K.length)return m;const ud=m.userData;m.userData={};const c=m.clone();c.userData=m.userData=ud;c.onBeforeCompile=m.onBeforeCompile;c.customProgramCacheKey=m.customProgramCacheKey;
+   for(const k of K){const t=m[k];let p=bag.m.get(t);if(!p)bag.m.set(t,p=(async()=>{const [u,w]=SRC.get(t),n=t.clone();n.userData={};n.source=new THREE.Source(await createImageBitmap(await file(u),w));n.needsUpdate=true;return shut(n);})());J.push(p.then(n=>{c[k]=n;}));}return c;},
    ms=Array.isArray(q.material)?q.material.map(one):one(q.material),v=q.visible,at=bag.n;if(!J.length)return;q.visible=false;Promise.all(J).then(()=>{if(at!==bag.n)return;q.material=ms;q.visible=v;}).catch(e=>console.warn('view',e));});return o;}
 /* the pictures of a place nobody is in leave the graphics card (their files, a few hundred kilobytes each, stay at hand); they come back
    before the place is shown again */
-const pics=(g,f)=>g.traverse(o=>{for(const m of [].concat(o.material||[]))for(const k in m){const t=m[k];if(t&&t.isTexture&&t.userData.src&&t.userData.one)f(t);}});
+const pics=(g,f)=>g.traverse(o=>{for(const m of [].concat(o.material||[]))for(const k in m){const t=m[k];if(t&&t.isTexture&&SRC.has(t)&&t.userData.one)f(t);}});
 export async function park(from,here,off){const K=new Set(),L=new Set();pics(here,t=>K.add(t));for(const g of from)pics(g,t=>{if(!t.userData.away&&!K.has(t)&&!t.source.data.close)L.add(t);});
- for(const t of L)try{if(!BLOB.has(t)){const r=await fetch(t.userData.src[0]);if(!r.ok)continue;BLOB.set(t,await r.blob());}if(!off())return;t.dispose();t.userData.away=1;}catch(e){}}
-export async function unpark(g,r){const L=new Set();pics(g,t=>{if(t.userData.away)L.add(t);});await Promise.all([...L].map(async t=>{t.source.data=await createImageBitmap(BLOB.get(t),t.userData.src[1]);t.userData.away=0;shut(t);t.needsUpdate=true;r.initTexture(t);}));}
+ for(const t of L)try{if(!BLOB.has(t))BLOB.set(t,await file(SRC.get(t)[0]));if(!off())return;t.dispose();t.userData.away=1;}catch(e){}}
+export async function unpark(g,r){const L=new Set();pics(g,t=>{if(t.userData.away)L.add(t);});await Promise.all([...L].map(async t=>{t.source.data=await createImageBitmap(BLOB.get(t),SRC.get(t)[1]);t.userData.away=0;shut(t);t.needsUpdate=true;r.initTexture(t);}));}
 /* a light's shadow map with a depth picture the card can compare against by itself */
 export function shadowTarget(renderer,light){
  const sh=light.shadow;if(!fastShadowShader.on||sh.map)return;const w=sh.mapSize.x,h=sh.mapSize.y;

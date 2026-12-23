@@ -1,6 +1,6 @@
-/* loading: every model is a separate glTF made from the original models (original UVs and textures, LOD meshes);
-   the geometry sits base64 inside the .gltf, textures are .webp files under assets/tex (or tex_lo on low quality).
-   Browsers cache all of it for the next visit. */
+/* loading: every model is one file, a glTF made from the original models (original UVs and textures, LOD meshes) with its geometry and
+   its pictures (webp) inside; only the sharp normal maps and the big colour maps are files of their own (assets/tex), because they come
+   later. Browsers cache all of it for the next visit. (made by embed.py) */
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {single} from './gfx.js';
@@ -13,7 +13,7 @@ const HALLM=/^(bk_|hv_)/,GEARM=/^(ar_(std|lite|plate|heavy)|mk_(std|rapid|tact|h
 const LIST=['bk_tri','bk_cyl','bk_mat','bk_bean','bk_can','bk_board','bk_pole','mk_std','pod'];
 const IMGS=[['wall_col','assets/wall_col.jpg'],['wall_emi','assets/wall_emi.jpg'],['net','assets/net.png'],['turf_col','assets/turf_col.webp'],['turf_nrm','assets/turf_nrm.webp']];
 /* expected sizes for the progress bar when the server sends no Content-Length */
-const EXPECT={bk_tri_l:.12e6,bk_cyl_l:.08e6,bk_mat_l:.11e6,bk_bean_l:.1e6,bk_can_l:.11e6,bk_board_l:.07e6,bk_pole_l:.02e6,mk_std:1.6e6,mk_std_l:.21e6,pod:.38e6,soldier:.72e6,wall_col:.11e6,wall_emi:.03e6,net:.26e6,turf_col:.3e6,turf_nrm:.9e6};
+const EXPECT={bk_tri_l:0.48e6,bk_cyl_l:0.447e6,bk_mat_l:0.518e6,bk_bean_l:0.504e6,bk_can_l:0.519e6,bk_board_l:0.453e6,bk_pole_l:0.0808e6,mk_std:3.22e6,mk_std_l:0.747e6,pod:0.658e6,soldier:0.717e6,wall_col:0.111e6,wall_emi:0.0256e6,net:0.257e6,turf_col:0.139e6,turf_nrm:0.966e6};
 
 /* a dropped connection ("Failed to fetch") is tried again a few times, waiting a little longer each time, before giving up */
 export async function fetchRetry(url){let err;for(let a=0;a<4;a++){try{const r=await fetch(url);if(r.ok)return r;err=new Error(url+' '+r.status);if(r.status===404)break;}catch(e){err=e;}await new Promise(r=>setTimeout(r,[500,1200,2500,0][a]));}throw err;}
@@ -34,15 +34,12 @@ async function fetchOnce(url,name,onBytes){
  onBytes(name,got,got);return out.buffer;
 }
 
-/* the .gltf keeps its geometry as base64 inside the JSON; some hosts refuse to fetch data: URLs, so repack it as a GLB in memory
-   (header + JSON chunk + binary chunk). Low quality points the textures at the half-size copies. */
-function toGLB(text,low){
- const j=JSON.parse(text),b=j.buffers[0],s=b.uri.slice(b.uri.indexOf(',')+1),raw=atob(s),bin=new Uint8Array(raw.length);
- for(let i=0;i<raw.length;i++)bin[i]=raw.charCodeAt(i);
- delete b.uri;b.byteLength=bin.length;
- /* the baked normal map starts at 1024 for everyone (fast first load); the 2048 copy streams in afterwards */
- if(j.images)for(const im of j.images)if(im.uri&&(low||/_osn\.webp$/.test(im.uri)))im.uri=im.uri.replace(/^tex\//,'tex_lo/');
- if(j.images)for(const im of j.images)if(im.uri)im.name='assets/'+im.uri;/* a picture knows its file */
+/* the file keeps its geometry as base64 inside the JSON; some hosts refuse to fetch data: URLs, so repack it as a GLB in memory
+   (header + JSON chunk + binary chunk). The pictures are taken out and handed to PICS, which decodes them itself */
+const bytes=s=>{if(Uint8Array.fromBase64)return Uint8Array.fromBase64(s);const raw=atob(s),b=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)b[i]=raw.charCodeAt(i);return b;};
+function toGLB(j){
+ const b=j.buffers[0],bin=bytes(b.uri.slice(b.uri.indexOf(',')+1));
+ delete b.uri;b.byteLength=bin.length;j.images=[];
  const js=new TextEncoder().encode(JSON.stringify(j));
  const jl=(js.length+3)&~3,bl=(bin.length+3)&~3,out=new Uint8Array(12+8+jl+8+bl),dv=new DataView(out.buffer);
  dv.setUint32(0,0x46546C67,true);dv.setUint32(4,2,true);dv.setUint32(8,out.length,true);
@@ -51,7 +48,11 @@ function toGLB(text,low){
  return out.buffer;
 }
 
-const parse=async(file,onBytes)=>{const buf=await fetchBuf('assets/'+file+'.json',file,onBytes);/* glTF JSON, served as .json */return new GLTFLoader().parseAsync(toGLB(new TextDecoder().decode(buf),LOWQ),'assets/');};
+const RAW={premultiplyAlpha:'none',colorSpaceConversion:'none'};
+/* a model's own pictures; on low quality at half size (a quarter of the memory) */
+const PICS=im=>p=>({name:'PICS',loadTexture:i=>{const q=im[p.json.textures[i].source];if(!q)return null;return q.t=q.t||(async()=>{let b=await createImageBitmap(q.blob,RAW);if(LOWQ&&q.name!=='osn'&&b.width>256)b=await createImageBitmap(b,{...RAW,resizeWidth:b.width>>1,resizeHeight:b.height>>1,resizeQuality:'high'});
+ const t=new THREE.Texture(b);t.flipY=false;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.needsUpdate=true;return single(t,q.blob,RAW);})();}});
+const parse=async(file,onBytes)=>{const buf=await fetchBuf('assets/'+file+'.json',file,onBytes),j=JSON.parse(new TextDecoder().decode(buf)),im=(j.images||[]).map(q=>({name:q.name,blob:new Blob([bytes(q.b64)],{type:q.mimeType})})),l=new GLTFLoader();l.register(PICS(im));return l.parseAsync(toGLB(j),'assets/');};
 /* what is still on its way */
 const PEND=new Set();export const track=p=>{PEND.add(p);const d=()=>PEND.delete(p);p.then(d,d);return p;};
 /* waits until everything asked for has arrived, ms at most; on(0..1): how far */
@@ -89,7 +90,7 @@ const prep=k=>prepNode(k,A[k].scene);
 function prepNode(k,node){
  const cast=!HALLM.test(k);/* in the hall one light stand-in casts all the shadows (world.js) */
  node.traverse(o=>{if(!o.isMesh)return;o.castShadow=cast;o.receiveShadow=true;
-  const m=o.material;for(const t of [m.map,m.normalMap,m.roughnessMap,m.metalnessMap])if(t){t.anisotropy=Math.min(t===m.map?8:4,ANISO);single(t,t.name);}
+  const m=o.material;for(const t of [m.map,m.normalMap,m.roughnessMap,m.metalnessMap])if(t){t.anisotropy=Math.min(t===m.map?8:4,ANISO);single(t);}
   /* the normal map is baked in object space from the original 5M-triangle surface: every level, near or far, shades like the original */
   if((GEARM.test(k)||A[k]&&A[k].userData.osn)&&m.normalMap&&m.normalMapType!==THREE.ObjectSpaceNormalMap){m.normalMapType=THREE.ObjectSpaceNormalMap;m.needsUpdate=true;}});
 }
@@ -143,7 +144,7 @@ export async function detailFor(name,level){
   for(const [m,f] of ms){if(level==='mid'&&HALLM.test(name)&&!NEAR.test(name))continue;await sharp(m,f);}
   if(level==='mid')return true;
   /* 2. the fine mesh of a bunker, with its own pictures */
-  if(NEAR.test(name)){const g=await parse(name,()=>{});const o=g.scene.children[0],m=o.material;for(const t of [m.map,m.normalMap,m.roughnessMap,m.metalnessMap])if(t){t.anisotropy=ANISO;single(t,t.name);}m.normalMapType=THREE.ObjectSpaceNormalMap;
+  if(NEAR.test(name)){const g=await parse(name,()=>{});const o=g.scene.children[0],m=o.material;for(const t of [m.map,m.normalMap,m.roughnessMap,m.metalnessMap])if(t)t.anisotropy=ANISO;m.normalMapType=THREE.ObjectSpaceNormalMap;
    const t0=await texture('assets/tex/'+name+'_osn.webp');await calm();const t=upload(t0),old=m.normalMap;m.normalMap=t;if(old)old.dispose();upload(m.map);if(m.roughnessMap)upload(m.roughnessMap);o.castShadow=false;o.receiveShadow=true;
    for(const lod of REG[name]||[]){lod.levels[0].distance=NEARD;lod.addLevel(o.clone(),0);}}
   await new Promise(r=>setTimeout(r,50));return true;
