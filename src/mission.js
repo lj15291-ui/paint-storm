@@ -59,7 +59,7 @@ function base(o){return Object.assign({time:240,goalText:'',rule:{},lives:3,used
  place(f){f.rsp=f.team===1?this.foeBack||9:5;const p=this.at?this.at(f):null;if(p){const q=free(p[0],p[1]);f.x=q.x;f.z=q.z;if(p[2]!=null)f.yaw=p[2];}},
  /* you come back while you have lives left; the computer players come back unless the mission says no */
  resp(f){if(f.isPlayer)return this.used<this.lives;return this.back?this.back(f):true;},
- step(dt){const P=G.player;
+ step(dt){const P=G.player;if(!M)return;
   if(!P.alive&&!P.cnt){P.cnt=1;this.used++;if(this.used>=this.lives){endMatch(1,'復活次數用完了');return;}}
   if(P.alive){P.cnt=0;/* health comes back when nobody has hit you for a while */P.calm=P.hp<(P.lh||100)?0:(P.calm||0)+dt;P.lh=P.hp;if(P.calm>3.5&&P.hp<P.maxHp){P.hp=Math.min(P.maxHp,P.hp+22*dt);P.lh=P.hp;}}
   this.tick(dt,P);},

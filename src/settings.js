@@ -4,13 +4,22 @@ import {G} from './game.js';
 import {mouse} from './input.js';
 import {setVolume,setAmbience} from './sound.js';
 
-const KEY='ps2_set',VER='3.0',BUILD='12-23 18:20';
+const KEY='ps2_set',VER='3.1',BUILD='12-24 00:37';
 export const S={nick:'',sens:1,inv:false,adsm:0,assist:false,af:0,bright:1,fov:75,recoil:1,shake:true,sfx:.8,tbs:1,tbo:.85,tbl:{},touchInit:false,lobg:0,radar:true,gog:true,fps:false,amb:.7};
 const $=id=>document.getElementById(id);
+const DEF={...S};
 function load(){
- try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'));}catch(e){}
+ try{const j=JSON.parse(localStorage.getItem(KEY)||'{}');if(j&&typeof j==='object'&&!Array.isArray(j))Object.assign(S,j);}catch(e){}
  try{const old=localStorage.getItem('ps2_sens');if(old&&!localStorage.getItem(KEY))S.sens=+old||1;}catch(e){}
  try{if(!S.nick)S.nick=localStorage.getItem('ps2_name')||'';}catch(e){}
+ /* whatever was stored, every setting ends up as something its control could have set (a wrong number here could black out the picture) */
+ for(const r of ROWS){const k=r.k;if(!k||!(k in DEF))continue;const v=S[k];
+  if(r.type==='range')S[k]=typeof v==='number'&&isFinite(v)?Math.max(r.min,Math.min(r.max,v)):DEF[k];
+  else if(r.type==='check')S[k]=typeof v==='boolean'?v:DEF[k];
+  else if(r.type==='seg')S[k]=r.opts.some(o=>o[0]===v)?v:DEF[k];
+  else if(r.type==='text')S[k]=typeof v==='string'?v.replace(/[<>&"'`\\]/g,'').trim().slice(0,r.max):DEF[k];}
+ if(!S.tbl||typeof S.tbl!=='object'||Array.isArray(S.tbl))S.tbl={};
+ for(const k of Object.keys(S.tbl)){const q=S.tbl[k];if(!q||typeof q!=='object'||Object.values(q).some(x=>typeof x==='number'&&!isFinite(x)||typeof x==='string'))delete S.tbl[k];}
 }
 export function saveSettings(){save();}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem('ps2_name',S.nick);}catch(e){}}
@@ -78,7 +87,7 @@ export function initSettings({renderer,qname,onQuality}){
   else if(r.type==='check'){el.checked=!!S[r.k];el.onchange=()=>{S[r.k]=el.checked;apply();save();};}
   else if(r.type==='text'){el.value=S[r.k]||'';el.oninput=()=>{S[r.k]=el.value.trim().slice(0,r.max);save();};}
   else if(r.type==='seg'){const paint=()=>{for(const b of el.children)b.classList.toggle('on',+b.dataset.v===S[r.k]);};paint();el.onclick=e=>{const b=e.target.closest('button');if(!b)return;S[r.k]=+b.dataset.v;paint();apply();save();};}
-  else if(r.type==='qual'){el.onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.v!==qname)onQuality(b.dataset.v);};}
+  else if(r.type==='qual'){el.onclick=e=>{const b=e.target.closest('button');if(!b)return;for(const q of el.children)q.classList.toggle('on',q===b);onQuality(b.dataset.v);};}
   else if(r.type==='fs'){const lbl=()=>{el.textContent=document.fullscreenElement?'離開全螢幕':'進入全螢幕';};lbl();document.addEventListener('fullscreenchange',lbl);
    el.onclick=()=>{try{if(document.fullscreenElement)document.exitFullscreen();else{const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(p&&p.catch)p.catch(()=>{el.textContent='這裡不能全螢幕';});}}catch(e){el.textContent='這裡不能全螢幕';}};}
  }

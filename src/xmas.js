@@ -6,18 +6,13 @@ import {OBS} from './layout.js';
 import {makeSnow,useSnow} from './snowground.js';
 import {SN} from './snowfeet.js';
 import {A,loadModel,modelBounds} from './assets.js';
-import {turned} from './gfx.js';
+import {turned,flock} from './gfx.js';
 
 /* the season's models: tree, present, snowman (what is missing is made in code) */
 let LX=null;export const XM={ready:false},loadXmas=()=>LX=LX||Promise.all(['xm_tree','xm_tree2','xm_gift2','xm_snowman','xm_chest'].map(n=>loadModel(n).catch(()=>{}))).then(()=>{XM.ready=true;});
 /* many copies of one level of a model, each standing on the ground: list of [x, z, height, turn] */
 function standing(name,lv,list,mat){const ch=A[name].scene.children,m=ch[Math.min(lv,ch.length-1)],mt=turned(mat||m.material),b=modelBounds(name),o=new THREE.Object3D(),q=new THREE.Matrix4(),im=new THREE.InstancedMesh(m.geometry,mt,list.length);m.updateMatrix();q.makeTranslation(-(b.min.x+b.max.x)/2,-b.min.y,-(b.min.z+b.max.z)/2).multiply(m.matrix);
  list.forEach(([x,z,h,a],i)=>{o.position.set(x,0,z);o.rotation.set(0,a,0);o.scale.setScalar(h/b.size.y);o.updateMatrix();im.setMatrixAt(i,o.matrix.multiply(q));});im.frustumCulled=false;im.receiveShadow=true;im.castShadow=false;return im;}
-
-/* the few trees close to you are drawn from the fine model, the rest from the light one */
-function nearFar(name,fine,list,R,far,near){const im=[standing(name,0,list,far),standing(fine,0,list,near)],M=im.map(q=>q.instanceMatrix.array.slice()),is=list.map(()=>0);let key='',v=new THREE.Vector3();
- const put=()=>{const n=[0,0];list.forEach((_,i)=>{const k=is[i];im[k].instanceMatrix.array.set(M[k].subarray(i*16,i*16+16),16*n[k]++);});im.forEach((q,k)=>{q.count=n[k];q.instanceMatrix.needsUpdate=true;});};
- im[0].onBeforeRender=(r,s,cam)=>{v.setFromMatrixPosition(cam.matrixWorld);let k2='';list.forEach(([x,z,h],i)=>{const d=Math.hypot(x-v.x,z-v.z)*Math.min(1,5/h);is[i]=d<(is[i]?R+1:R)?1:0;if(is[i])k2+=i+',';});if(k2!==key){key=k2;put();}};put();return im;}
 
 let grp=null,sg=null,on=false;const QX={};export const xmasFor=q=>Object.assign(QX,q);
 const BULB=[0xff3344,0xffc21a,0x2fd46a,0x33a8ff];
@@ -34,10 +29,11 @@ function treeGeo(){
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));return g;
 }
 /* decorated trees at the given spots [x, z, height], lights slung over the field, presents under the trees */
-export function decorate(grp,spots,H=5.95){const o=new THREE.Object3D(),c=new THREE.Color();
+export function decorate(grp,spots,H=5.95){const o=new THREE.Object3D(),c=new THREE.Color(),seen=()=>{for(let p=grp;p;p=p.parent)if(!p.visible)return false;return true;};let sd=4711;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);/* the same for everybody */
  {const B=[];
-  if(A.xm_tree){/* their little lamps glow a bit in the dark */const lit=n=>{const m=A[n].scene.children[0].material.clone();m.emissive=new THREE.Color(0xffffff);m.emissiveMap=m.map;m.emissiveIntensity=.16;return m;},L=spots.map(([x,z,h])=>[x,z,h*1.12,Math.random()*6.28]);
-   if(A.xm_tree2)grp.add(...nearFar('xm_tree','xm_tree2',L,QX.grass?13:8,lit('xm_tree'),lit('xm_tree2')));else grp.add(standing('xm_tree',0,L,lit('xm_tree')));}
+  if(A.xm_tree){/* their little lamps glow a bit in the dark */const lit=n=>{const m=A[n].scene.children[0].material.clone();m.emissive=new THREE.Color(0xffffff);m.emissiveMap=m.map;m.emissiveIntensity=.16;return m;},L=spots.map(([x,z,h])=>[x,z,h*1.12,rnd()*6.28]),at=L.map(([x,z,h])=>[x,h/2,z,h*.56]),mt=lit('xm_tree');
+   /* the few trees close to you from the fine model, the others from lighter and lighter ones */
+   grp.add(...flock([...(A.xm_tree2?[[standing('xm_tree2',0,L,lit('xm_tree2')),0]]:[]),[standing('xm_tree',0,L,mt),A.xm_tree2?(QX.grass?13:8):0],[standing('xm_tree',1,L,mt),QX.grass?24:16]],at,seen));}
   else{const T1=new THREE.InstancedMesh(treeGeo(),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,side:THREE.DoubleSide}),spots.length),K=new THREE.InstancedMesh(new THREE.CylinderGeometry(.05,.06,.16,8),new THREE.MeshStandardMaterial({color:0x5a3a22,roughness:.9}),spots.length),star=new THREE.InstancedMesh(new THREE.OctahedronGeometry(.055),new THREE.MeshBasicMaterial({color:new THREE.Color(0xffd44a).multiplyScalar(1.8),toneMapped:false}),spots.length);
   spots.forEach(([x,z,h],i)=>{o.position.set(x,0,z);o.rotation.set(0,Math.random()*6,0);o.scale.setScalar(h);o.updateMatrix();T1.setMatrixAt(i,o.matrix);o.position.y=.08*h;o.updateMatrix();K.setMatrixAt(i,o.matrix);o.position.y=1.05*h;o.scale.set(h,h*1.3,h*.5);o.updateMatrix();star.setMatrixAt(i,o.matrix);
    const n=Math.round(14+h*4);for(let k=0;k<n;k++){const y=.14+.86*(k/n),r=.345*(1-y/1.05)+.012,a=k*2.4;B.push([x+Math.cos(a)*r*h,y*h,z+Math.sin(a)*r*h,.05+.008*h,k]);}});
@@ -51,9 +47,9 @@ export function decorate(grp,spots,H=5.95){const o=new THREE.Object3D(),c=new TH
   const cg=new THREE.BufferGeometry();cg.setAttribute('position',new THREE.Float32BufferAttribute(cord,3));
   bulbs.frustumCulled=false;grp.add(bulbs,new THREE.LineSegments(cg,new THREE.LineBasicMaterial({color:0x16301f})));
   /* presents under them */
-  const P=[];for(const [x,z] of spots)for(let k=0;k<3;k++){const s=.3+Math.random()*.42;P.push([x+(Math.random()-.5)*2.6-Math.sign(x)*.3,z+(Math.random()-.5)*2.4,s,Math.random()*3]);}
-  if(A.xm_gift2){/* every second one in red paper with a green ribbon */const m0=A.xm_gift2.scene.children[0].material,m=m0.clone(),pr=m0.onBeforeCompile;m.onBeforeCompile=(q,r)=>{pr&&pr.call(m,q,r);q.vertexShader=q.vertexShader.replace('#include <common>','#include <common>\nvarying float vSw;').replace('#include <begin_vertex>','#include <begin_vertex>\n vSw=mod(float(gl_InstanceID),2.);');q.fragmentShader=q.fragmentShader.replace('#include <common>','#include <common>\nvarying float vSw;').replace('#include <map_fragment>','#include <map_fragment>\n if(vSw>.5)diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.grb*vec3(1.5,.75,.9),smoothstep(.02,.1,abs(diffuseColor.r-diffuseColor.g)));');};m.customProgramCacheKey=()=>'giftswap';
-   grp.add(standing('xm_gift2',0,P.map(([x,z,s,a])=>[x,z,s*1.25,a]),m));return;}
+  const P=[];for(const [x,z] of spots)for(let k=0;k<3;k++){const s=.3+rnd()*.42;P.push([x+(rnd()-.5)*2.6-Math.sign(x)*.3,z+(rnd()-.5)*2.4,s,rnd()*3]);}
+  if(A.xm_gift2){/* every second one in red paper with a green ribbon */const m0=A.xm_gift2.scene.children[0].material,m=m0.clone(),pr=m0.onBeforeCompile;m.onBeforeCompile=(q,r)=>{pr&&pr.call(m,q,r);q.vertexShader=q.vertexShader.replace('#include <common>','#include <common>\nvarying float vSw;').replace('#include <begin_vertex>','#include <begin_vertex>\n vSw=step(.5,fract(instanceMatrix[3].x*7.31+instanceMatrix[3].z*3.17));');q.fragmentShader=q.fragmentShader.replace('#include <common>','#include <common>\nvarying float vSw;').replace('#include <map_fragment>','#include <map_fragment>\n if(vSw>.5)diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.grb*vec3(1.5,.75,.9),smoothstep(.02,.1,abs(diffuseColor.r-diffuseColor.g)));');};m.customProgramCacheKey=()=>'giftswap';
+   const L=P.map(([x,z,s,a])=>[x,z,s*1.25,a]);grp.add(...flock([[standing('xm_gift2',0,L,m),0],[standing('xm_gift2',1,L,m),9]],L.map(([x,z,h])=>[x,h/2,z,h*.9]),seen));return;}
   const box=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({roughness:.45}),P.length),r1=new THREE.InstancedMesh(new THREE.BoxGeometry(1.015,1.015,.2),new THREE.MeshStandardMaterial({roughness:.35}),P.length*2);
   P.forEach(([x,z,s,a],i)=>{o.position.set(x,s*.42,z);o.rotation.set(0,a,0);o.scale.set(s,s*.84,s);o.updateMatrix();box.setMatrixAt(i,o.matrix);box.setColorAt(i,c.set([0xc8202f,0x1f7a45,0xf2efe6,0x245fb8][i%4]));r1.setMatrixAt(i*2,o.matrix);r1.setColorAt(i*2,c.set([0xffd34a,0xf4f1e8,0xc8202f,0xe9eef6][i%4]));o.rotation.y=a+Math.PI/2;o.updateMatrix();r1.setMatrixAt(i*2+1,o.matrix);r1.setColorAt(i*2+1,c);});grp.add(box,r1);}
 }

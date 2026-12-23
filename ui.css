@@ -61,7 +61,6 @@ input[type=range]{accent-color:var(--ac)!important}
 .lb-nav button+button{border-left:0}
 .lb-nav button:hover{color:var(--ac);background:linear-gradient(180deg,#43517200,#0000),linear-gradient(180deg,#46557a,#222c43)}
 .lb-nav button:active{transform:translateY(4px);box-shadow:inset 0 1px 0 rgba(255,255,255,.15)}
-.lb-nav svg{width:26px;height:26px;stroke-width:2}
 .mcur,.mc{clip-path:none;border-radius:14px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18),0 5px 0 #0b101b,0 10px 18px rgba(0,0,0,.4)}
 .mcur{box-shadow:inset 0 0 0 2px rgba(255,207,36,.75),0 5px 0 #0b101b,0 10px 18px rgba(0,0,0,.4)}
 .mc{border-left:0}.mc.on{box-shadow:inset 0 0 0 3px var(--ac),0 5px 0 var(--lip)}
@@ -92,7 +91,7 @@ input[type=range]{accent-color:var(--ac)!important}
 #feed{left:auto;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));align-items:flex-end;gap:5px;font-size:14px}
 #feed div{display:flex;align-items:center;gap:7px;padding:4px 11px;border-radius:8px;background:rgba(13,18,30,.74);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);animation:fin .18s ease-out}
 @keyframes fin{from{transform:translateX(24px);opacity:0}}
-.ki{height:15px;fill:#eef2f9}.ki.hs{height:18px;fill:#ff4d63}.ki .v{fill:#141a28}
+
 
 /* health and ammo */
 #hp{left:max(18px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));gap:10px;height:46px;padding:0 18px 0 12px;isolation:isolate;color:#fff}
@@ -265,7 +264,13 @@ body.shopping .lb-badge{visibility:hidden}
 .sea-card .sea-hd>b{font-size:36px;text-shadow:0 2px 14px rgba(5,12,30,.9)}.sea-card .sea-hd #seaX{position:absolute;right:14px;top:14px;background:rgba(8,16,36,.72)}.sea-card .sea-own{margin-right:6px}
 @media (max-height:520px){.sea-card .sea-hd{min-height:64px}}
 .sea-card .sea-hd{flex:none}
-@media (max-height:520px){.sea-card{overflow:auto;max-height:94vh}.sea-card>*{flex:none}.sea-card .sea-st{min-height:0;height:170px}.sea-card #seaList{max-height:140px;overflow:auto;grid-template-columns:1fr 1fr}.sea-card .sea-own{margin-right:56px}.sea-card .sea-hd #seaX{width:38px;height:38px;top:10px}}
+.sea-card .sea-hd>b,.sea-card .sea-hd>span{white-space:nowrap}
+/* lower windows: the scene and the list shrink, so the buttons never lie on them */
+@media (min-height:521px) and (max-height:780px) and (min-width:761px){.sea-card .sea-hd{min-height:92px}.sea-card .sea-st{min-height:0;height:min(330px,calc(100vh - 404px))}.sea-card #seaList{max-height:min(300px,calc(100vh - 436px))}}
+/* a phone held upright: one column that scrolls, the buttons stay at the bottom */
+@media (max-width:760px) and (min-height:521px){.sea-card{overflow:auto;max-height:94vh}.sea-card>*{flex:none}.sea-card .sea-hd>b{font-size:28px}.sea-card .sea-st{min-height:0;height:min(46vw,34vh)}.sea-card #seaList{grid-template-columns:1fr 1fr;max-height:none;overflow:visible}.sea-card .two .big{font-size:17px!important;white-space:nowrap;padding-inline:8px}}
+@media (max-width:760px),(max-height:520px){.sea-card .two{position:sticky;bottom:-24px;z-index:3;margin-inline:-20px;padding:10px 20px 22px;background:linear-gradient(180deg,transparent,#0b1530 26%)}}
+@media (max-height:520px){.sea-card{overflow:auto;max-height:94vh}.sea-card>*{flex:none}.sea-card .sea-st{min-height:0;height:clamp(110px,calc(94vh - 236px),170px)}.sea-card #seaList{max-height:clamp(84px,calc(94vh - 264px),140px);overflow:auto;grid-template-columns:1fr 1fr}.sea-card .sea-own{margin-right:56px}.sea-card .sea-hd #seaX{width:38px;height:38px;top:10px}}
 
 /* ---------- the Christmas dress: painted snow, lamps and fir over the interface ---------- */
 .xcap{display:none;position:absolute;left:3px;right:3px;top:-8px;height:27px;z-index:3;pointer-events:none;background:url(assets/ui/x_snow.webp) var(--cx,0) 0/auto 100% repeat-x;filter:drop-shadow(0 2px 2px rgba(4,10,24,.45));-webkit-mask:linear-gradient(90deg,transparent,#000 9px,#000 calc(100% - 9px),transparent);mask:linear-gradient(90deg,transparent,#000 9px,#000 calc(100% - 9px),transparent)}
@@ -286,11 +291,39 @@ body.xmas .sea-bd::before{content:"";grid-column:1/-1;height:34px;margin:-12px -
 @media (prefers-reduced-motion:reduce){.xcap.string{animation:none}}
 body.xmas .mcur::before{content:"";position:absolute;left:0;right:0;top:-3px;height:28px;z-index:3;pointer-events:none;background:url(assets/ui/x_snow.webp) -320px 0/auto 100% repeat-x;filter:drop-shadow(0 2px 2px rgba(4,10,24,.45));-webkit-mask:linear-gradient(90deg,transparent,#000 9px,#000 calc(100% - 9px),transparent);mask:linear-gradient(90deg,transparent,#000 9px,#000 calc(100% - 9px),transparent)}
 /* whole-gun looks: little cards under the list of markers */
-.it .nw.lk{background:#b07a10}
-#shLook{display:flex;gap:8px;flex:0 0 auto}
-#shLook[hidden]{display:none}
-#shLook button{flex:1 1 0;min-width:0;appearance:none;border:0;border-bottom:4px solid var(--rc);border-radius:10px;background:#0e1524;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);color:inherit;padding:7px 12px;min-height:44px;text-align:left;font:inherit;cursor:pointer}
-#shLook button b{display:block;font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#shLook button i{display:block;font-style:normal;font-size:11.5px;font-weight:800;color:var(--rc)}
-#shLook button.on{background:rgba(255,207,36,.13);box-shadow:inset 0 0 0 2.5px var(--ac)}
-#shLook button:hover{background:#172138}
+.sh-l.sm.parts{max-height:min(33vh,340px)}
+/* a laptop's window: less air between the lines, and the button to buy or wear is always in sight */
+@media (max-height:880px){.sh-p{gap:9px}.sh-l:not(.sm) .it{padding:6px 12px;gap:1px}.sh-d{gap:7px;padding-top:0}.sh-d p{line-height:1.42}.sh-v,.sh-l.sm~.sh-v{min-height:110px}}
+/* a phone held sideways: the list on the left, the thing itself and its button on the right */
+@media (max-height:520px) and (min-width:600px){.sh-p{width:min(812px,100%);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);gap:7px 14px;overflow:hidden;padding-block:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-bottom))}
+ .sh-h{grid-area:1/1}#shTabs{grid-area:2/1}.sh-p .sh-l,.sh-p .sh-l.sm,.sh-p .sh-l.sm.parts{grid-area:3/1;max-height:none;min-height:0;overflow:auto;align-content:start}
+ .sh-p .sh-v,.sh-p .sh-l.sm~.sh-v{grid-area:1/2/4/3;align-self:start;min-height:0;height:calc(100% - 206px)}.sh-p .sh-d{grid-area:1/2/4/3;align-self:end;max-height:200px;overflow:auto;gap:5px;padding-inline:4px}.sh-hint{display:none}
+ .sh-d h3{font-size:17px}.sh-d p{font-size:13px}.sh-d .sb{font-size:12px;line-height:1.25}.sh-d .big{padding-block:9px;font-size:17px}.sh-h>b{font-size:21px}#shTabs button{padding-block:7px}}
+.sh-d .big{position:sticky;bottom:0;z-index:2}.sh-d .big:disabled{opacity:1;color:#8f9ab0}
+.sh-l.parts h4{grid-column:1/-1;margin:8px 2px 0;font:800 13px/1.3 'Noto Sans TC',sans-serif;letter-spacing:.06em;color:#aeb9cf}.sh-l.parts h4:first-child{margin-top:0}
+.it .fg{color:#cfd8ea;font-weight:700}
+
+/* ---------- drawn icons (one sheet, nine a row): <i class="ic NAME"> takes the size of the text round it ---------- */
+.ic{display:inline-block;flex:0 0 auto;width:1.5em;height:1.5em;vertical-align:-.4em;font-style:normal;background:url(assets/ui/icons.webp) no-repeat;background-size:900% 300%;background-position:calc(var(--x)*12.5%) calc(var(--y)*50%);--x:0;--y:0}
+.ic.book{--x:1}.ic.net{--x:2}.ic.cup{--x:3}.ic.medal{--x:4}.ic.target{--x:5}.ic.gear{--x:6}.ic.coin{--x:7}.ic.flake{--x:8}
+.ic.gun,.ic.vest,.ic.spray,.ic.charm,.ic.suit,.ic.chest,.ic.cal,.ic.lock,.ic.crown{--y:1}.ic.vest{--x:1}.ic.spray{--x:2}.ic.charm{--x:3}.ic.suit{--x:4}.ic.chest{--x:5}.ic.cal{--x:6}.ic.lock{--x:7}.ic.crown{--x:8}
+.ic.fire,.ic.aim,.ic.jump,.ic.crouch,.ic.slide,.ic.reload,.ic.pin,.ic.board,.ic.pause{--y:2}.ic.aim{--x:1}.ic.jump{--x:2}.ic.crouch{--x:3}.ic.slide{--x:4}.ic.reload{--x:5}.ic.pin{--x:6}.ic.board{--x:7}.ic.pause{--x:8}
+.lb-nav button{gap:3px}.lb-nav .ic{width:38px;height:38px;margin:0;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45));transition:transform .12s}.lb-nav button:hover .ic{transform:translateY(-2px) scale(1.08)}
+.lb-sq .ic{width:32px;height:32px;margin:0}.lb-h .ic,.sh-h .ic{margin-right:.35em}.seg .ic{width:1.8em;height:1.8em;margin:-.4em .3em -.4em -.2em;vertical-align:middle}.seg button:not(.on) .ic{filter:drop-shadow(0 0 1px rgba(255,255,255,.75))}
+.c::before{border-radius:0;width:1.2em;height:1.2em;box-shadow:none;background:url(assets/ui/icons.webp) 87.5% 0/900% 300% no-repeat}
+.fl{width:1.25em;height:1.25em;vertical-align:-.26em;background:url(assets/ui/icons.webp) 100% 0/900% 300% no-repeat}.big .fl,.big:disabled .fl{filter:none}.big:disabled .fl{filter:grayscale(1)}
+@media (max-width:1100px){.lb-nav .ic{width:30px;height:30px}.lb-nav button{gap:1px}}
+.it small .ic{width:1.35em;height:1.35em;margin:-.2em .25em -.2em 0;vertical-align:-.3em}.big .ic{margin:-.35em .35em -.35em 0}
+.tb .ic{width:74%;height:74%;margin:0;pointer-events:none;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.55))}
+/* elimination badges: one drawn sign for what you just did */
+.kb{display:inline-block;flex:0 0 auto;font-style:normal;background:url(assets/ui/kills.webp) calc(var(--k)*12.5%) 0/900% 100% no-repeat;--k:0}
+.kb.khead{--k:1}.kb.k2{--k:2}.kb.k3{--k:3}.kb.k4{--k:4}.kb.kace{--k:5}.kb.kfire{--k:6}.kb.kmate{--k:7}.kb.ksnow{--k:8}
+#feed .kb{width:27px;height:27px;margin:-4px -1px}
+#kill{gap:2px}#kill .kb{width:clamp(64px,11vh,96px);height:clamp(64px,11vh,96px);filter:drop-shadow(0 4px 7px rgba(0,0,0,.55))}#kill .kb.k3,#kill .kb.k4,#kill .kb.kace{width:clamp(76px,13.5vh,120px);height:clamp(76px,13.5vh,120px)}
+#kill.go .kb{animation:kstamp .32s cubic-bezier(.2,1.5,.4,1)}@keyframes kstamp{0%{transform:scale(2.1);opacity:0}55%{transform:scale(.9);opacity:1}100%{transform:scale(1)}}
+#kill .kp{display:flex;gap:5px;height:8px}#kill .kp i{width:8px;height:8px;border-radius:50%;background:#ffcf24;box-shadow:0 0 0 1.5px rgba(10,12,18,.75)}#kill .kp i.h{background:#ff4d63}
+@media (prefers-reduced-motion:reduce){#kill.go .kb{animation:none}}
+/* a phone held upright: the title stands beside the badge, clear of the coins; every button's name on one line */
+@media (max-width:480px){#lobby .lb-title{left:calc(max(16px,env(safe-area-inset-left)) + 62px);transform:none;text-align:left}#lobby .lb-drag{top:calc(max(12px,env(safe-area-inset-top)) + 136px)}}
+@media (max-width:345px){#lobby .lb-title small{display:none}#lobby .lb-title h1{font-size:20px;line-height:46px;letter-spacing:.06em}}
+@media (max-width:700px){.lb-nav button{white-space:nowrap;font-size:11.5px;letter-spacing:0;padding-inline:1px}}

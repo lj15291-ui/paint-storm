@@ -18,7 +18,7 @@ export function initInput(cv,onPause){
  addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='MetaLeft'||e.code==='MetaRight')clearKeys();syncMods(e);});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearKeys();});
  addEventListener('blur',()=>{clearKeys();mouse.fire=mouse.ads=false;last=null;});
- document.addEventListener('pointerlockchange',()=>{mouse.locked=document.pointerLockElement===canvas;skip=2;last=null;if(!mouse.locked&&!mouse.noLock)onPause&&onPause();});
+ document.addEventListener('pointerlockchange',()=>{mouse.locked=document.pointerLockElement===canvas;if(mouse.locked){refused=0;mouse.noLock=false;}skip=2;last=null;if(!mouse.locked&&!mouse.noLock)onPause&&onPause();});
  document.addEventListener('pointerlockerror',()=>{mouse.noLock=true;});
  addEventListener('mousemove',e=>{
   syncMods(e);const pv=last;last={x:e.clientX,y:e.clientY};
@@ -36,11 +36,14 @@ export function initInput(cv,onPause){
  addEventListener('mouseup',e=>{if(e.button===0)mouse.fire=false;if(e.button===2&&!mouse.adsToggle)mouse.ads=false;});
  canvas.addEventListener('contextmenu',e=>e.preventDefault());
 }
-export function lock(){
+/* the browser refuses the lock for about a second after Esc, and without a fresh click. Then the free pointer turns the view for the moment
+   (it stops at the edge of the window) and the next click tries again; where it never works (an embedded page) three clicks are enough to know */
+let refused=0;
+export function lock(click){
  if(document.body.classList.contains('touch')){mouse.noLock=true;return;}/* phones: no pointer lock, the touch controls turn the view */
- mouse.noLock=false;
- try{const r=canvas.requestPointerLock({unadjustedMovement:true});if(r&&r.catch)r.catch(()=>{try{const r2=canvas.requestPointerLock();if(r2&&r2.catch)r2.catch(()=>{mouse.noLock=true;});}catch(e){mouse.noLock=true;}});}
- catch(e){try{canvas.requestPointerLock();}catch(e2){mouse.noLock=true;}}
+ if(click&&refused>=3)return;mouse.noLock=false;const no=()=>{if(!mouse.locked){mouse.noLock=true;if(click)refused++;}};
+ try{const r=canvas.requestPointerLock({unadjustedMovement:true});if(r&&r.catch)r.catch(()=>{try{const r2=canvas.requestPointerLock();if(r2&&r2.catch)r2.catch(no);}catch(e){no();}});}
+ catch(e){try{canvas.requestPointerLock();}catch(e2){no();}}
 }
 /* touch controls feed the same inputs: a fresh press (slide), and the joystick (x right, z back, length up to 1) */
 export function press(code){taps[code]=true;}

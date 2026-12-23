@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {SN} from './snowfeet.js';
 import {burst} from './paint.js';
 import {HX,HZ} from './layout.js';
+import {collide} from './physics.js';
 import {sfx} from './sound.js';
 import {A,lodObject,modelBounds} from './assets.js';
 import {moving} from './gfx.js';
@@ -60,5 +61,7 @@ export function rescue(f){
  for(const m of G.fighters){if(!m.frozen||m.team!==f.team)continue;const d=Math.hypot(m.x-f.x,m.z-f.z);if(d>=bd)continue;
   let closer=0;for(const q of G.fighters)if(q!==f&&q.alive&&q.ai&&q.team===f.team&&Math.hypot(q.x-m.x,q.z-m.z)<d)closer++;if(closer>0)continue;bd=d;best=m;}
  if(!best)return null;/* a fixed place beside it, so the way there is worked out once and not every frame */
- const a=(f.slot||0)*1.26;return {x:Math.max(-HX+1,Math.min(HX-1,best.x+Math.cos(a)*.95)),z:Math.max(-HZ+1,Math.min(HZ-1,best.z+Math.sin(a)*.95))};
+ /* on its own side of it if somebody can stand there, else the next free side round it (never inside a bunker) */
+ const a0=(f.slot||0)*1.26;let q=null;for(let k=0;k<8;k++){const a=a0+(k%2?1:-1)*Math.ceil(k/2)*.785;q={x:best.x+Math.cos(a)*.95,z:best.z+Math.sin(a)*.95};const x=q.x,z=q.z;collide(q,.62);if(Math.hypot(q.x-x,q.z-z)<.02)break;}
+ return {x:q.x,z:q.z};
 }

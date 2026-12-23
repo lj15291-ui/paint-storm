@@ -256,6 +256,8 @@ export function aimPoint(o,d,max){
  if(Math.abs(d.x)>1e-4)best=Math.min(best,((d.x>0?HX:-HX)-o.x)/d.x);if(Math.abs(d.z)>1e-4)best=Math.min(best,((d.z>0?HZ:-HZ)-o.z)/d.z);
  return best<.8?null:{x:o.x+d.x*best,y:Math.max(0,o.y+d.y*best),z:o.z+d.z*best};
 }
+/* is the way out of a muzzle free for the next few metres (the real bunkers, not their rough outlines) */
+export function muzzleClear(o,d,far){_ray.set(o,d);for(const g of W.bunkers){const bx=g.userData.box;if(bx.distanceToPoint(o)>far||!_ray.ray.intersectsBox(bx))continue;const q=soup(g.userData.col);if(ray(q.P,q.I,o,d,far,q.side))return false;}return true;}
 /* a clean field for a new match */
 export const splatMaps=()=>splatTex;
 export function resetPaint(){SN.reset();if(BFX.clear)BFX.clear();balls.length=0;if(!page)return;drawBalls();page.live.length=0;page.head=page.top=0;page.g.setDrawRange(0,0);D.l.fill(0);for(let i=0;i<ND;i++)D.c[i*4+3]=0;dAny=true;stepDrops(0);}

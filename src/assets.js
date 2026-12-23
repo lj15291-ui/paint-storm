@@ -14,7 +14,7 @@ const HALLM=/^(bk_|hv_)/,GEARM=/^(ar_(std|lite|plate|heavy)|mk_(std|rapid|tact|h
 const LIST=['bk_tri','bk_cyl','bk_mat','bk_bean','bk_can','bk_board','bk_pole','mk_std','pod'];
 const IMGS=[['wall_col','assets/wall_col.jpg'],['wall_emi','assets/wall_emi.jpg'],['net','assets/net.png'],['turf_col','assets/turf_col.webp'],['turf_nrm','assets/turf_nrm.webp']];
 /* expected sizes for the progress bar when the server sends no Content-Length */
-const EXPECT={bk_tri_l:0.48e6,bk_cyl_l:0.447e6,bk_mat_l:0.518e6,bk_bean_l:0.504e6,bk_can_l:0.519e6,bk_board_l:0.453e6,bk_pole_l:0.0808e6,mk_std:3.22e6,mk_std_l:0.747e6,pod:0.658e6,soldier:0.717e6,wall_col:0.111e6,wall_emi:0.0256e6,net:0.257e6,turf_col:0.139e6,turf_nrm:0.966e6};
+const EXPECT={bk_tri_l:0.48e6,bk_cyl_l:0.451e6,bk_mat_l:0.521e6,bk_bean_l:0.504e6,bk_can_l:0.52e6,bk_board_l:0.453e6,bk_pole_l:0.0808e6,mk_std:3.22e6,mk_std_l:0.747e6,pod:0.658e6,soldier:0.717e6,wall_col:0.111e6,wall_emi:0.0256e6,net:0.257e6,turf_col:0.139e6,turf_nrm:0.966e6};
 
 /* a dropped connection ("Failed to fetch") is tried again a few times, waiting a little longer each time, before giving up */
 export async function fetchRetry(url){let err;for(let a=0;a<4;a++){try{const r=await fetch(url);if(r.ok)return r;err=new Error(url+' '+r.status);if(r.status===404)break;}catch(e){err=e;}await new Promise(r=>setTimeout(r,[500,1200,2500,0][a]));}throw err;}
@@ -94,7 +94,7 @@ const prep=k=>prepNode(k,A[k].scene);
 function prepNode(k,node){
  const cast=!HALLM.test(k);/* in the hall one light stand-in casts all the shadows (world.js) */
  node.traverse(o=>{if(!o.isMesh)return;o.castShadow=cast;o.receiveShadow=true;
-  const m=o.material;for(const t of [m.map,m.normalMap,m.roughnessMap,m.metalnessMap])if(t){t.anisotropy=Math.min(t===m.map?8:4,ANISO);single(t);}
+  const m=o.material;for(const t of [m.map,m.normalMap,m.roughnessMap,m.metalnessMap])if(t){t.anisotropy=Math.min(t===m.map?4:2,ANISO);single(t);}/* more is only seen on the ground */
   /* the normal map is baked in object space from the original 5M-triangle surface: every level, near or far, shades like the original */
   if((GEARM.test(k)||A[k]&&A[k].userData.osn)&&m.normalMap&&m.normalMapType!==THREE.ObjectSpaceNormalMap){m.normalMapType=THREE.ObjectSpaceNormalMap;m.needsUpdate=true;}
   if(GLOW[k])glow(m,GLOW[k]);});
@@ -121,7 +121,7 @@ const NEAR=/^bk_(tri|cyl|mat|bean|can)$/,NEARD=3.4;/* metres */
 async function texture(url){
  const r=await fetchRetry(url);
  const bmp=await createImageBitmap(await r.blob(),{imageOrientation:'none',premultiplyAlpha:'none',colorSpaceConversion:'none'});
- const t=new THREE.Texture(bmp);t.flipY=false;t.anisotropy=ANISO;t.needsUpdate=true;return single(t,url);
+ const t=new THREE.Texture(bmp);t.flipY=false;t.anisotropy=Math.min(/_osn/.test(url)?4:8,ANISO);t.needsUpdate=true;return single(t,url);
 }
 let DLEVEL=null;const DONE={};
 /* first: the marker in your hands (the closest thing to you), then the bunkers, then the boards */
@@ -149,7 +149,7 @@ export async function detailFor(name,level){
   for(const [m,f] of ms){if(level==='mid'&&HALLM.test(name)&&!NEAR.test(name))continue;await sharp(m,f);}
   if(level==='mid')return true;
   /* 2. the fine mesh of a bunker, with its own pictures */
-  if(NEAR.test(name)){const g=await parse(name,()=>{});const o=g.scene.children[0],m=o.material;for(const t of [m.map,m.normalMap,m.roughnessMap,m.metalnessMap])if(t)t.anisotropy=ANISO;m.normalMapType=THREE.ObjectSpaceNormalMap;
+  if(NEAR.test(name)){const g=await parse(name,()=>{});const o=g.scene.children[0],m=o.material;for(const t of [m.map,m.normalMap,m.roughnessMap,m.metalnessMap])if(t)t.anisotropy=Math.min(8,ANISO);m.normalMapType=THREE.ObjectSpaceNormalMap;
    const t0=await texture('assets/tex/'+name+'_osn.webp');await calm();const t=upload(t0),old=m.normalMap;m.normalMap=t;if(old)old.dispose();upload(m.map);if(m.roughnessMap)upload(m.roughnessMap);o.castShadow=false;o.receiveShadow=true;
    for(const lod of REG[name]||[]){lod.levels[0].distance=NEARD;lod.addLevel(o.clone(),0);}}
   await new Promise(r=>setTimeout(r,50));return true;

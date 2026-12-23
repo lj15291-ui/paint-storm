@@ -94,7 +94,8 @@ export function openStory(){
 }
 /* the field first, then the opening scene, then straight into the mission */
 export async function startChapter(i){
- const c=CHAP[i];$('story').hidden=true;missionOff();
+ if(G.state!=='lobby'&&G.state!=='over')return;/* never into a match that is being built or played */
+ const c=CHAP[i];if(!c)return;$('story').hidden=true;missionOff();
  G.story={i,map:c.map,gun:c.gun||null};G.mode='mis';G.diff=c.df;G.winAt=null;setMission(i);
  await H.useMap(c.map);H.hide();
  playCine(c.pre,{title:c.n,sub:c.t,done:()=>H.play()});

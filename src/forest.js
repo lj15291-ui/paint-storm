@@ -121,7 +121,7 @@ function farTex(snow,seed){const t=canvasTex(2048,512,(g,w,h)=>{g.clearRect(0,0,
 function sky(top,mid,low,sun,dir){const m=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{a:{value:new THREE.Color(top)},b:{value:new THREE.Color(mid)},c:{value:new THREE.Color(low)},s:{value:new THREE.Color(sun)},d:{value:new THREE.Vector3(...dir).normalize()}},
  vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:'varying vec3 v;uniform vec3 a,b,c,s,d;float h2(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}void main(){vec3 q=normalize(v);float y=max(q.y,0.);vec3 k=mix(c,b,smoothstep(0.,.16,y));k=mix(k,a,smoothstep(.12,.75,y));vec2 u=q.xz/(q.y+.12)*1.4;float cl=ns(u)*.5+ns(u*2.1)*.3+ns(u*4.3)*.2;k=mix(k,mix(vec3(1.),s,.25),smoothstep(.52,.86,cl)*smoothstep(.03,.25,y)*.75);float g=max(dot(q,d),0.);k+=s*(pow(g,6.)*.16+pow(g,220.)*1.4);gl_FragColor=vec4(k,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'});
- const q=new THREE.Mesh(new THREE.SphereGeometry(160,32,18),m);q.renderOrder=-10;q.frustumCulled=false;return q;}
+ const q=new THREE.Mesh(new THREE.SphereGeometry(160,32,18),m);q.renderOrder=2;/* after everything solid: only what is really sky is worked out */q.frustumCulled=false;return q;}
 
 const built={};let SNW=null,BK=null,TC=null;const PG={},CM=new THREE.MeshBasicMaterial();
 /* models that exist (a list next to them says which); anything missing is made here */
@@ -158,7 +158,7 @@ function make(scene,Q,T,M,snow){
  const bunkers=[],obs=[],trees=[],o=new THREE.Object3D(),geos={},rnd=(()=>{let s=snow?77:31;return ()=>((s=(s*16807)%2147483647)/2147483647);})();
  for(const [k,x,z,ry,s] of SPOTS){const K=KIND[k],name='fo_'+k,g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;let mesh,col;
   const M0=modelSet(k);
-  if(M0){for(const [n,x] of M0.at){const l=lodObject(n,[0,14,34]),t=new THREE.Group();t.matrixAutoUpdate=false;t.matrix.copy(x);t.add(l);const u=new THREE.Group();u.scale.setScalar(s);u.add(t);g.add(u);whiten(l,n,snow);}
+  if(M0){for(const [n,x] of M0.at){const l=lodObject(n,[0,13,25]),t=new THREE.Group();t.matrixAutoUpdate=false;t.matrix.copy(x);t.add(l);const u=new THREE.Group();u.scale.setScalar(s);u.add(t);g.add(u);whiten(l,n,snow);}
    mesh=new THREE.Mesh(M0.col,CM);mesh.scale.setScalar(s);mesh.visible=false;g.add(mesh);col=mesh;}
   else{const q=geos[k]||(geos[k]={geo:PG[k]||(PG[k]=plainGeo(k)),at:[]});mesh=new THREE.Mesh(q.geo,CM);mesh.scale.setScalar(s);mesh.visible=false;g.add(mesh);col=mesh;}
   grp.add(g);g.updateMatrixWorld(true);if(!M0)geos[k].at.push(mesh.matrixWorld.clone());g.userData.col=col;g.userData.id=k;g.userData.box=new THREE.Box3().setFromObject(mesh);bunkers.push(g);obs.push(footprint(k,x,z,ry,s));
@@ -210,7 +210,7 @@ function make(scene,Q,T,M,snow){
  if(snow){const sp=[];for(let z=-HZ+3;z<=HZ-2;z+=6.1)for(const s of [-1,1])sp.push([s*(HX+2.3+rnd()),z+rnd()*2-1,3+rnd()*2.4]);for(const s of [-1,1])for(const x of [-15,-7.5,7.5,15])sp.push([x+rnd()*2-1,s*(HZ+3.6+rnd()),3.4+rnd()*2]);for(const s of [-1,1])sp.push([0,s*(HZ+5.5),9]);decorate(grp,sp,6.6);addFlakes(grp);
   const zz=[];for(let z=-HZ+4;z<HZ;z+=8.2)for(const s of [-1,1])zz.push([s*(HX+.05),z]);const pl=new THREE.InstancedMesh(C(.05,.075,6.7,8),M.bark,zz.length);zz.forEach(([x,z],i)=>{o.position.set(x,3.35,z);o.rotation.set(0,i,0);o.scale.set(1,1,1);o.updateMatrix();pl.setMatrixAt(i,o.matrix);});pl.castShadow=true;pl.frustumCulled=false;grp.add(pl);}
  /* a watchtower behind each side's start: you always know which way is home */
- if(A.fo_tower){const b=modelBounds('fo_tower'),k=6.4/b.size.y;for(const s of [1,-1]){const l=lodObject('fo_tower',[0,20,44]);l.scale.setScalar(k);l.position.set(s*(HX-5)-(b.min.x+b.max.x)/2*k,-b.min.y*k,s*(HZ+3.4));l.rotation.y=s>0?Math.PI:0;whiten(l,'fo_tower',snow);grp.add(l);}}
+ if(A.fo_tower){const b=modelBounds('fo_tower'),k=6.4/b.size.y;for(const s of [1,-1]){const l=lodObject('fo_tower',[0,18,40]);l.scale.setScalar(k);l.position.set(s*(HX-5)-(b.min.x+b.max.x)/2*k,-b.min.y*k,s*(HZ+3.4));l.rotation.y=s>0?Math.PI:0;whiten(l,'fo_tower',snow);grp.add(l);}}
  for(const s of [1,-1]){const f=new THREE.Mesh(new THREE.PlaneGeometry(2.6,1.1),new THREE.MeshStandardMaterial({color:s>0?0xff2f7f:0x22b8ff,emissive:s>0?0xff2f7f:0x22b8ff,emissiveIntensity:.22,side:THREE.DoubleSide,roughness:.8}));f.position.set(s*(HX-9),3.1,s*(HZ+1.6));grp.add(f);const p=new THREE.Mesh(C(.05,.06,3.8,8),M.bark);p.position.set(s*(HX-9)-1.3,1.9,s*(HZ+1.6));grp.add(p);}
  const day={sky:0xcfe3f5,gnd:0x4a4a2a,amb:.95,sun:0xffe9c4,sunI:3,sunP:[-22,34,16],fill:0xb9d2ea,fillI:.4,fillP:[16,16,-18],fog:[0xb9cbb8,26,120]},dusk={sky:0xb9c4ea,gnd:0x8f94b8,amb:1.25,sun:0xffc48c,sunI:2.5,sunP:[-26,22,18],fill:0x8fb0ff,fillI:.7,fillP:[16,16,-18],fog:[0xa9a9cf,20,105]};
  const S=snow?dusk:day;grp.add(snow?sky(0x3a4c8c,0xa79fd0,0xf6c3ae,0xffc890,S.sunP):sky(0x3f86cf,0x9cc7ea,0xe6eddc,0xfff0c8,S.sunP));

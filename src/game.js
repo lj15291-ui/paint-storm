@@ -9,10 +9,10 @@ import {gunShot} from './gunfx.js';
 import {collide,blocked} from './physics.js';
 import {findPath,clear} from './nav.js';
 import {watch,watchStart,watchStop,watchKill,watchDeath,watchSpawn,spotValue,likelyFoe,styleOf} from './brain.js';
-import {fire,updatePaint,paintMat,TEAM_COL,resetPaint,setBallSize,setWind,EAR,WIND,WK,flight,GRAV,aimPoint} from './paint.js';
+import {fire,muzzleClear,updatePaint,paintMat,TEAM_COL,resetPaint,setBallSize,setWind,EAR,WIND,WK,flight,GRAV,aimPoint} from './paint.js';
 import {keys,mouse,takeMouse,tapped,stick} from './input.js';
 import {DETAIL,loadLight,lightOf} from './assets.js';
-import {GUNS,balOf} from './meta.js';
+import {GUNS,balOf,dressed} from './meta.js';
 import {SKINS} from './cosmetics.js';
 import {matchTitle,killNotice} from './titles.js';
 import {sfx,listener,ambience} from './sound.js';
@@ -72,7 +72,7 @@ function makeBot(team,name,giant){
  return {id:0,team,isPlayer:false,name,s,giant:!!giant,scale:giant?GIANT:1,x:0,z:0,y:0,vx:0,vz:0,yaw:0,pitch:0,hp:100,maxHp:100,alive:true,ammo:9999,cd:0,cr:0,rt:0,
   ai:{goal:null,wait:0,think:0,tgt:null,burst:0,stuck:0,det:0,role:'def'},splats:[]};
 }
-function bot(team,k){while(POOL[team].length<=k)POOL[team].push(makeBot(team,NAMES[team][POOL[team].length]));return POOL[team][k];}
+function bot(team,k){while(POOL[team].length<=k){const n=POOL[team].length,N=NAMES[team];POOL[team].push(makeBot(team,N[n%N.length]+(n<N.length?'':1+(n/N.length|0))));}return POOL[team][k];}
 function giantBot(){if(!GIANT_BOT)GIANT_BOT=makeBot(1,'巨人',true);return GIANT_BOT;}
 
 /* cover spots: just behind each bunker as seen from the enemy end, for each team */
@@ -138,7 +138,7 @@ export function startMatch(){tapped('ShiftLeft');tapped('ShiftRight');
   for(const s of G.lineup){if(s.who==='host'){P.team=s.team;list.push(P);}
    else if(s.who!=null){const b=bot(s.team,k[s.team]++);b.wantNet=s.who==='ai'?null:s.who;list.push(b);}}
  }else if(G.duel){list.push(bot(1,0));}/* online 1v1: just you and one friend */
- else{for(let k=0;k<4;k++)list.push(bot(0,k));for(let k=0;k<5;k++)list.push(bot(1,k));}
+ else{const n=G.crowd||5;/* the crowd test: 25 a side */for(let k=0;k<n-1;k++)list.push(bot(0,k));for(let k=0;k<n;k++)list.push(bot(1,k));}
  list.forEach((f,i)=>{f.id=i;f.inMatch=true;f.st={k:0,d:0,h:0,c:0};});clearHud();P.col=G.gear&&G.gear.paint||null;for(const f of list){if(!f.isPlayer)f.col=null;if(M==='snow')f.col=SNOW_COL[f.team];f.frozen=false;f.sv=0;}clearSnow();if(M==='snow')readySnow(list);setBallSize(M==='snow'?2.1:1);for(const f of list)if(f.s)f.s.setHat(M==='snow'||M==='mis'&&G.map==='snow');
  /* places on the start line, and the computer players' jobs in capture the flag (two runners per team) */
  for(const t of [0,1]){const tm=list.filter(f=>f.team===t&&!f.giant);let na=0;tm.forEach((f,k)=>{f.slot=k;f.nTeam=tm.length;if(f.ai){f.ai.role=M==='ctf'&&na<2?'att':'def';if(f.ai.role==='att')na++;}});}
@@ -174,7 +174,7 @@ const BOT_GUN_W={std:.27,rapid:.18,tact:.18,heavy:.14,snp:.12,shot:.11};
 function armBots(){
  INTEL[0].clear();INTEL[1].clear();
  for(const f of G.fighters){if(f.isPlayer||f.giant||f.net!=null)continue;
-  let r=Math.random(),gn=GUNS[0];for(const g of GUNS){r-=BOT_GUN_W[g.id]||0;if(r<=0){gn=g;break;}}if(G.mode==='snow'&&Math.random()<.3)gn=GUNS.find(q=>q.id==='xmas')||gn;if(f.mgun)gn=GUNS.find(q=>q.id===f.mgun)||gn;
+  let r=Math.random(),gn=GUNS[0];for(const g of GUNS){r-=BOT_GUN_W[g.id]||0;if(r<=0){gn=g;break;}}if(G.mode==='snow'&&Math.random()<.3)gn=dressed(GUNS[0],'xmas');if(f.mgun)gn=GUNS.find(q=>q.id===f.mgun)||gn;
   f.gun=gn;f.s.setOutfit(season()&&G.mode!=='mis'&&Math.random()<(G.mode==='snow'?.5:.2)?'santa':'none',f.team);const lk=Math.random()<.45?SKINS[1+Math.random()*16|0].id:'none';const put=()=>{if(f.gun===gn&&f.net==null){f.s.setGun(gn.model,gn.gripL||null);f.s.setLook(lk,'none');}};
   if(lightOf(gn.model))put();else{f.s.setGun('mk_std',null);loadLight(gn.model).then(put).catch(()=>{});}}
 }
@@ -230,6 +230,7 @@ export function step(dt){
  }
  stepPlayer(G.player,dt);
  for(const f of G.fighters)if(!f.isPlayer)stepBot(f,dt);
+ apart(dt);
  if(G.inter<=0&&!(G.cd>0))watch(dt,G.fighters.filter(f=>f.isPlayer||f.net!=null));
  if(G.mode==='ctf')stepFlags(dt);if(G.mode==='snow')stepSnow(dt,true);
  const bodies=G.fighters.map(bodyOf);
@@ -239,6 +240,18 @@ export function step(dt){
  HOOK.tick&&HOOK.tick(dt);
 }
 
+/* nobody stands inside anybody else: the computer players make room for each other and for people */
+const _ap={x:0,z:0};
+function apart(dt){const F=G.fighters,n=F.length,free=f=>!f.isPlayer&&f.net==null&&f.ai;
+ for(const f of F)if(f.ai&&f.ai.room>0)f.ai.room-=dt;
+ for(let i=0;i<n;i++){const a=F[i];if(!a.alive||a.frozen)continue;
+  for(let j=i+1;j<n;j++){const b=F[j];if(!b.alive||b.frozen)continue;let dx=b.x-a.x,dz=b.z-a.z;const R=.7*((a.scale||1)+(b.scale||1))/2;if(dx>R||dx<-R||dz>R||dz<-R)continue;
+   let d=Math.hypot(dx,dz);if(d>=R)continue;const ma=free(a),mb=free(b);if(!ma&&!mb)continue;
+   /* somebody running past one who stands, or crossing another's way, gets by: pushing them would hold them up in a narrow gap */
+   const va=Math.hypot(a.vx||0,a.vz||0),vb=Math.hypot(b.vx||0,b.vz||0);if(va>1.5!==vb>1.5||va>1.5&&a.vx*b.vx+a.vz*b.vz<.6*va*vb)continue;
+   if(d<.02){const w=(a.id*2.4+b.id)*1.7;dx=Math.cos(w);dz=Math.sin(w);d=1;}
+   const push=Math.min(R-(d===1&&R<1?0:d),2.2*dt),ux=dx/d,uz=dz/d;
+   for(const [f,m,o,s] of [[a,ma,mb,-1],[b,mb,ma,1]])if(m){const k=push*(o?.5:1)*s;_ap.x=f.x+ux*k;_ap.z=f.z+uz*k;collide(_ap,.38*(f.scale||1));f.x=_ap.x;f.z=_ap.z;f.ai.room=.5;}}}}
 /* the reload's sounds, each when its step comes round: lid, cap, the balls rattling in, the lid shut */
 function reloadSfx(t0,t1){const at=x=>t0<x&&t1>=x;
  if(at(RL.lidOpen[0]+.03))sfx.lid(1);if(at(RL.cap[0]+.02))sfx.cap();if(at(RL.toss))sfx.toss();if(at(RL.lidClose[0]+.04))sfx.lid(0);
@@ -270,7 +283,7 @@ function roundOver(w){
  msg(w<0?'這回合平手':tname(w)+' 贏下第 '+G.round+' 回合',w<0?'#fff':w===0?'#ff6b7a':'#5cc0ff',2.6);
  HOOK.rend&&HOOK.rend(w);
  /* capture the flag has at most 5 rounds (rounds with no capture can be draws) */
- if(!done&&G.mode==='ctf'&&G.round>=winAt()*2-1){const s=G.score,ww=s[0]>s[1]?0:s[1]>s[0]?1:-1;endMatch(ww,'打完 '+G.round+' 回合');return;}
+ if(!done&&(G.mode==='ctf'?G.round>=winAt()*2-1:G.round>=winAt()*2+2)){/* the others: a match with one draw after another ends too */const s=G.score,ww=s[0]>s[1]?0:s[1]>s[0]?1:-1;endMatch(ww,'打完 '+G.round+' 回合');return;}
  if(done)endMatch(w,tname(w)+' 先贏 '+winAt()+' 回合');else G.inter=3;
 }
 function endMatch(w,why){
@@ -351,7 +364,7 @@ function onHit(ball,body,head,P){
   if(G.mode==='arcade')G.score[att&&!tk?att.team:1-f.team]++;
   if(att&&att.isPlayer){if(tk)teamKill(f);else playerKill(f,head);}
   if(f.isPlayer)playerDied();
-  if(tk)feed(`<b style="color:${css(att.team)}">${att.name}</b> 誤傷隊友 <b style="color:${css(f.team)}">${f.name}</b>`+(G.mode==='arcade'?` · ${tname(1-f.team)} +1`:''),'#ffb347');
+  if(tk)feed(`<b style="color:${css(att.team)}">${att.name}</b><i class="kb kmate"></i><b style="color:${css(f.team)}">${f.name}</b>`+(G.mode==='arcade'?` · ${tname(1-f.team)} +1`:''),'#ffb347');
   else feed(`<b style="color:${css(att?att.team:1-f.team)}">${att?att.name:'?'}</b>${KILL_I(head)}<b style="color:${css(f.team)}">${f.name}</b>`);
   clutchCheck();
   if(f.isPlayer&&f.frozen)msg('你變成雪人了！等隊友來救','#9fe0ff',2.4);
@@ -359,19 +372,22 @@ function onHit(ball,body,head,P){
   const was=G.inter>0;checkWipe();if(!was&&G.inter>0&&!G.net)G.slow=1.25;
  }
 }
-/* the little pictures in the feed: a paintball marker, or a helmet for a head hit */
-const KILL_I=head=>head?'<svg class="ki hs" viewBox="0 0 24 24"><path d="M12 2.5c-5 0-8 3.4-8 8 0 2.4.8 4.2 2 5.500V21h12v-5c1.2-1.3 2-3.1 2-5.5 0-4.6-3-8-8-8z"/><path class="v" d="M7 9.500h10v4H7z"/></svg>':'<svg class="ki" viewBox="0 0 36 24"><path d="M2 10h17V8h13v3.500H20.500V14H15l-1.5 7H9l1-6H6l-4 2z"/><path d="M9 2.500h7V7H9z"/></svg>';
+/* the little badge in the feed */
+const KILL_I=head=>`<i class="kb ${head?'khead':G.mode==='snow'?'ksnow':'k1'}"></i>`;
 const css=t=>t===0?'#ff6b8f':'#5cc8ff';
 /* your eliminations: the notice with head badges, the streak, the match titles */
-function playerKill(V,head){const s=G.stats;s.elims++;if(head)s.heads++;s.streak=(s.streak|0)+1;s.best=Math.max(s.best|0,s.streak);
- if(rounds()){s.rk=(s.rk|0)+1;const foes=G.fighters.filter(f=>f.team!==G.player.team).length;if(foes>=5&&s.rk>=foes)s.ace=(s.ace|0)+1;}
- const t=matchTitle(s.elims),nt=t&&t!==s.mt?t:'';if(nt)s.mt=t;killNotice(V.name||'',css(V.team),!!head,s.streak,nt);if(s.streak>=2){const n=performance.now()/1000;s.mk=n-(s.lk||-9)<4.5?(s.mk||1)+1:1;s.lk=n;s.multi=Math.max(s.multi||1,s.mk);}else{s.lk=performance.now()/1000;s.mk=1;}}
+function playerKill(V,head){const s=G.stats,n=performance.now()/1000;s.elims++;if(head)s.heads++;s.streak=(s.streak|0)+1;s.best=Math.max(s.best|0,s.streak);
+ /* one after another within four and a half seconds, in one life */
+ s.mk=s.streak>1&&n-(s.lk||-9)<4.5?(s.mk||1)+1:1;s.lk=n;s.multi=Math.max(s.multi||1,s.mk);let ace=false;
+ if(rounds()){s.rk=(s.rk|0)+1;const foes=G.fighters.filter(f=>f.team!==G.player.team).length;if(foes>=5&&s.rk>=foes){s.ace=(s.ace|0)+1;ace=true;}}
+ const t=matchTitle(s.elims),nt=t&&t!==s.mt?t:'';if(nt)s.mt=t;
+ killNotice(V.name||'',css(V.team),!!head,s.streak,nt,ace?'kace':s.mk>3?'k4':s.mk>1?'k'+s.mk:head?'khead':s.streak>4?'kfire':G.mode==='snow'?'ksnow':'k1');}
 /* a snowman set free: credit to whoever stood by it */
 function thawed(f,by){if(by){feed(`<b style="color:${css(by.team)}">${by.name}</b> 救出 <b style="color:${css(f.team)}">${f.name}</b>`,'#bfe9ff');if(by.isPlayer){G.stats.saves=(G.stats.saves|0)+1;msg('救出 '+f.name+'！','#9fe0ff',1.4);}}if(f.isPlayer)msg('解凍了！快躲好','#9fe0ff',1.6);HOOK.thaw&&HOOK.thaw(f,by);}
 export {thawed};
 function playerDied(){G.stats.deaths=(G.stats.deaths|0)+1;G.stats.streak=0;G.stats.mk=0;}
 /* you took out a teammate: no credit, and the other side gets the point in arcade */
-function teamKill(V){G.stats.tk=(G.stats.tk|0)+1;sfx.hurt();msg('你誤傷了隊友 '+V.name+(G.mode==='arcade'?'！對手 +1':'！'),'#ff6b7a',2);}
+function teamKill(V){G.stats.tk=(G.stats.tk|0)+1;sfx.hurt();killNotice(V.name||'',css(V.team),false,0,G.mode==='arcade'?'對手 +1':'','kmate');}
 /* last one standing on your side against three or more: win the round from there and it counts as a clutch */
 function clutchCheck(){const P=G.player;if(!rounds()||!P||!P.alive||G.inter>0)return;
  if(alive(P.team)===1&&alive(1-P.team)>=3)G.clutchArm=1;}
@@ -582,6 +598,8 @@ function peekPoint(f,ai){const g=ai.goal,o=g.o;if(!o||o.h<1.15)return {x:g.x,z:g
  /* a peek is a short step out to the side (at most 1.4 m), never a run round the bunker; if that step is blocked, stand up */
  const L=Math.hypot(px-g.x,pz-g.z);if(L>1.4){px=g.x+(px-g.x)/L*1.4;pz=g.z+(pz-g.z)/L*1.4;}
  return Math.abs(px)<HX-1&&Math.abs(pz)<HZ-1&&clear(g.x,g.z,px,pz)?{x:px,z:pz,peek:1}:{x:g.x,z:g.z};}
+/* a spot that a team-mate already stands at or is on the way to is taken */
+const taken=(c,mates)=>mates.some(m=>m.ai&&m.ai.goal&&!m.ai.goal.job?Math.hypot(m.ai.goal.x-c.x,m.ai.goal.z-c.z)<1.3:Math.hypot(m.x-c.x,m.z-c.z)<1.1);
 const rnd01=(a,b)=>{let h=(a*374761393+b*668265263)|0;h=(h^(h>>>13))*1274126177|0;return ((h^(h>>>16))>>>0)/4294967296;};
 /* a spot a bot could not reach: left out for the rest of that life */
 function avoid(ai,g){if(g&&g.c){(ai.bad||(ai.bad=[])).push(g.c);if(ai.bad.length>6)ai.bad.shift();}}
@@ -590,7 +608,7 @@ function avoid(ai,g){if(g&&g.c){(ai.bad||(ai.bad=[])).push(g.c);if(ai.bad.length
 function roam(f,ai,th,mates,deep,sg,gn){
  let e=th;if(!e){let bd=1e9;for(const q of G.fighters)if(q.alive&&q.team!==f.team){const d=Math.hypot(q.x-f.x,q.z-f.z);if(d<bd){bd=d;e=q;}}if(e)e={x:e.x+(Math.random()-.5)*12,z:e.z+(Math.random()-.5)*12};}
  let best=null,bs=-1e9;const want=gn?Math.min(16,likes(gn)):10;
- for(let k=0;k<2;k++)for(const c of COVER[k]){const d=Math.hypot(c.x-f.x,c.z-f.z);if(d<2.5||d>20||sg*c.z<deep||ai.bad&&ai.bad.includes(c))continue;
+ for(let k=0;k<2;k++)for(const c of COVER[k]){const d=Math.hypot(c.x-f.x,c.z-f.z);if(d<4||d>20||sg*c.z<deep||ai.bad&&ai.bad.includes(c)||taken(c,mates))continue;
   let s=-d*.12+Math.random()*2;if(ai.recent&&ai.recent.some(q=>q.c===c||q.c.o===c.o))s-=5;if(ai.goal&&ai.goal.o===c.o)s-=6;
   if(e){s-=Math.abs(Math.hypot(e.x-c.x,e.z-c.z)-want)*.3;if(blocked(e.x,e.z,c.x,c.z,1))s+=2.5;}
   for(const m of mates)if(m.ai&&m.ai.goal&&Math.hypot(m.ai.goal.x-c.x,m.ai.goal.z-c.z)<2.5)s-=4;
@@ -615,12 +633,15 @@ function plan(f,dt,D){G.clk=now();
  if(want!==ai.want){ai.want=want;ai.wantT=0;}else ai.wantT=(ai.wantT||0)+dt;
  let mode=ai.mode||'adv';
  if(want!==mode&&((want==='ret'&&ai.hurtT<2.5)||ai.wantT>1.2)&&!(mode==='ret'&&ai.modeT<3))mode=want;
- const arrived=ai.goal&&Math.hypot(ai.goal.x-f.x,ai.goal.z-f.z)<.6;
+ const arrived=ai.goal&&Math.hypot(ai.goal.x-f.x,ai.goal.z-f.z)<(ai.room>0?1.1:.6);
+ /* nobody in sight and still at the same spot after some seconds: it goes and looks somewhere else, a few metres on at least */
+ if(!ai.sit||ai.tgt||Math.hypot(f.x-ai.sit.x,f.z-ai.sit.z)>2)ai.sit={x:f.x,z:f.z,t:0};else ai.sit.t+=dt;
+ const bored=arrived&&!ai.tgt&&ai.sit.t>(P.k==='anchor'?7:5.5);
  /* caught in the open by a newly seen opponent: duck to the nearest good bunker (a rusher keeps going) */
  const caught=ai.tgt&&!arrived&&ai.goal&&!ai.goal.dive&&P.k!=='rush'&&Math.hypot(ai.goal.x-f.x,ai.goal.z-f.z)>4;
  if(far&&arrived&&mode!=='ret')ai.hold-=dt*2;/* nobody within range of its marker: do not sit here long */
- else if(!TH.length&&arrived)ai.hold-=dt;/* nobody about: move on sooner */
- const need=!ai.goal||ai.goal.job||(arrived&&ai.hold<=0&&!ai.peek)||(mode==='ret'&&ai.mode!=='ret')||(mode==='flank'&&ai.mode!=='flank')||caught;
+ else if((!TH.length||TH[0].guess)&&arrived&&!ai.tgt)ai.hold-=dt*1.3;/* nobody about (only a guess where they might be): move on sooner */
+ const need=!ai.goal||ai.goal.job||bored||(arrived&&ai.hold<=0&&!ai.peek)||(mode==='ret'&&ai.mode!=='ret')||(mode==='flank'&&ai.mode!=='flank')||caught;
  if(!need)return;
  if(mode!==ai.mode)ai.modeT=0;
  if(ai.lane==null||Math.random()<.15)ai.lane=(Math.random()*3|0)-1;
@@ -628,7 +649,7 @@ function plan(f,dt,D){G.clk=now();
  const lx=ai.lane*HX*.55,deep=G.mode==='ctf'&&ai.role==='def'?4:-99,th0=TH[0],turn=!!th0&&!th0.guess&&sg*(f.z-th0.z)<-3,list=COVER[turn?1-f.team:f.team];
  let best=null,bs=-1e9;const top=[];
  for(const c of list){
-  const d=Math.hypot(c.x-f.x,c.z-f.z);if(d<1.5||d>(caught?9:16))continue;if(sg*c.z<deep)continue;
+  const d=Math.hypot(c.x-f.x,c.z-f.z);if(d<(bored?4.5:1.5)||d>(caught?9:16))continue;if(sg*c.z<deep||taken(c,mates))continue;
   const prog=sg*(f.z-c.z)*(turn?-1:1);let s=0;
   if((mode==='adv'||mode==='push')&&!caught&&prog<-1)continue;/* going forward means forward */
   if(ai.recent&&ai.recent.some(q=>q.c===c||q.c.o===c.o))s-=6;/* a bunker it was at a moment ago: go somewhere new */
@@ -697,6 +718,7 @@ function stepBot(f,dt){
   const list=COVER[f.team],sg=f.team===0?1:-1;let cand;
   if(ai.adv){/* flag runner: the next bunkers on the way to the flag */const T=ai.adv,dn=Math.hypot(T.x-f.x,T.z-f.z),dT=c=>Math.hypot(T.x-c.x,T.z-c.z);
    cand=list.filter(c=>dT(c)<dn-2.5&&Math.hypot(c.x-f.x,c.z-f.z)<15).sort((a,b)=>dT(a)-dT(b)).slice(0,3);
+   {const mt=G.fighters.filter(m=>m!==f&&m.alive&&m.team===f.team),fr=cand.filter(c=>!taken(c,mt));if(fr.length)cand=fr;}
    if(!cand.length)cand=[{x:T.x,z:T.z}];}
   else{/* push forward a bit each time; defenders in capture the flag stay on their own half */
    const deep=G.mode==='ctf'&&ai.role==='def'?4:-4;
@@ -724,15 +746,16 @@ function stepBot(f,dt){
  const gd=Math.max(Math.hypot(gx,gz),Math.min(.41,Math.hypot(T.x-f.x,T.z-f.z)));/* arrived only at the end of the route */
  let vx=0,vz=0;
  const runV=(f.giant?3.6:ai.peek?2.4:ai.goal.job||ai.adv?5.6:ai.tgt?4.2:5.2)*(!f.giant&&f.net==null&&f.gun?f.gun.spd||1:1);
- if(gd>.4){vx=gx/gd*runV;vz=gz/gd*runV;f.cr+=(0-f.cr)*Math.min(1,8*dt);
+ if(gd>(ai.room>0&&!ai.goal.job?.9:.4)){vx=gx/gd*runV;vz=gz/gd*runV;f.cr+=(0-f.cr)*Math.min(1,8*dt);
   /* caught in the open by someone it can see: weave side to side while running (not when walking out to peek) */
   if(ai.tgt&&!ai.peek&&!ai.goal.job&&ai.P&&ai.P.k!=='anchor'){const w=Math.sin((G.clk||0)*3.1+f.id*2.3)*2.2;vx+=-gz/gd*w;vz+=gx/gd*w;}}
  else{ai.wait-=dt;ai.hold-=dt;
   /* at cover: crouched behind it; now and then lean / step out to look and shoot, then back */
   const low=ai.goal.o&&ai.goal.o.h<1.15;
-  const up=f.giant||ai.goal.job||ai.peek&&!low||(ai.tgt&&ai.burst>0&&low);
+  if(ai.up>0)ai.up-=dt;
+  const up=f.giant||ai.goal.job||ai.up>0||ai.peek&&!low||(ai.tgt&&ai.burst>0&&low);
   f.cr+=((up?0:1)-f.cr)*Math.min(1,6*dt);}
- if(!f.giant&&!ai.goal.job&&!ai.adv&&ai.P){const atC=Math.hypot(ai.goal.x-f.x,ai.goal.z-f.z)<.6||ai.peek;
+ if(!f.giant&&!ai.goal.job&&!ai.adv&&ai.P){const atC=Math.hypot(ai.goal.x-f.x,ai.goal.z-f.z)<(ai.room>0?1.1:.6)||ai.peek;
   if(atC){ai.peekT-=dt;if(ai.peekT<=0){ai.peek=!ai.peek;
     if(ai.peek){ai.pk=peekPoint(f,ai);ai.peekT=ai.tgt?1.4+Math.random()*1.6:1.2+Math.random()*1.4;}
     else ai.peekT=(ai.P.peek[0]+Math.random()*(ai.P.peek[1]-ai.P.peek[0]))*(ai.tgt||ai.mem?1:1.8);}
@@ -752,6 +775,7 @@ function stepBot(f,dt){
  if(ai.tgt){const t=ai.tgt;want=Math.atan2(-(t.x-f.x),-(t.z-f.z));const dy=(1.3-.45*t.cr)*(t.scale||1)-1.35*(f.scale||1),dist=Math.hypot(t.x-f.x,t.z-f.z);f.pitch+=(Math.atan2(dy,dist)-f.pitch)*Math.min(1,6*dt);}
  else if(ai.mem){want=Math.atan2(-(ai.mem.x-f.x),-(ai.mem.z-f.z));f.pitch*=1-Math.min(1,4*dt);}/* watch where it last saw or heard someone */
  else if(gd>.4){want=Math.atan2(-gx,-gz);f.pitch*=1-Math.min(1,4*dt);}
+ else if(f.carry&&!ai.goal.job)want=f.yaw;/* a short stop on the way home with the flag: no turning round */
  else{/* in cover: look toward where people usually come from (learned), else out toward the other side, scanning a little */
   if(!ai.gT||G.clk-ai.gT>2){ai.gT=G.clk;ai.guess=likelyFoe(f.team,f);}
   want=ai.guess?Math.atan2(-(ai.guess.x-f.x),-(ai.guess.z-f.z)):f.team===0?0:Math.PI;want+=Math.sin(G.time*.6+f.id*1.7)*(ai.guess?.45:.7);}
@@ -759,18 +783,24 @@ function stepBot(f,dt){
  f.aiming=!!(ai.tgt&&Math.abs(da)<.6);/* marker up to the eye while a target is in front */
  /* shoot in bursts when facing the target */
  f.cd-=dt;ai.burst-=dt;
+ /* the crowd test (every map has to run smoothly with it): everybody shoots all the time, at the nearest opponent, seen or not */
+ let sh=ai.tgt;if(G.mad){ai.burst=1;f.reload=0;f.dry=false;f.rsp=.4;if(!sh){let bd=1e9;for(const e of G.fighters)if(e.alive&&e.team!==f.team){const d=Math.hypot(e.x-f.x,e.z-f.z);if(d<bd){bd=d;sh=e;}}}}
  /* a reload now and then (the pod pour is animated): no shots meanwhile */
  if(f.reload>0){f.reload-=dt;if(f.reload<=0)f.reload=0;return;}
- if(ai.tgt&&Math.abs(da)<.25&&!f.dry){
+ if(sh&&(G.mad||Math.abs(da)<.25)&&!f.dry){
   if(ai.burst<=-(1.2+Math.random()*1.5)*D.rest*(f.giant?.5:1))ai.burst=(f.giant?1.1:.5)+Math.random()*.6;
-  const bg=!f.giant&&f.net==null&&f.gun||null,bal=bg?balOf(bg):null,td=Math.hypot(ai.tgt.x-f.x,ai.tgt.z-f.z);
-  if(ai.burst>0&&f.cd<=0&&(!bal||td<reach(bg))){/* too far for this marker: no wasted paint, it moves up instead (plan) */f.cd=f.giant?1/12:1/8/(bg?bg.rof:1);
-   const t=ai.tgt,dist=Math.hypot(t.x-f.x,t.z-f.z),ts=t.scale||1;
+  const bg=!f.giant&&f.net==null&&f.gun||null,bal=bg?balOf(bg):null,td=Math.hypot(sh.x-f.x,sh.z-f.z);
+  if(ai.burst>0&&f.cd<=0&&(!bal||G.mad||td<reach(bg))){/* too far for this marker: no wasted paint, it moves up instead (plan) */f.cd=f.giant?1/12:1/8/(bg?bg.rof:1);
+   const t=sh,dist=Math.hypot(t.x-f.x,t.z-f.z),ts=t.scale||1;
    f.s.muzzle(_v);
    const err=(.035+dist*.0025)*D.err*(bg?bg.spr:1);
    /* aim off into the wind by most of what it will carry the ball (bots read the wind, not perfectly) */
  const [fall,ft]=flight(bal,dist),ld=ft*D.lead*(.75+.5*Math.random()),wd=fall/GRAV*WK*(.55+.35*Math.random());/* wind carries a ball sideways the way gravity pulls it down */
    _d.set(t.x+(t.vx||0)*ld-WIND.x*wd+(Math.random()-.5)*err*dist,(1.25-.45*t.cr)*ts+fall*1.05+(Math.random()-.5)*err*dist,t.z+(t.vz||0)*ld-WIND.z*wd+(Math.random()-.5)*err*dist).sub(_v).normalize();
+   if(!G.mad&&!muzzleClear(_v,_d,Math.min(2.4,dist-.6))){/* its own cover is in the way: no shot, it gets up or steps out first (the giant walks round it, straight at its man) */
+    f.cd=.14;ai.blk=(ai.blk||0)+1;if(ai.blk>=3){ai.blk=0;if(f.giant){ai.goal={x:t.x,z:t.z};ai.wait=1.6;}else if(f.cr>.3)ai.up=1.2;else if(!ai.goal.job&&!ai.adv&&!ai.peek&&Math.hypot(ai.goal.x-f.x,ai.goal.z-f.z)<1.2){ai.peek=true;ai.pside=0;ai.pk=peekPoint(f,ai);ai.peekT=1.6;}}
+    return;}
+   ai.blk=0;
    {const nb=bg&&bg.n||1,x=_d.x,y=_d.y,z=_d.z;for(let q=0;q<nb;q++){if(q){const c=bg.cone;_d.set(x+(Math.random()-.5)*c*2,y+(Math.random()-.5)*c*1.6,z+(Math.random()-.5)*c*2).normalize();}fire(f.team,f.id,_v,_d,null,bal,f.col);HOOK.fire&&HOOK.fire(f,_v,_d,bal);}if(nb>1)f.shots=(f.shots||0)+nb-1;}heard(f);
    sfx.shoot(.62,f.giant?'giant':bg?bg.id:'std',_v);
    f.shots=(f.shots||0)+1;const bm=bg?bg.mag:MAG;if(!f.giant&&f.shots>=bm*(.45+Math.random()*.3)){f.rlFrac=Math.max(0,1-f.shots/bm);f.shots=0;ai.burst=-1;

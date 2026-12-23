@@ -45,19 +45,19 @@ export function checkPerm(r,c){
  return got;
 }
 
-/* ---- the elimination notice: a head badge per elimination in this life, the name, and a match title when one is reached ---- */
+/* ---- the elimination notice: the drawn badge for what you just did, the name, a dot for everyone taken out in this life, and a match
+   title when one is reached. kind: see .kb in ui.css ---- */
 const $=id=>document.getElementById(id);
-const HEAD=(col,hs)=>`<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="rgba(10,12,18,.72)" stroke="${col}" stroke-width="2"/>`+
- `<path d="M20 7c-6.6 0-11 4.6-11 11 0 3.2 1 5.6 2.6 7.4V31h16.8v-5.6C30 23.6 31 21.2 31 18c0-6.4-4.4-11-11-11z" fill="${col}"/>`+
- `<rect x="12.5" y="16" width="15" height="6" rx="3" fill="#0b0d12"/><path d="M14 27h12" stroke="#0b0d12" stroke-width="1.6"/>`+
- (hs?`<path d="M8 8l24 24M32 8L8 32" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><path d="M8 8l24 24M32 8L8 32" stroke="#ff3b57" stroke-width="2" stroke-linecap="round"/>`:'')+`</svg>`;
-let killT=0;
-export function killNotice(name,col,head,streak,title){
- const el=$('kill');if(!el)return;clearTimeout(killT);
- const n=Math.min(streak,6);let heads='';for(let i=0;i<n;i++)heads+=`<i class="${i===n-1?'new':''}">${HEAD(i===n-1?col:'#8a93a6',i===n-1&&head)}</i>`;
- el.innerHTML=`<div class="kh">${heads}</div><div class="kt">${head?'<em>爆頭</em>':''}淘汰 <b style="color:${col}">${esc(name)}</b>${streak>1?` <span>連殺 ×${streak}</span>`:''}</div>`+(title?`<div class="ktt">${esc(title)}</div>`:'');
+const WHAT={khead:'爆頭',k2:'雙殺',k3:'三殺',k4:'四殺',kace:'一人團滅！',kfire:'停不下來',ksnow:'變雪人'};
+let killT=0;const dots=[];
+export function killNotice(name,col,head,streak,title,kind='k1'){
+ const el=$('kill');if(!el)return;clearTimeout(killT);const own=kind!=='kmate';
+ if(streak<=1)dots.length=0;if(own)dots.push(head?1:0);while(dots.length>Math.min(10,Math.max(1,streak)))dots.shift();
+ const w=kind==='k4'&&streak>4?'連殺 ×'+streak:WHAT[kind]||'';
+ el.innerHTML=`<i class="kb ${kind}"></i><div class="kt">${own?(w?`<em>${w}</em>`:'')+'淘汰':'<em>誤傷隊友</em>'} <b style="color:${col}">${esc(name)}</b>${own&&streak>1&&!/×/.test(w)?` <span>連殺 ×${streak}</span>`:''}${own?'':title?` <span>${esc(title)}</span>`:''}</div>`+
+  (own&&streak>1?`<div class="kp">${dots.map(h=>`<i${h?' class="h"':''}></i>`).join('')}</div>`:'')+(own&&title?`<div class="ktt">${esc(title)}</div>`:'');
  el.hidden=false;el.classList.remove('go');void el.offsetWidth;el.classList.add('go');
- sfx.elim&&sfx.elim(head,!!title);
+ if(own)sfx.elim&&sfx.elim(head,!!title);
  killT=setTimeout(()=>{el.hidden=true;},title?3200:2200);
 }
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));

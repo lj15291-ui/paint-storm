@@ -11,7 +11,7 @@ import {splatMaps} from './paint.js';
 export const DEEP=.1;
 const RX=24.6,RZ=30.2,TS=2048,PS=1024,BW=512,BH=640,BANK=.17;/* half size of the tracked field, sizes of its pictures, highest bank against a prop */
 let R=null,Q=null,tr=null,pn=null,TX=null,stamps=[],splats=[],fadeT=0,scS=null,scP=null,scF=null,camO=null,cur=null,alphas=[];
-const U={uTr:{value:null},uPn:{value:null},uNa:{value:null},uNb:{value:null},uR:{value:new THREE.Vector4(RX,RZ,.5/RX,.5/RZ)},uNear:{value:new THREE.Vector4()},uT:{value:0}};
+const U={uTr:{value:null},uPn:{value:null},uNa:{value:null},uNc:{value:null},uNb:{value:null},uR:{value:new THREE.Vector4(RX,RZ,.5/RX,.5/RZ)},uNear:{value:new THREE.Vector4()},uT:{value:0}};
 
 /* ---------- the pictures of the tracks and of the paint ---------- */
 function init(r,q){R=r;Q=q;
@@ -61,32 +61,28 @@ function mat(mode,o){
  const m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.86,metalness:0,envMapIntensity:.55});m.defines={...m.defines,SNM:mode};if(Q.shadows)m.defines.SHD=1;
  const u={...U,uBk:{value:o.bank},uSh:{value:o.shade},uSunW:{value:new THREE.Vector3(...o.sun).normalize()},uCl:{value:new THREE.Vector2(o.clip?HX:1e4,o.clip?HZ:1e4)},uRl:{value:o.clip?1.9:1}};/* under the lamps of the hall, which hang straight above, the snow needs more relief to be seen */
  m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);
-  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWp;\n'+COM+NOISE).replace('#include <begin_vertex>',`vec3 transformed=position;
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWp;uniform vec2 uCl;\n'+COM+NOISE).replace('#include <begin_vertex>',`vec3 transformed=position;
   #if SNM==0
    transformed.xz+=uNear.xy;
   #endif
+  transformed.xz=clamp(transformed.xz,-uCl,uCl);/* indoors only as far as the boards */
   {vec2 p=transformed.xz;float dr=(vn(p*.31)-.5)*.05+(vn(p*1.15+7.)-.5)*.02;
   #if SNM<2
    vec2 q=p*uR.zw+.5;float th=${DEEP.toFixed(3)}+dr+textureLod(uBk,q,0.).r*${BANK.toFixed(3)};
    #if SNM==0
     float ed=smoothstep(uNear.z,uNear.z-1.,max(abs(position.x),abs(position.z)));/* a soft bowl: the crisp edge is drawn by the shading below */vec2 t0=textureLod(uTr,q,1.).rg,t3=textureLod(uTr,q,3.).rg;transformed.y=mix(hT(t3,th,.5),th*(1.-.86*smoothstep(.30,.72,t0.r)*t0.g),ed);
    #else
-    transformed.y=hT(textureLod(uTr,q,4.).rg,th,.5)-.004;
+    transformed.y=hT(textureLod(uTr,q,4.).rg,th,.5)-.004;if(max(abs(p.x-uNear.x),abs(p.y-uNear.y))<uNear.w)transformed.y-=.5;/* under the fine mesh this one ducks away */
    #endif
   #else
    transformed.y=${DEEP.toFixed(3)}+dr;
   #endif
   }vWp=transformed;`);
-  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWp;uniform sampler2D uPn,uSh,uNa,uNb;uniform vec3 uSunW;uniform vec2 uCl;uniform float uRl;\n'+COM+NOISE+'vec3 gN=vec3(0.,1.,0.);float gSelf=1.;float gRg=.86;float gAo=1.;vec3 gSun=vec3(0.);')
+  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWp;uniform sampler2D uPn,uSh,uNa,uNb,uNc;uniform vec3 uSunW;uniform vec2 uCl;uniform float uRl;\n'+COM+NOISE+'vec3 gN=vec3(0.,1.,0.);float gSelf=1.;float gRg=.86;float gAo=1.;vec3 gSun=vec3(0.);')
    .replace('#include <map_fragment>',`
-   {vec2 p=vWp.xz;float dc=distance(cameraPosition,vWp);if(abs(p.x)>uCl.x||abs(p.y)>uCl.y)discard;
-   #if SNM==1
-    if(max(abs(p.x-uNear.x),abs(p.y-uNear.y))<uNear.w)discard;
-   #elif SNM==2
-    if(abs(p.x)<uR.x-.1&&abs(p.y)<uR.y-.1)discard;
-   #endif
+   {vec2 p=vWp.xz;float dc=distance(cameraPosition,vWp);
     /* untouched snow: grains close by, soft lumps, long swells */
-    vec2 n1=texture2D(uNa,p/1.8).xy*2.-1.,n2=texture2D(uNa,p.yx/4.3+.37).yx*2.-1.,n3=texture2D(uNa,p/15.+.71).xy*2.-1.;float fd=1./(1.+dc*.1);
+    vec2 n1=texture2D(uNa,p/1.8).xy*2.-1.,n2=texture2D(uNc,p.yx/4.3+.37).yx*2.-1.,n3=texture2D(uNc,p/15.+.71).xy*2.-1.;float fd=1./(1.+dc*.1);
     vec2 g=(n1*.75*fd+n2*.55+n3*.85)*uRl;float cr=0.,pr=0.;
    #if SNM<2
     vec2 q=p*uR.zw+.5,bk=texture2D(uBk,q).rg,qx=dFdx(q),qy=dFdy(q);float nz=.5;
@@ -106,8 +102,8 @@ function mat(mode,o){
     gAo=1.-.5*pr-.34*bk.y;
    #endif
     gN=normalize(vec3(g.x,1.,g.y));
-    vec3 k=vec3(.875,.905,.95)*(.955+.075*texture2D(uNa,p/7.7+.2).b);k=mix(k,k*vec3(.79,.865,.955),pr*.85);
-    k*=texture2D(uSh,vec2(p.x,-p.y)/124.+.5).rgb*mix(vec3(1.),vec3(.8,.85,.93)*(.86+.22*vn(p*.35)),step(1.5,uRl));
+    vec3 k=vec3(.875,.905,.95)*(.955+.075*texture2D(uNc,p/7.7+.2).b);k=mix(k,k*vec3(.79,.865,.955),pr*.85);
+    k*=texture2D(uSh,vec2(p.x,-p.y)/124.+.5).rgb;if(uRl>1.5)k*=vec3(.8,.85,.93)*(.86+.22*vn(p*.35));
    #if SNM<2
     vec4 pc=texture2D(uPn,q);if(pc.a>.02){float w=smoothstep(.12,.55,pc.a);k=mix(k,pc.rgb/pc.a*(.75+.4*nz),w*.94);gRg=mix(gRg,.42,w);}
    #endif
@@ -136,12 +132,14 @@ let WHITE=null;
    clip = only as far as the boards. Returns the group; use(group) makes it the one that takes the prints */
 export async function makeSnow(renderer,q,{obs,shade=null,sun,clip=false}){
  if(!tr)init(renderer,q);
- if(!TX)TX=(async()=>{const L=await Promise.all(['a','b'].map(async n=>{const b=await createImageBitmap(await (await fetchRetry('assets/snow_'+n+'.webp')).blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'}),t=new THREE.Texture(b);t.flipY=false;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.needsUpdate=true;return t;}));U.uNa.value=L[0];U.uNb.value=L[1];})();
+ if(!TX)TX=(async()=>{const L=await Promise.all(['a','b'].map(async n=>{const b=await createImageBitmap(await (await fetchRetry('assets/snow_'+n+'.webp')).blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'}),t=new THREE.Texture(b);t.flipY=false;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.needsUpdate=true;return t;}));U.uNa.value=L[0];U.uNb.value=L[1];const c=L[0].clone();c.anisotropy=1;c.needsUpdate=true;U.uNc.value=c;/* the same picture for the soft lumps, which need no sharpening at a slant */})();
  await TX;WHITE=WHITE||(()=>{const t=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);t.needsUpdate=true;return t;})();
  const o={bank:bankTex(obs,clip),shade:shade||WHITE,sun,clip},g=new THREE.Group();g.name='snowground';
  const grid=(w,d,nx,nz)=>{const b=new THREE.PlaneGeometry(w,d,nx,nz);b.rotateX(-Math.PI/2);return b;};
- const cell=q.shadows?(q.shadowSize>2048?.05:.065):.1,n=q.shadows?(q.shadowSize>2048?208:160):96,add=(geo,mode)=>{const m=new THREE.Mesh(geo,mat(mode,o));m.frustumCulled=false;m.receiveShadow=true;m.renderOrder=-6;g.add(m);return m;};
- add(grid(n*cell,n*cell,n,n),0);add(grid(2*RX,2*RZ,Math.round(RX*4),Math.round(RZ*4)),1);if(!clip)add(grid(200,200,60,60),2);
+ /* the land outside: a wide sheet with a hole where the field is */
+ const frame=()=>{const X=RX-.1,Z=RZ-.1,ln=e=>{const n=Math.round((100-e)/3.4),k=Math.round(2*e/3.4),a=[];for(let i=0;i<n;i++)a.push(-100+(100-e)*i/n);for(let i=0;i<=k;i++)a.push(-e+2*e*i/k);for(let i=1;i<=n;i++)a.push(e+(100-e)*i/n);return a;},A=ln(X),B=ln(Z),P=[],N=[],I=[],w=A.length;for(const z of B)for(const x of A){P.push(x,0,z);N.push(0,1,0);}for(let j=0;j+1<B.length;j++)for(let i=0;i+1<w;i++){if(A[i]>=-X-1e-4&&A[i+1]<=X+1e-4&&B[j]>=-Z-1e-4&&B[j+1]<=Z+1e-4)continue;const a=j*w+i,b=a+1,c=a+w,d=c+1;I.push(a,c,b,b,c,d);}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setIndex(I);return g;};
+ const cell=q.shadows?(q.shadowSize>2048?.05:.065):.1,n=q.shadows?(q.shadowSize>2048?208:160):96,add=(geo,mode)=>{const m=new THREE.Mesh(geo,mat(mode,o));m.frustumCulled=false;m.receiveShadow=true;m.renderOrder=1;/* after what stands on it */g.add(m);return m;};
+ add(grid(n*cell,n*cell,n,n),0);add(grid(2*RX,2*RZ,Math.round(RX*4),Math.round(RZ*4)),1);if(!clip)add(frame(),2);
  g.userData={cell,half:n*cell/2};return g;}
 export function useSnow(g){cur=g;SN.on=!!g;SN.deep=g?DEEP:0;alphas=splatMaps();if(g)clear();}
 SN.off=()=>useSnow(null);
@@ -172,5 +170,5 @@ export function snowTick(dt,cam,fighters){
  fadeT+=dt;if(fadeT>1.05){fadeT=0;into(tr,()=>R.render(scF,camO));}
  flush();
  /* the fine mesh goes with you, a little ahead, in whole cells so that it never swims */
- const g=cur.userData,e=cam.matrixWorld.elements,h=Math.hypot(e[8],e[10])||1,A=g.half*.55,x=cam.position.x-e[8]/h*A,z=cam.position.z-e[10]/h*A;U.uNear.value.set(Math.round(x/g.cell)*g.cell,Math.round(z/g.cell)*g.cell,g.half,g.half-.3);
+ const g=cur.userData,e=cam.matrixWorld.elements,h=Math.hypot(e[8],e[10])||1,A=g.half*.55,x=cam.position.x-e[8]/h*A,z=cam.position.z-e[10]/h*A;U.uNear.value.set(Math.round(x/g.cell)*g.cell,Math.round(z/g.cell)*g.cell,g.half,g.half-.56);
 }

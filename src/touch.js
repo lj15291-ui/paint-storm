@@ -16,23 +16,8 @@ const BTN=[
  {id:'tRl',t:'換彈',x:.94,y:.36,s:56},
  {id:'tPing',t:'標記',x:.84,y:.32,s:46}
 ];
-/* the little pictures on the buttons (48 x 48, drawn in white lines; .f = filled) */
-const ICON={
- /* a paintball on its way, with streaks behind it */
- tFire:'<circle class="f" cx="31" cy="17" r="10"/><path d="M20 28 8 40M15.5 21.5 7 30M26.5 32.5 18 41"/><path class="cut" d="M27 14.5a5.5 5.5 0 0 1 4.5-3"/>',
- /* a sight */
- tAds:'<circle cx="24" cy="24" r="13"/><path d="M24 5v11M24 32v11M5 24h11M32 24h11"/><circle class="f" cx="24" cy="24" r="2.4"/>',
- /* someone in the air, arms up and knees tucked */
- tJump:'<circle class="f" cx="24" cy="9" r="5"/><path class="b" d="M24 18.5v8.5"/><path d="M24 18.5 12.5 11M24 18.5 35.5 11M24 27 32.5 29.5 30 37M24 27 15.5 29.5 18 37"/><path class="t" d="M14 44h20"/>',
- /* down on one knee, marker up */
- tCr:'<circle class="f" cx="20" cy="9.5" r="5"/><path class="b" d="M19.5 18.5 18 30"/><path d="M20 20 30 22M18 30 30 30 30 42M18 30 19 41.5 8 41.5"/><path d="M26 19.5h16"/>',
- /* feet first along the ground */
- tSl:'<circle class="f" cx="13" cy="13" r="5"/><path class="b" d="M15 21.5 21 32"/><path d="M15 22 7 31M15.5 22 26 22M21 32 42 37M21 32 31 26.5 35 34"/><path class="t" d="M6 43h11M22 43h20"/>',
- /* a place marked for the team */
- tPing:'<path d="M24 43C15.500 32.500 11 26 11 19a13 13 0 0 1 26 0c0 7-4.500 13.500-13 24z"/><circle class="f" cx="24" cy="19" r="4.800"/>',
- /* a pod of paint, and round again */
- tRl:'<path d="M39.5 19A16.5 16.5 0 1 0 40.5 26"/><path class="f" d="M43.5 10.5v11.5h-11.5z"/><circle class="f" cx="19" cy="27.5" r="3.9"/><circle class="f" cx="28.5" cy="27.5" r="3.9"/><circle class="f" cx="23.8" cy="19.5" r="3.9"/>'
-};
+/* the drawn sign on each button (see .ic in ui.css) */
+const ICON={tFire:'fire',tAds:'aim',tJump:'jump',tCr:'crouch',tSl:'slide',tPing:'pin',tRl:'reload'};
 const R=58;/* joystick reach in px */
 let layer,joy,knob,onPause,editing=false,sel=null;
 const fingers=new Map();/* touch id -> {kind:'joy'|'look'|'btn', id, x0,y0, x,y} */
@@ -45,7 +30,7 @@ function firstTouchDefaults(){if(S.touchInit)return;S.touchInit=true;S.assist=tr
 export function initTouch(pauseFn){
  onPause=pauseFn;
  layer=$('touch');joy=$('tJoy');knob=$('tKnob');
- layer.insertAdjacentHTML('beforeend',BTN.map(b=>`<button class="tb" id="${b.id}" type="button" aria-label="${b.t}"><svg viewBox="0 0 48 48" aria-hidden="true">${ICON[b.id]}</svg><em>${b.t}</em></button>`).join('')+'<button class="tb tp" id="tPause" type="button" aria-label="暫停"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="b" d="M17 12v24M31 12v24"/></svg></button>');
+ layer.insertAdjacentHTML('beforeend',BTN.map(b=>`<button class="tb" id="${b.id}" type="button" aria-label="${b.t}"><i class="ic ${ICON[b.id]}"></i><em>${b.t}</em></button>`).join('')+'<button class="tb tp" id="tPause" type="button" aria-label="暫停"><i class="ic pause"></i></button>');
  if(matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches)setTouch();
  addEventListener('touchstart',setTouch,{passive:true,capture:true});
  layer.addEventListener('touchstart',down,{passive:false});

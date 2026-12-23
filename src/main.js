@@ -27,7 +27,7 @@ import {initNet,hostPrepare,hostStarted,matchDone,netGuestWaiting,netHosting,sen
 import {initInput,lock,mouse} from './input.js';
 import {audioOn,sfx,ambience,surface} from './sound.js';
 import {initSoldierTex,setFpTilt} from './soldier.js';
-import {fastShadowShader,hookShadows,stillChanged,park,unpark,Picture} from './gfx.js';
+import {fastShadowShader,roomLight,eachView,hookShadows,stillChanged,park,unpark,Picture} from './gfx.js';
 import * as PAINT from './paint.js';
 import * as INPUT from './input.js';
 import * as WORLD from './world.js';
@@ -64,7 +64,7 @@ renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFi
 renderer.shadowMap.enabled=Q.shadows;renderer.shadowMap.type=THREE.PCFShadowMap;hookShadows(renderer);
 const scene=new THREE.Scene();
 const cam=new THREE.PerspectiveCamera(75,1,.03,200);cam.rotation.order='YXZ';scene.add(cam);
-{const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;pm.dispose();}
+{const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;pm.dispose();if(!window.__noEnv)roomLight(renderer,scene.environment);}
 /* the glow of lamps, neon and screens, and the film tone curve: see Picture in gfx.js */
 const post=Q.bloom?new Picture(renderer,{samples:Q.aa?4:0}):null;
 /* the screen always gets its full number of points; only the field inside is drawn with more or fewer (Picture enlarges it) */
@@ -78,11 +78,11 @@ loadAll((g,t)=>{$('lbar').style.width=(100*g/t).toFixed(1)+'%';$('ltxt').textCon
 .then(()=>initSoldierTex(ANISO)).then(()=>{
  started=true;Q.renderer=renderer;xmasFor(Q);buildWorld(scene,Q);initPaint(scene);initFx(scene);initGame(scene,cam);
  initInput(canvas,pause);
- initSettings({renderer,qname,onQuality:q=>{try{localStorage.setItem('ps2_q2',q);}catch(e){}location.reload();}});
+ initSettings({renderer,qname,onQuality:setQ});
  initTouch(()=>pause());
  /* the old version's progress came across: say so once */
  if(MIGRATED)setTimeout(()=>toast(`已從舊版搬來你的進度：金幣 ${MIGRATED.coins}${MIGRATED.refund?`（含舊配件退款 ${MIGRATED.refund}）`:''}、${MIGRATED.guns} 把槍、${MIGRATED.arms} 件護甲`,7000),1200);
- initLobby(scene,{onPlay:()=>netHosting()?startNet():netGuestWaiting()?toast('等房主按開戰'):start(),onResume:resume,onLobby:toLobby,qname,shadows:Q.shadows&&renderer,onQuality:q=>{try{localStorage.setItem('ps2_q2',q);}catch(e){}location.reload();}});
+ initLobby(scene,{onPlay:()=>netHosting()?startNet():netGuestWaiting()?toast('等房主按開戰'):start(),onResume:resume,onLobby:toLobby,qname,shadows:Q.shadows&&renderer,onQuality:setQ});
  /* after a match: coins, and for a story chapter its stars and the closing talk */
  G.onOver=r=>{try{document.exitPointerLock();}catch(e){}
   /* the bots fold in what they saw people do this match (and the shared brain on the game site learns it too) */
@@ -93,7 +93,7 @@ loadAll((g,t)=>{$('lbar').style.width=(100*g/t).toFixed(1)+'%';$('ltxt').textCon
   const coins=matchReward(r),titles=checkPerm(r,{diff:G.diff,gun:gear().gun.id,side:G.side,team:G.player.team});lbSubmit(r);lobbyTitle();r.flakes=seasonReward(r);if(titles.length)sfx.title&&sfx.title();
   if(G.story)storyOver(r,info=>showResult(r,{coins,story:info,titles}));else showResult(r,{coins,titles});};
  initShop({toast,show:g=>setShowGun(g||gear().gun),look:(s,c)=>{const g=gear();setShowLook(s||g.skin,c||g.charm);},showArm:a=>setShowArmor((a||gear().arm).model),fit:id=>setShowFit(id||gear().fit),stand:setStandItem,shopping:setShopping,equip:applyGear});
- initStory({play:start,useMap,hide:()=>{audioOn();surface(G.map==='arena'?'arena':G.map==='snow'?'snow':'forest');ambience(G.map);hideLobby();for(const id of ['result','daily','net','shop','story','pick','settings','hud','pause'])if($(id))$(id).hidden=true;if(cam.view&&cam.view.enabled){cam.clearViewOffset();cam.updateProjectionMatrix();}},lobby:toLobby,renderer,scene,cam});
+ initStory({play:()=>start(true)/* after the scene the match always follows: nothing else is on the screen */,useMap,hide:()=>{audioOn();surface(G.map==='arena'?'arena':G.map==='snow'?'snow':'forest');ambience(G.map);hideLobby();for(const id of ['result','daily','net','shop','story','pick','settings','hud','pause'])if($(id))$(id).hidden=true;if(cam.view&&cam.view.enabled){cam.clearViewOffset();cam.updateProjectionMatrix();}},lobby:toLobby,renderer,scene,cam});
  initBoards({toast});loadShared();
  initSeason({equip:()=>{applyGear();lobbyTitle();},play:m=>{G.mode=m;try{localStorage.setItem('ps2_mode',m);}catch(e){}start();}});
  initTutorial(scene,{onMode:m=>{G.mode=m;try{localStorage.setItem('ps2_mode',m);}catch(e){}start();},onAgain:()=>{G.mode='tut';start();},onLobby:toLobby,
@@ -152,21 +152,26 @@ export async function useMap(id){
 }
 /* which field a mode is played on: the tutorial and the training range stay indoors, a story mission brings its own */
 const mapFor=()=>{if(G.mode==='tut')return 'arena';if(G.story)return MAPS[G.story.map]?G.story.map:'arena';const L=mapsFor(G.mode);return L.includes(G.mapPick)?G.mapPick:G.mapPick==='rnd'?L[Math.floor(Math.random()*L.length)]:G.mode==='snow'?'snow':'arena';};
-function start(){audioOn();lock();/* while the click still counts */const id=mapFor(),x=G.mode==='snow'&&!XM.ready;if(hasMap(id)&&!x){useMap(id);startNow();}else (x?xmasWait():Promise.resolve()).then(()=>useMap(id)).then(startNow);}
+/* a second press on 開戰 while the first one is still loading does nothing */
+let starting=0;const twice=()=>{if(starting&&performance.now()-starting<40000)return true;starting=performance.now();return false;};
+function start(now){if(now)starting=performance.now();else if(twice())return;audioOn();lock();/* while the click still counts */const id=mapFor(),x=G.mode==='snow'&&!XM.ready;if(hasMap(id)&&!x){useMap(id);startNow();}else (x?xmasWait():Promise.resolve()).then(()=>useMap(id)).then(startNow);}
 /* the season's trees, presents and snowman, at most a few seconds (what is missing then is made in code) */
 const xmasWait=()=>{const b=$('mload');if(!XM.ready)b.hidden=false;return Promise.race([loadXmas(),new Promise(r=>setTimeout(r,8000))]).then(()=>{b.hidden=true;});};
 function startNow(){dressXmas(G.mode==='snow'&&G.map==='arena');G.friendly=false;G.lineup=null;try{const v=__W.video;if(v){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});}}catch(e){}
  G.gear=gear();if(G.story&&G.story.gun){const q=GUNS.find(x=>x.id===G.story.gun);G.gear={...G.gear,gun:q};G.story.lent=1;loadModel(q.model).then(()=>{if(G.story&&G.gear.gun===q){G.player.arms.setGun(q.model,q.gripL);G.player.arms.setLook('none','none');}});}
- startMatch();begin().then(ok=>{if(ok)uiPlay();});}
+ startMatch();begin().then(ok=>{starting=0;if(ok)uiPlay();},e=>{starting=0;throw e;});}
 /* into the match: lobby and menus away, HUD on */
 /* every button in the menus clicks */
 addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(!b||b.disabled||G.state==='play')return;audioOn();sfx.ui(b.id==='play'||b.id==='again'?'go':b.id==='dlyGo'?'coin':'tap');});
 function uiPlay(){audioOn();surface(G.mode==='snow'||G.map==='snow'?'snow':G.map==='arena'?'arena':'forest');ambience(G.map);for(const id of ['result','daily','net','shop','story','pick','settings'])if($(id))$(id).hidden=true;hideLobby();hidePause();if(cam.view&&cam.view.enabled){cam.clearViewOffset();cam.updateProjectionMatrix();}$('hud').hidden=false;G.state='play';if(!mouse.locked)lock();}
 /* hosting a room: everyone's gear loaded, the match built, friends put in bots' places, then they get the roster */
-async function startNet(){if(!(await hostPrepare()))return;G.story=null;if(G.mode==='snow')await xmasWait();await useMap(mapFor());G.winAt=null;G.gear=gear();dressXmas(G.mode==='snow'&&G.map==='arena');startMatch();hostStarted();if(await begin())uiPlay();}
+async function startNet(){if(twice())return;try{if(!(await hostPrepare()))return;G.story=null;if(G.mode==='snow')await xmasWait();await useMap(mapFor());G.winAt=null;G.gear=gear();dressXmas(G.mode==='snow'&&G.map==='arena');startMatch();hostStarted();if(await begin())uiPlay();}finally{starting=0;}}
 function pause(){if(G.state!=='play')return;G.state='pause';showPause();}
 function resume(){hidePause();G.state='play';lock();}
-function toLobby(){going++;$('mload').hidden=true;try{document.exitPointerLock();}catch(e){}cineOff();missionOff();if(G.story&&G.story.lent)setTimeout(applyGear,0);watchStop();ambience(null);if(G.net)matchDone();leaveTutorial();clearField();showLobby();$('tutNew').hidden=!!SAVE.tut;}
+function toLobby(){going++;starting=0;$('mload').hidden=true;try{document.exitPointerLock();}catch(e){}cineOff();missionOff();if(G.story&&G.story.lent)setTimeout(applyGear,0);watchStop();ambience(null);if(G.net)matchDone();leaveTutorial();clearField();showLobby();$('tutNew').hidden=!!SAVE.tut;if(newQ)setTimeout(()=>{if(newQ&&!busyNow())location.reload();},400);}
+/* another picture quality starts the page over: at once in the lobby; in a match or an online room it waits until you are out of it */
+let newQ=null;const busyNow=()=>G.state!=='lobby'||netHosting()||netGuestWaiting();
+function setQ(q){try{localStorage.setItem('ps2_q2',q);}catch(e){}newQ=q===qname?null:q;if(!newQ)return;if(busyNow())toast('回到大廳（離開房間）之後就會換成新的畫質',3200);else location.reload();}
 /* the shop's choices: stats into the game; the marker model into your hands and the lobby soldier's (loaded on first use) */
 function applyGear(){const g=gear();G.gear=g;sendLoad();setShowArmor(g.arm.model);
  loadModel(g.gun.model).then(()=>{if(gear().gun.id!==g.gun.id)return;if(G.player&&G.player.arms){G.player.arms.setGun(g.gun.model,g.gun.gripL);G.player.arms.setLook(g.skin,g.charm);}setShowGun(g.gun);setShowLook(g.skin,g.charm);}).catch(e=>console.warn('gun',e));
@@ -175,7 +180,7 @@ function applyGear(){const g=gear();G.gear=g;sendLoad();setShowArmor(g.arm.model
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();let t=0;try{t=+sessionStorage.getItem('ps2_gl')||0;sessionStorage.setItem('ps2_gl',Date.now());}catch(x){}
  if(G.state!=='play'&&Date.now()-t>60000){location.reload();return;}G.state='pause';try{document.exitPointerLock();}catch(x){}
  const b=$('err');b.hidden=false;b.textContent='顯示卡重新啟動了，畫面要重新載入（進度都有存）。';const k=document.createElement('button');k.textContent='重新載入';k.style.cssText='margin-left:12px;padding:6px 14px;font:inherit;font-weight:800;border:0;border-radius:6px;background:#f2b705;color:#111;cursor:pointer';k.onclick=()=>location.reload();b.appendChild(k);});
-canvas.addEventListener('mousedown',()=>{if(G.state==='play'&&!mouse.locked&&!mouse.noLock)lock();});
+canvas.addEventListener('mousedown',()=>{if(G.state==='play'&&!mouse.locked)lock(true);});
 
 /* smooth comes first, sharp second: the sharpness follows the graphics card, which may be busy for about half of each frame and never
    for all of it. Close to its limit every second or third frame comes late, which feels like stumbling, and a laptop without a fan
@@ -188,6 +193,7 @@ function setPR(np){np=Math.round(Math.max(PRMIN,Math.min(PRMAX,np))*20)/20;if(np
 /* every place has its own: the woods cost more than the hall */
 function prFor(){const k='ps2_pr3_'+qname+'_'+(G.state==='lobby'?'lobby':G.map);if(k===prKey)return;prKey=k;clearTimeout(prSave);let q=0;try{q=+localStorage.getItem(k);}catch(e){}FT.length=GT.length=0;failPR=9;setPR(q>=.5&&q<=3?q:PR0);hold=performance.now()+3000;}
 function govern(dt,now){
+ if(window.__noGov)return;/* measuring: the sharpness stays put */
  if(G.state!=='play'&&G.state!=='lobby'||dt<=0||dt>.25||document.hidden){FT.length=GT.length=0;return;}prFor();
  if(TQ.length){const gl=renderer.getContext(),q=TQ[0];if(gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE)){TQ.shift();if(!gl.getParameter(gx.GPU_DISJOINT_EXT))GT.push(gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6);gl.deleteQuery(q);}}
  FT.push(dt);let t=0;for(const x of FT)t+=x;if(t<.5||FT.length<10)return;
@@ -198,15 +204,20 @@ function govern(dt,now){
 window.__gov=()=>({PR,g:GT.slice(),late:FT.length,timer:!!gx,key:prKey});
 /* snow thrown up by running feet and by a slide, near you only */
 {const p=new THREE.Vector3(),u=new THREE.Vector3(0,1,0);SN.kick=(x,z,k)=>{p.set(x,SN.deep,z);if(p.distanceTo(cam.position)<15)PAINT.burst(p,u,0xf3f8ff,k===2?4:5,k===2?2.3:1.35);};}
+/* one bad moment is skipped and the match goes on; a match that keeps failing ends in the lobby, not in front of an error */
+let errN=0,errT=-1e9;
+function stumble(e,now){console.error(e);window.__fail=(window.__fail||'')+(e&&e.stack||e)+'\n';if(now-errT>2000)errN=0;errT=now;if(++errN<25)return;errN=0;
+ if(G.state!=='lobby'&&G.state!=='error')try{toLobby();toast('這場比賽出了問題，先回到大廳');return;}catch(x){}
+ showErr(e);G.state='error';}
 let last=performance.now();
 function frame(now){
  const raw=(now-last)/1000,dt=Math.max(0,Math.min(.05,raw));last=now;
- try{if(G.state==='lobby')lobbyStep(dt,cam);else if(G.state==='cine')cineStep(dt,cam);else step(dt);if(SN.on&&G.state!=='lobby'){cam.updateMatrixWorld();snowTick(dt,cam,G.fighters||[]);}}catch(e){showErr(e);G.state='error';}
+ try{if(G.state==='lobby')lobbyStep(dt,cam);else if(G.state==='cine')cineStep(dt,cam);else step(dt);if(SN.on&&G.state!=='lobby'){cam.updateMatrixWorld();snowTick(dt,cam,G.fighters||[]);}}catch(e){stumble(e,now);}
  govern(raw,now);/* before drawing: a new size empties the picture */
  /* nothing moves while paused: a few pictures a second are enough, and the machine can cool down */
  if(G.state!=='load'&&(G.state!=='pause'||G.net||++fN%8===0)){if(gx&&++fN%6===0&&TQ.length<4){const gl=renderer.getContext(),q=gl.createQuery();gl.beginQuery(gx.TIME_ELAPSED_EXT,q);draw();gl.endQuery(gx.TIME_ELAPSED_EXT);TQ.push(q);}else draw();}
  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-function draw(){if(post)post.draw(scene,cam);else renderer.render(scene,cam);}window.__post=post;
+function draw(){eachView(cam);if(post)post.draw(scene,cam);else renderer.render(scene,cam);}window.__post=post;
 window.__mods={PAINT,INPUT,WORLD,THREE,setFpTilt,ASSETS:{loadModel},META:{SAVE,GUNS}};window.__render=draw;window.__G=G;window.__scene=scene;window.__cam=cam;window.__renderer=renderer;

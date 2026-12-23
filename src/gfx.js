@@ -38,6 +38,29 @@ export function fastShadowShader(renderer){
 `+s.slice(i);
  THREE.ShaderChunk.shadowmap_pars_fragment=s;
 }
+/* the light from all round comes out of three's prefiltered picture of the room (all grey), which for every point takes three reads and a
+   lot of sums (which side of a cube, where on it, which two blur levels). The same values are laid out here once as a small block:
+   the direction folded onto a square x seven levels of blur, so one read does it. Only mirror-like things still use the picture itself.
+   Call it before anything with that light is drawn; env: the prefiltered picture */
+const ENV={value:null};
+export function roomLight(r,env){
+ if(ENV.value||!env||!r.capabilities.isWebGL2||!r.getContext().getExtension('EXT_color_buffer_float'))return;const N=64,L=7,h=env.image.height,mm=Math.log2(h)-2;
+ const rt=new THREE.WebGLRenderTarget(N,N*L,{type:THREE.FloatType,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:false}),b=new Float32Array(N*N*L*4),q=new FullScreenQuad(new THREE.ShaderMaterial({depthTest:false,toneMapped:false,uniforms:{envMap:{value:env}},defines:{ENVMAP_TYPE_CUBE_UV:'',CUBEUV_TEXEL_WIDTH:1/(3*Math.max(Math.pow(2,mm),112)),CUBEUV_TEXEL_HEIGHT:1/h,CUBEUV_MAX_MIP:mm.toFixed(1)},vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:'uniform sampler2D envMap;\n'+THREE.ShaderChunk.cube_uv_reflection_fragment+`\nvoid main(){vec2 f=floor(gl_FragCoord.xy);float k=floor(f.y/${N}.);vec2 o=vec2(f.x,f.y-k*${N}.)/${N-1}.*2.-1.;vec3 d=vec3(o.x,1.-abs(o.x)-abs(o.y),o.y);if(d.y<0.)d.xz=(1.-abs(d.zx))*vec2(d.x>=0.?1.:-1.,d.z>=0.?1.:-1.);gl_FragColor=vec4(bilinearCubeUV(envMap,normalize(d),k-2.),1.);}`}));
+ const o=r.getRenderTarget();r.setRenderTarget(rt);q.render(r);r.readRenderTargetPixels(rt,0,0,N,N*L,b);r.setRenderTarget(o);rt.dispose();q.material.dispose();q.dispose();
+ const D=new Uint16Array(N*N*L);let top=0,off=0;for(let i=0;i<D.length;i++){const v=b[i*4];top=Math.max(top,v);off=Math.max(off,Math.abs(v-b[i*4+2]));D[i]=THREE.DataUtils.toHalfFloat(v);}
+ if(!(top>.01)||off>top*.02)return;/* could not be read, or a light with colours: the usual way then */
+ const t=new THREE.Data3DTexture(D,N,N,L);t.format=THREE.RedFormat;t.type=THREE.HalfFloatType;t.minFilter=t.magFilter=THREE.LinearFilter;t.unpackAlignment=1;t.needsUpdate=true;ENV.value=t;
+ let c=THREE.ShaderChunk.envmap_physical_pars_fragment;const put=(a,z)=>{if(!c.includes(a))throw new Error('env chunk');c=c.replace(a,z);};
+ put('vec3 getIBLIrradiance(',`#ifdef ENVMAP_TYPE_CUBE_UV
+ uniform highp sampler3D uEnv;
+ vec2 envSq( vec3 d ) { d /= abs( d.x ) + abs( d.y ) + abs( d.z ); return d.y >= 0. ? d.xz : ( 1. - abs( d.zx ) ) * vec2( d.x >= 0. ? 1. : - 1., d.z >= 0. ? 1. : - 1. ); }
+ float envAt( vec3 d, float m ) { return texture( uEnv, vec3( envSq( d ) * ${((N-1)/2/N).toFixed(7)} + .5, ( m + 2.5 ) / ${L}. ) ).r; }
+ #endif
+ vec3 getIBLIrradiance(`);
+ put('vec4 envMapColor = textureCubeUV( envMap, worldNormal, 1.0 );','vec3 envMapColor = vec3( envAt( worldNormal, - 2. ) );');put('return PI * envMapColor.rgb * envMapIntensity;','return PI * envMapColor * envMapIntensity;');
+ put('vec4 envMapColor = textureCubeUV( envMap, reflectVec, roughness );','float em = roughnessToMip( roughness ); if ( em <= 4. ) return vec3( envAt( reflectVec, max( em, - 2. ) ) * envMapIntensity );\n vec4 envMapColor = textureCubeUV( envMap, reflectVec, roughness );');
+ THREE.ShaderChunk.envmap_physical_pars_fragment=c;}
 /* ---------- pictures ----------
    A picture is held twice, by the page and by the graphics card: the page lets go of its copy as soon as the card has it. src: [file or its
    bytes, how it is decoded], for getting it again. */
@@ -72,6 +95,13 @@ export function shadowTarget(renderer,light){
 /* shadow-only shapes: hidden from the picture (they cost nothing there), shown for the moment a shadow map is drawn.
    moves: goes into the picture that is drawn every frame, else into the one that is drawn once */
 const CAST=new Set(),MOVE=new Set(),flat=()=>new THREE.MeshBasicMaterial({colorWrite:false}),cSkin=flat(),cInst=flat(),cMesh=flat();/* one for each kind: a material shared by different kinds is set up anew at every change */
+/* white fur and snow close to the camera: in full sun their light went far past white, so they lost their folds and glowed like lamps.
+   On these materials the diffuse light eases toward white instead of shooting past it (glints and lamps keep their glow). */
+{const L=THREE.ShaderLib.physical,a='vec3 totalSpecular =';if(L.fragmentShader.includes(a))L.fragmentShader=L.fragmentShader.replace(a,`#ifdef CALM_WHITE
+	{float l=dot(totalDiffuse,vec3(.3,.59,.11));if(l>.42)totalDiffuse*=(.42+.5*(1.-exp((.42-l)*2.)))/l;}
+	#endif
+	`+a);}
+export const calm=m=>{if(m&&m.isMeshStandardMaterial){m.defines={...m.defines,CALM_WHITE:''};m.needsUpdate=true;}return m;};
 export function shadowOnly(o,moves=true){const L=[];o.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=false;m.customDepthMaterial=m.isSkinnedMesh?cSkin:m.isInstancedMesh?cInst:cMesh;L.push(m);}});o.visible=false;o.userData.cast=true;(moves?MOVE:CAST).add(o);return o;}
 export function dropCaster(o){CAST.delete(o);MOVE.delete(o);}
 /* things that are drawn as usual but move about (or come and go): their shadows belong into the picture of every frame */
@@ -80,7 +110,7 @@ const seen=o=>{for(let p=o;p;p=p.parent)if(!p.visible)return false;return true;}
 /* the sun: its own map (still things) is drawn when something changed: call stillChanged() */
 const SUN={light:null,mov:null,dirty:true,half:23},MV={map:{value:null},r:{value:new THREE.Vector4()},s:{value:2048}},_mp=new THREE.Matrix4(),_mv=new THREE.Vector3(),_mf=new THREE.Vector3();
 export const stillChanged=()=>{SUN.dirty=true;};
-THREE.Material.prototype.onBuild=function(o,p){p.uniforms.uMov=MV.map;p.uniforms.uMovR=MV.r;p.uniforms.uMovS=MV.s;};/* the same three values for every material */
+THREE.Material.prototype.onBuild=function(o,p){p.uniforms.uMov=MV.map;p.uniforms.uMovR=MV.r;p.uniforms.uMovS=MV.s;p.uniforms.uEnv=ENV;};/* the same values for every material */
 export function sunShadows(renderer,light,size){
  if(!fastShadowShader.on)return;shadowTarget(renderer,light);
  const d=new THREE.DirectionalLight(),q=d.shadow,L=light.shadow;q.mapSize.set(size,size);shadowTarget(renderer,d);MV.map.value=q.map.texture;MV.s.value=size;SUN.light=light;SUN.mov=d;
@@ -115,6 +145,18 @@ export function mergePlaced(list){
 /* the normals of the models are baked in object space, so for instanced copies they are turned along with each copy */
 const TM=new Map();export function turned(m){if(TM.has(m))return TM.get(m);const q=m.clone(),pr=m.onBeforeCompile,k=m.customProgramCacheKey();q.onBeforeCompile=(s,r)=>{pr&&pr.call(m,s,r);s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying mat3 vTurn;').replace('#include <begin_vertex>','#include <begin_vertex>\n {mat3 im=mat3(instanceMatrix);vTurn=mat3(normalize(im[0]),normalize(im[1]),normalize(im[2]));}');
  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying mat3 vTurn;').replace('#include <normal_fragment_maps>',THREE.ShaderChunk.normal_fragment_maps.replace('normal = normalize( normalMatrix * normal );','normal = normalize( normalMatrix * ( vTurn * normal ) );'));};q.customProgramCacheKey=()=>'turned'+k;TM.set(m,q);return q;}
+/* called with the camera just before every picture */
+export const EACH=new Set();export const eachView=cam=>{if(EACH.size){cam.updateMatrixWorld();for(const f of EACH)f(cam);}};
+/* copies of one thing at many places, each drawn by the level that suits its distance and only while it is in view.
+   levels: [[InstancedMesh with all the places in it, from this distance on], ...] nearest first; at: [x, y, z, radius] of every place;
+   on(): is the place they belong to shown at all. Distances count as seen by an eye of 75 degrees and for things five metres tall */
+export function flock(levels,at,on){const n=at.length,L=levels.map(([m,d])=>({m,d,src:m.instanceMatrix.array.slice(),c:0})),is=new Int8Array(n).fill(-1),fr=new THREE.Frustum(),M=new THREE.Matrix4(),b=new THREE.Sphere(),e=new THREE.Vector3();
+ for(const l of L){l.m.count=0;l.m.frustumCulled=false;l.m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);}
+ EACH.add(cam=>{if(!on())return;fr.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix,M.copy(cam.matrixWorld).invert()));e.setFromMatrixPosition(cam.matrixWorld);const z=Math.tan(cam.fov*Math.PI/360)/.7673;let ch=false;
+  for(let i=0;i<n;i++){const p=at[i];b.center.set(p[0],p[1],p[2]);b.radius=p[3];let k=-1;if(fr.intersectsSphere(b)){const d=Math.hypot(p[0]-e.x,p[1]-e.y,p[2]-e.z)*z*Math.min(1.6,2.5/p[3]);k=0;while(k+1<L.length&&d>L[k+1].d+(is[i]>=0&&is[i]<=k?.7:0))k++;}if(k!==is[i]){is[i]=k;ch=true;}}
+  if(!ch)return;for(const l of L)l.c=0;for(let i=0;i<n;i++){const k=is[i];if(k<0)continue;const l=L[k];l.m.instanceMatrix.array.set(l.src.subarray(i*16,i*16+16),16*l.c++);}
+  for(const l of L){l.m.count=l.c;l.m.instanceMatrix.needsUpdate=true;}});
+ return levels.map(l=>l[0]);}
 /* many copies of one model in one draw: [matrix] list */
 export function copies(geo,mat,list){const im=new THREE.InstancedMesh(geo,mat,list.length);list.forEach((m,i)=>im.setMatrixAt(i,m));im.computeBoundingSphere();return im;}
 

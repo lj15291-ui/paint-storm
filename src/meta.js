@@ -7,13 +7,13 @@ export const GUNS=[
  {id:'tact',model:'mk_tact',name:'戰術長槍',price:800,gripL:[0,-.17,-.35,-.3,.3],rof:1.15,spr:.75,mag:80,spd:.95,vel:1.15,drop:.8,rng:36,far:3,zero:22,desc:'中遠距離：長槍管加槍托，射速 +15%、準度 +25%、彈匣 80 發，移動 -5%。子彈飛得比較平，有效射程 36 公尺。'},
  {id:'snp',model:'mk_snp',name:'長距狙擊槍',price:1200,gripL:[0,-.164,-.057,-.3,.3],rof:.32,spr:.35,mag:40,spd:.88,scope:4,vel:1.6,drop:.4,dmg:1.8,rng:60,far:1,zero:30,desc:'全場都打得到。狙擊型：按住右鍵（手機按瞄準）開鏡放大 4 倍，子彈幾乎不偏、飛最快最遠，一發傷害 +80%。但射速很慢、彈斗 40 發、移動 -12%。'},
  {id:'heavy',model:'mk_heavy',name:'重裝雙瓶',price:500,gripL:[0,-.149,-.25,-.3,.3],rof:1.2,spr:1.25,mag:100,spd:.88,rng:22,far:3.5,wob:45,zero:15,desc:'近中距離壓制：100 發、射速 +20%，但準度 -25%、移動 -12%。有效射程 22 公尺，再遠子彈會亂飄。'},
- {id:'shot',model:'mk_shot',name:'橡木三管',price:900,isNew:1,gripL:[0,-.09,-.3,-.3,.3],n:5,cone:.052,rof:.15,spr:1.5,mag:60,spd:1.02,vel:.88,drop:1.25,dmg:.8,rng:11,far:7,zero:10,desc:'新槍！近距離噴射型：一次噴出 5 顆漆彈，打完自動拉一下木頭護木。貼臉一槍就能淘汰，超過 11 公尺就散掉、掉下去。60 發等於 12 次噴射，適合樹林和衝鋒。'},
- {id:'xmas',model:'mk_xmas',name:'聖誕雪球槍',price:0,sea:'xmas26',rar:3,fx:'snow',rof:1,spr:1,mag:75,spd:1,rng:26,far:4,zero:15,desc:'聖誕寶箱限定！糖果手杖槍管、真的會下雪的雪花球彈斗。數值和標準款一模一樣，只是比較好看，不會比較強。'}];
+ {id:'shot',model:'mk_shot',name:'橡木三管',price:900,isNew:1,gripL:[0,-.09,-.3,-.3,.3],n:5,cone:.052,rof:.15,spr:1.5,mag:60,spd:1.02,vel:.88,drop:1.25,dmg:.8,rng:11,far:7,zero:10,desc:'新槍！近距離噴射型：一次噴出 5 顆漆彈，打完自動拉一下木頭護木。貼臉一槍就能淘汰，超過 11 公尺就散掉、掉下去。60 發等於 12 次噴射，適合樹林和衝鋒。'}];
 /* how a marker's balls fly (used by paint.js): v, g = muzzle speed and drop / drag / wind as multipliers; r = effective range in
    metres; past it drop and drag grow to k times over the next 8 m, and w pushes each ball off to a random side.
    i = its number in the list + 1, which is what an online room sends with a shot */
 /* whole-gun looks: another model for one marker, with its own attack effects; the numbers stay the marker's own */
-export const LOOKS=[{id:'train',gun:'tact',model:'mk_train',n:'聖誕特快',rar:3,sea:'xmas26',fx:'train',desc:'一整列聖誕小火車！開槍時煙囪會噴蒸汽、車輪會轉，漆彈拖著星光和雪花飛出去。數值和原本的戰術長槍一模一樣。'}];
+export const LOOKS=[{id:'xmas',gun:'std',model:'mk_xmas',n:'聖誕雪球槍',rar:3,sea:'xmas26',fx:'snow',desc:'糖果手杖槍管，加上裡面真的會下雪的雪花球彈斗。開槍時會噴出雪花。數值和原本的標準款一模一樣。'},
+ {id:'train',gun:'tact',model:'mk_train',n:'聖誕特快',rar:3,sea:'xmas26',fx:'train',desc:'一整列聖誕小火車！開槍時煙囪會噴蒸汽、車輪會轉，漆彈拖著星光和雪花飛出去。數值和原本的戰術長槍一模一樣。'}];
 export const lookOf=id=>LOOKS.find(l=>l.id===id)||null;
 /* a marker the way you have it: with its look, if one is on */
 const DR={};export function dressed(g,look){const l=lookOf(look);if(!l||!g||l.gun!==g.id)return g;return DR[l.id]=DR[l.id]||{...g,model:l.model,look:l.id,fx:l.fx};}
@@ -28,8 +28,25 @@ export const ARMORS=[
  {id:'plate',model:'ar_plate',plates:1,name:'複合護板背心',price:600,dmg:.85,spd:.94,desc:'前胸裝護板：受到的傷害 -15%，移動 -6%。比賽規則（淘汰賽、奪旗賽）：護板可擋 1 發。'},
  {id:'heavy',model:'ar_heavy',plates:2,name:'重裝突擊護甲',price:900,dmg:.72,spd:.85,desc:'全身護板加肩甲：受到的傷害 -28%，但移動 -15%。比賽規則（淘汰賽、奪旗賽）：護板可擋 2 發。'}];
 const def=()=>({v:1,coins:300,own:{gun:['std'],arm:['std'],skin:['none'],charm:['none'],outfit:['none'],look:['none']},eq:{gun:'std',arm:'std',skin:'none',charm:'none',outfit:'none',look:{}},login:{last:'',streak:0},story:{c:0,s:[0,0,0]},st2:{c:0,s:[]},tut:0,st:{m:0,w:0,k:0,h:0},titles:[],title:''});
+/* whatever a save holds (an older version's, one from the cloud, one somebody fiddled with), the game gets one that makes sense */
+const num=(v,lo,hi)=>{v=Math.round(+v);return Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):lo;},obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{},strs=v=>Array.isArray(v)?[...new Set(v.filter(x=>typeof x==='string'&&x.length<40))]:[];
+function tidy(j){const d=def(),s=Object.assign({},d,obj(j)),o=obj(s.own),e=obj(s.eq);s.v=1;s.coins=num(s.coins,0,1e8);
+ s.own={};for(const k of new Set([...Object.keys(d.own),...Object.keys(o)]))s.own[k]=[...new Set([...(d.own[k]||[]),...strs(o[k])])];
+ s.eq={};for(const k in d.eq)s.eq[k]=k==='look'?{}:typeof e[k]==='string'?e[k]:d.eq[k];for(const [k,v] of Object.entries(obj(e.look)))if(typeof v==='string')s.eq.look[k]=v;
+ /* the Christmas snowball marker was a marker of its own once: now it is a look of the standard one */
+ if(s.own.gun.includes('xmas')){s.own.gun=s.own.gun.filter(g=>g!=='xmas');if(!s.own.look.includes('xmas'))s.own.look.push('xmas');}
+ if(s.eq.gun==='xmas'){s.eq.gun='std';s.eq.look.std='xmas';}
+ s.own.gun=s.own.gun.filter(g=>GUNS.some(q=>q.id===g));s.own.arm=s.own.arm.filter(a=>ARMORS.some(q=>q.id===a));
+ for(const k of ['gun','arm','skin','charm','outfit'])if(!s.own[k].includes(s.eq[k]))s.eq[k]=d.eq[k];
+ for(const g in s.eq.look){const l=lookOf(s.eq.look[g]);if(!l||l.gun!==g||!s.own.look.includes(l.id))delete s.eq.look[g];}
+ {const l=obj(s.login);s.login={last:typeof l.last==='string'?l.last.slice(0,10):'',streak:num(l.streak,0,1e5)};}
+ {const t=obj(s.story);s.story={...t,c:num(t.c,0,99),s:(Array.isArray(t.s)?t.s:d.story.s).slice(0,20).map(x=>num(x,0,3))};}
+ {const t=obj(s.st2);s.st2={...t,c:num(t.c,0,99),s:(Array.isArray(t.s)?t.s:[]).slice(0,20).map(x=>num(x,0,3))};}
+ {const t=obj(s.st);s.st={...t};for(const k of ['m','w','k','h'])s.st[k]=num(t[k],0,1e8);}
+ if(s.sea!==undefined){s.sea={...obj(s.sea)};if('n' in s.sea)s.sea.n=num(s.sea.n,0,1e6);}
+ s.titles=strs(s.titles);s.title=typeof s.title==='string'?s.title:'';s.tut=s.tut?1:0;return s;}
 export let SAVE=def();
-try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.v===1){const d=def();SAVE=Object.assign(d,j);SAVE.own=Object.assign(d.own,j.own);SAVE.eq=Object.assign(def().eq,j.eq);SAVE.login=Object.assign(def().login,j.login);SAVE.story=Object.assign(def().story,j.story);SAVE.st=Object.assign(def().st,j.st);}}catch(e){SAVE=def();}
+try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.v===1)SAVE=tidy(j);}catch(e){SAVE=def();}
 /* progress from the old version (v1.x, saved as pb_save1 on the same site) comes across once: coins, markers and vests,
    the daily streak, story stars and stats. Markers that no longer exist and the old cosmetic parts are paid back in coins.
    The old save itself is left alone. */
@@ -55,7 +72,7 @@ try{
 }catch(e){}
 if(!GUNS.some(g=>g.id===SAVE.eq.gun))SAVE.eq.gun='std';if(!ARMORS.some(a=>a.id===SAVE.eq.arm))SAVE.eq.arm='std';
 /* progress from the cloud (signed in with Google) replaces this browser's, field by field */
-export function replaceSave(o){if(!o||typeof o!=='object'||o.v!==1)return false;const d=def();for(const k of Object.keys(SAVE))delete SAVE[k];Object.assign(SAVE,d,o);SAVE.own=Object.assign(d.own,o.own);SAVE.eq=Object.assign(def().eq,o.eq);SAVE.st=Object.assign(def().st,o.st);persist();return true;}
+export function replaceSave(o){if(!o||typeof o!=='object'||o.v!==1)return false;const t=tidy(o);for(const k of Object.keys(SAVE))delete SAVE[k];Object.assign(SAVE,t);persist();return true;}
 export function persist(){try{localStorage.setItem(KEY,JSON.stringify(SAVE));}catch(e){}}
 const coinListeners=[];export function onCoins(fn){coinListeners.push(fn);fn(SAVE.coins);}
 export function addCoins(n){SAVE.coins=Math.max(0,Math.round(SAVE.coins+n));persist();for(const fn of coinListeners)fn(SAVE.coins);}

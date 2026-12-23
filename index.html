@@ -50,17 +50,17 @@
   <div class="lb-badge"><i>1</i><b>PAINT STORM</b></div>
   <div class="lb-title"><small>3D 漆彈對戰</small><h1>漆彈風暴</h1><span id="lbTitle" class="lb-ttl" hidden></span></div>
   <button id="coinBtn" class="coinp" aria-label="金幣，打開商城"><span class="c" id="coin">0</span></button>
-  <button id="lbSet" class="lb-sq" aria-label="設定"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  <button id="lbSet" class="lb-sq" aria-label="設定"><i class="ic gear"></i></button>
  </div>
  <button id="seaBtn" class="sea" hidden><span class="sea-t">聖誕季</span><span class="sea-c"><i class="fl"></i><b id="seaN">0</b></span><small id="seaD"></small></button>
  <div class="lb-drag">拖曳可旋轉</div>
  <nav class="lb-nav">
-  <button id="navShop"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11h11l2-8H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>商城</button>
-  <button id="navStory"><svg viewBox="0 0 24 24"><path d="M3 5c3-1 6-1 9 1v14c-3-2-6-2-9-1z"/><path d="M21 5c-3-1-6-1-9 1v14c3-2 6-2 9-1z"/></svg>故事</button>
-  <button id="navNet"><i class="nb live-dot"></i><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>連線</button>
-  <button id="navLb"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg>排行榜</button>
-  <button id="navTitle"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg>稱號</button>
-  <button id="navTut"><i id="tutNew" class="nb" hidden>推薦</i><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg>新手教學</button>
+  <button id="navShop"><i class="ic shop"></i>商城</button>
+  <button id="navStory"><i class="ic book"></i>故事</button>
+  <button id="navNet"><i class="nb live-dot"></i><i class="ic net"></i>連線</button>
+  <button id="navLb"><i class="ic cup"></i>排行榜</button>
+  <button id="navTitle"><i class="ic medal"></i>稱號</button>
+  <button id="navTut"><i id="tutNew" class="nb" hidden>推薦</i><i class="ic target"></i>新手教學</button>
  </nav>
  <div class="lb-keys">WASD 移動 · 滑鼠瞄準 · 左鍵射擊 · 右鍵瞄準 · C 蹲下 · 空白鍵 跳 · Shift 滑鏟 · R 換彈 · Z 標記 · Tab 計分板 · Esc 暫停</div>
  <div class="lb-bar"><button id="modeCur" class="mcur" aria-label="選擇模式"></button><button id="play" class="lb-go"><span>▶</span>開戰</button></div>
@@ -82,9 +82,9 @@
 <div id="rot" hidden><b>請把手機橫過來</b><span>橫拿比較好瞄準和移動</span></div>
 <div id="tbBar" hidden><span>拖曳按鍵到你想要的位置</span><label>大小<input id="tbSize" type="range" min=".6" max="1.8" step=".05" disabled></label><button id="tbReset" type="button">重設</button><button id="tbOk" type="button">完成</button></div>
 <div id="settings" class="ov" hidden><div class="card st-card">
- <div class="lb-h">設定</div>
+ <div class="lb-h"><i class="ic gear"></i>設定</div>
  <div id="setBody" class="st-body"></div>
- <p class="note">改畫質會重新載入。</p>
+ <p class="note">改畫質會重新載入；比賽中改的話，回到大廳才會換。</p>
  <button id="setDone" class="big">完成</button>
 </div></div>
 
@@ -108,8 +108,8 @@
 
 <div id="shop" hidden>
  <div class="sh-p">
-  <div class="sh-h"><b>商城</b><span class="coinp static"><span class="c" id="shCoin">0</span></span><button id="shX" class="lb-sq" aria-label="關閉">✕</button></div>
-  <div id="shTabs" class="seg"><button data-t="gun">槍械</button><button data-t="arm">胸甲</button><button data-t="skin">槍皮</button><button data-t="charm">吊飾</button><button data-t="outfit">造型</button></div>
+  <div class="sh-h"><b><i class="ic shop"></i>商城</b><span class="coinp static"><span class="c" id="shCoin">0</span></span><button id="shX" class="lb-sq" aria-label="關閉">✕</button></div>
+  <div id="shTabs" class="seg"><button data-t="gun"><i class="ic gun"></i>槍械</button><button data-t="arm"><i class="ic vest"></i>胸甲</button><button data-t="skin"><i class="ic spray"></i>皮膚</button><button data-t="charm"><i class="ic charm"></i>吊飾</button></div>
   <div id="shList" class="sh-l"></div>
   <div id="shView" class="sh-v"><canvas id="shCv" aria-label="裝備預覽，可拖曳轉動"></canvas><span class="sh-vh">拖曳轉動</span><div id="shLoad" class="sh-load" hidden>載入模型…</div></div>
   <div class="sh-d"><h3 id="shName"></h3><p id="shDesc"></p><div id="shStats"></div><p id="shNote" class="note"></p><button id="shGo" class="big"></button></div>
@@ -136,7 +136,7 @@
 </div></div>
 
 <div id="net" class="ov" hidden><div class="card">
- <div class="lb-h">連線 · 和同學一起玩</div>
+ <div class="lb-h"><i class="ic net"></i>連線 · 和同學一起玩</div>
  <label class="nrow">你的名字<input id="netName" maxlength="12" placeholder="例如：小明"></label>
  <div id="netInfo"></div>
  <button id="netCreate" class="big">建立房間</button>
@@ -146,15 +146,15 @@
  <div class="nrow"><button id="netLeave" class="big alt" hidden>離開房間</button><button id="netDone" class="big">完成</button></div>
 </div></div>
 <div id="daily" class="ov" hidden><div class="card">
- <div class="lb-h">每日登入獎勵</div>
+ <div class="lb-h"><i class="ic cal"></i>每日登入獎勵</div>
  <p id="dlyS"></p>
  <div id="dlyDays" class="dly"></div>
  <button id="dlyGo" class="big"></button>
 </div></div>
 
 <div id="boards" class="ov" hidden><div class="card wide lbcard">
- <div class="lb-h">全球排行榜</div>
- <div id="lbTabs" class="seg"><button data-t="elim">淘汰王</button><button data-t="win">勝王</button><button data-t="acc">精準王</button></div>
+ <div class="lb-h"><i class="ic cup"></i>全球排行榜</div>
+ <div id="lbTabs" class="seg"><button data-t="elim"><i class="ic gun"></i>淘汰王</button><button data-t="win"><i class="ic crown"></i>勝王</button><button data-t="acc"><i class="ic target"></i>精準王</button></div>
  <p id="lbSub" class="note"></p>
  <div id="lbList" class="lb-list"></div>
  <div id="acct"></div>
@@ -168,7 +168,7 @@
  <p id="seaOdds" class="note"></p><p class="note">打完比賽就會拿到雪花，玩雪人大作戰拿比較多。</p>
 </div></div>
 <div id="titlesOv" class="ov" hidden><div class="card wide">
- <div class="lb-h">永久稱號</div>
+ <div class="lb-h"><i class="ic medal"></i>永久稱號</div>
  <p id="ttCount" class="note"></p>
  <div id="ttList" class="tt-list"></div>
  <p class="note">對局中淘汰越多人，還會拿到「熱身完畢 → 漆彈獵人 → 彩彈戰神 → 漆彈之王 → 無人能擋」的本場稱號。</p>
