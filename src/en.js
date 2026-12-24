@@ -265,6 +265,116 @@ Esc 暫停|Esc pause
 打到隊友，隊友也會受傷（房主決定）|Shots at teammates hurt them too (set by the host)
 打到隊友，隊友不會受傷（房主決定）|Shots at teammates do not hurt them (set by the host)
 友方誤傷：關|Friendly fire is off
+管理員|Admin
+管理員密碼|Admin password
+輸入後，槍、造型、稱號和劇情全部解鎖|Opens all guns, looks, titles and the story
+輸入密碼|Password
+解鎖|Unlock
+管理員模式|Admin mode
+全部解鎖了。關掉以後，你原本的進度會回來|Everything is open. Your own progress is back when you switch it off
+這個版本一直是全部解鎖的|Everything is always open in this version
+關掉|Switch off
+創作者密碼|Creator password
+可以看後台數據、封禁玩家|For the numbers and for banning players
+創作者後台|Creator's desk
+看數據、封禁玩家。關掉這個分頁就會自動鎖上|Numbers and bans. Locks itself when you close this tab
+打開後台|Open the desk
+後台|Desk
+遊戲會記下暱稱、比賽成績和這個瀏覽器的隨機代號，給排行榜和管理用。|The game keeps your nickname, your results and a random number for this browser, for the ranks and for keeping order. 
+隱私權說明|Privacy
+檢查中…|Checking…
+密碼不對。|That password is wrong.
+密碼正確，重新載入中…|That is right. Loading again…
+伺服器上還沒設定這個密碼。|This password has not been set on the server yet.
+伺服器上的密碼太短，至少要 8 個字。|The password set on the server is too short: it needs at least 8 characters.
+兩個密碼一樣，創作者密碼要改成別的。|Both passwords are the same. The creator password has to be a different one.
+試太多次了，過幾分鐘再試。|Too many tries. Please wait a few minutes.
+伺服器剛醒來，等十秒再試。|The server has just woken up. Try again in ten seconds.
+管理員模式過期了，請先重新輸入管理員密碼。|Admin mode has run out. Please type the admin password again first.
+請先回到大廳（離開房間）再輸入。|Please go back to the lobby (and leave the room) first.
+這裡連不到伺服器，密碼要在遊戲網站上輸入。|The server cannot be reached from here. Type the password on the game's website.
+管理員模式開了：全部解鎖|Admin mode is on: everything is open
+管理員模式關了，你原本的進度回來了|Admin mode is off. Your own progress is back
+管理員密碼換過了，請重新輸入|The admin password was changed. Please type it again
+後台載入失敗，再試一次|The desk did not load. Please try again
+已登入。管理員模式的進度不會存到雲端|Signed in. What you do in admin mode is not saved online
+你被封禁了|You are banned
+你被封禁了，不能連線|You are banned and cannot play online
+永久封禁|For good
+原因：|Reason: 
+這段時間不能玩漆彈風暴，也不能連線和上排行榜。如果你覺得弄錯了，去找做這個遊戲的人說。|You cannot play Paint Storm, go online or be in the ranks during this time. If you think this is a mistake, talk to the person who made the game.
+這台裝置被封了。如果不是你，可以登入自己的 Google 帳號來玩。|This device was banned. If it was not you, sign in with your own Google account to play.
+重新檢查|Check again
+封禁解除了，歡迎回來|The ban is over. Welcome back
+總覽|Overview
+玩家 |Players
+房間|Rooms
+封禁 |Bans
+封禁|Ban
+解除|Unban
+鎖上|Lock
+後台鎖上了|The desk is locked
+後台鎖上了，請重新輸入創作者密碼|The desk is locked. Please type the creator password again
+連不上伺服器，等一下會再試|The server does not answer. Trying again soon
+現在在玩|Playing now
+今天來過|Here today
+今天打了|Played today
+全部玩家|All players
+人 |players
+場 |matches
+沒有人開房間|no rooms open
+每天來玩的人|Players per day
+每天打幾場|Matches per day
+今天|today
+今天（到現在）|today, so far
+最多人玩的模式|Modes played most
+最多人玩的地圖|Maps played most
+最多人用的槍|Guns used most
+故事任務|Story mission
+還沒有資料|Nothing yet
+現在在玩的人|Who is playing now
+現在沒有人開著遊戲|Nobody has the game open right now
+在大廳|in the lobby
+用手機|Phone
+用電腦|Computer
+伺服器|Server
+資料存在|Data kept in
+雲端資料庫：正常|online database: fine
+雲端資料庫：存不進去！|online database: cannot save!
+只在這台主機：重新部署就會不見|this server only: lost with every deploy
+上次存檔|Last saved
+開機後還沒有|not since the start
+資料大小|Size
+已經開機|Running for
+今天輸錯密碼|Wrong passwords today
+每天的數字|The numbers day by day
+日期|Date
+來玩|Players
+新玩家|New
+場數|Matches
+連線場數|Online
+總分鐘|Minutes
+找暱稱|Find a name
+場|Matches
+勝|Wins
+最後上線|Last seen
+現在|now
+剛剛|just now
+Google 帳號|Google account
+沒登入|not signed in
+沒有這個人|Nobody by that name
+還沒有玩家|No players yet
+現在沒有人開房間|No rooms are open right now
+沒有人被封禁|Nobody is banned
+永久|For good
+1 天|1 day
+原因（可以不寫，對方會看到）|Reason (optional, they will see it)
+原因|Reason
+他會馬上被踢出房間，打開遊戲只會看到封禁的畫面，也會從排行榜上消失。隨時可以解除。|They are thrown out of their room at once, see only the ban page when they open the game, and disappear from the ranks. You can undo it any time.
+取消|Cancel
+封禁了|Banned
+解除封禁了|The ban is lifted
+沒有成功，再試一次。|That did not work. Please try again.
 自動瞄準|Aim assist
 準星靠近對手時放慢、輕輕吸過去|The crosshair slows down near an opponent and drifts onto them
 自動開火|Auto fire
@@ -667,6 +777,12 @@ const T='(紅隊|藍隊)',C={'紅隊':'red','藍隊':'blue'};
 const one='([^ ·\\u3400-\\u9fff]+|空白鍵|左鍵|中鍵|右鍵|(?:右|數字區|側鍵) [^ ·]+)';
 const key=w=>new RegExp('^((?:(?:右|數字區|側鍵) )?[^ ·]+(?: [^ ·]+){0,3}) '+w+'$');
 export const P=[
+/* the creator's desk */
+[/^開著 1 個房間$/,'1 room open'],[/^開著 (\d+) 個房間$/,'$1 rooms open'],[/^昨天 ([\d,]+) (?:人|場)$/,'yesterday $1'],[/^今天新來 ([\d,]+) 人$/,'$1 new today'],[/^今天連線 ([\d,]+) 場$/,'$1 online today'],[/^打過比賽的 ([\d,]+) 人$/,'$1 have played a match'],
+[/^最近 (\d+) 天$/,'last $1 days'],[/^1 個人$/,'1 player'],[/^([\d,]+) 個人$/,'$1 players'],[/^1 場$/,'1 match'],[/^([\d,]+) 場$/,'$1 matches'],[/^(\d+\/\d+) ([\d,]+ (?:個人|場))$/,'$1: @2'],
+...['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((e,i)=>[new RegExp('^(\\d+/\\d+)（'+'日一二三四五六'[i]+'）$'),'$1 ('+e+')']),
+[/^(\d+) 分鐘前$/,'$1 min ago'],[/^(\d+) 小時前$/,'$1 h ago'],[/^1 天前$/,'1 day ago'],[/^(\d+) 天前$/,'$1 days ago'],[/^(.+)封的$/,'banned @1'],[/^(\d+) 分鐘$/,'$1 min'],[/^(\d+) 小時$/,'$1 h'],[/^(\d+) 天$/,'$1 days'],[/^開了 (.+)$/,'open for @1'],
+[/^找到 (\d+) 人$/,'$1 found'],[/^最近來過的 (\d+) 人$/,'the last $1 who were here'],[/^到 (\d+\/\d+ \d+:\d+)$/,'until $1'],[/^(\d+\/\d+ \d+:\d+) 更新$/,'updated $1'],[/^(\d+) 次$/,'$1 times'],[/^到 (\d+) 月 (\d+) 日 (\d+:\d+) 為止$/,'Until $1/$2, $3'],
 [/^載入中… (.+)$/,'Loading… $1'],
 [/^第 (\d+) 回合$/,'Round $1'],
 [/^第 (\d+) 回合 · 雪人$/,'Round $1 · Snowmen'],

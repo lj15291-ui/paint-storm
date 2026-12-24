@@ -5,6 +5,7 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {checkPerm} from './titles.js';
 import {learn,sendShared,loadShared,brainN,brainMap,watchStop} from './brain.js';
 import {lbSubmit,initBoards,lobbyTitle} from './boards.js';
+import {initAdmin,openAll} from './admin.js';
 import {loadAll,streamDetail,streamGate,loadModel,quiet} from './assets.js';
 import {buildWorld,setMap,hasMap,loadMap,mapsFor,MAPS,otherMaps,placeOf,W as __W} from './world.js';
 import {navReset} from './nav.js';
@@ -15,7 +16,7 @@ import {initPaint} from './paint.js';
 import {initFx} from './gunfx.js';
 import {initGame,step,G,startMatch,clearField,mapChanged,trialPaint} from './game.js';
 import {initLobby,showLobby,hideLobby,lobbyStep,showPause,hidePause,showResult,setShowGun,setShowLook,setShowFit,setShowArmor,setStandItem,setShopping,toast} from './lobby.js';
-import {SAVE,persist,addCoins,gear,matchReward,MIGRATED,GUNS} from './meta.js';
+import {SAVE,ADM,persist,addCoins,gear,matchReward,MIGRATED,GUNS} from './meta.js';
 import {initShop,openShop,offerDaily} from './shop.js';
 import {initSeason,seasonReward,season} from './season.js';
 import {initStory,openStory,startChapter,storyOver} from './story.js';
@@ -37,6 +38,7 @@ const $=id=>document.getElementById(id);
 /* a dropped connection gets a plain message and a reload button; after the game has started, a failed download of extra
    detail (sharper textures, finer meshes) is only noted in the console: the game plays on without it */
 let started=false;
+if(ADM)openAll();
 const netErr=e=>/Failed to fetch|NetworkError|Load failed|network connection/i.test(String(e&&e.message||e));
 const showErr=e=>{const b=$('err');b.hidden=false;
  if(netErr(e)){b.textContent='網路連線中斷，遊戲檔案沒有載完（已自動重試幾次）。';const k=document.createElement('button');k.textContent='重新載入';k.style.cssText='margin-left:12px;padding:6px 14px;font:inherit;font-weight:800;border:0;border-radius:6px;background:#f2b705;color:#111;cursor:pointer';k.onclick=()=>location.reload();b.appendChild(k);return;}
@@ -90,12 +92,13 @@ loadAll((g,t)=>{$('lbar').style.width=(100*g/t).toFixed(1)+'%';$('ltxt').textCon
   {const one=learn();if(one)sendShared(one);r.learnN=one?brainN():0;}
   /* a friendly match in an online room (friends on both sides) gives no coins, titles or leaderboard points:
      only rooms where every player is on the same team (together against the computer) count */
-  if(G.friendly){showResult(r,{coins:{rows:[['友誼賽：不計金幣、稱號和排行榜',0]],total:0},friendly:1});return;}
+  r.sec=(performance.now()-playT)/1000;
+  if(G.friendly){lbSubmit(r,true);showResult(r,{coins:{rows:[['友誼賽：不計金幣、稱號和排行榜',0]],total:0},friendly:1});return;}
   const coins=matchReward(r),titles=checkPerm(r,{diff:G.diff,gun:gear().gun.id,side:G.side,team:G.player.team});lbSubmit(r);lobbyTitle();r.flakes=seasonReward(r);if(titles.length)sfx.title&&sfx.title();
   if(G.story)storyOver(r,info=>showResult(r,{coins,story:info,titles}));else showResult(r,{coins,titles});};
  initShop({toast,show:g=>setShowGun(g||gear().gun),look:(s,c)=>{const g=gear();setShowLook(s||g.skin,c||g.charm);},showArm:a=>setShowArmor((a||gear().arm).model),fit:id=>setShowFit(id||gear().fit),stand:setStandItem,shopping:setShopping,equip:applyGear});
  initStory({play:()=>start(true)/* after the scene the match always follows: nothing else is on the screen */,useMap,hide:()=>{audioOn();surface(G.map==='arena'?'arena':G.map==='snow'?'snow':'forest');ambience(G.map);hideLobby();for(const id of ['result','daily','net','shop','story','pick','settings','hud','pause'])if($(id))$(id).hidden=true;if(cam.view&&cam.view.enabled){cam.clearViewOffset();cam.updateProjectionMatrix();}},lobby:toLobby,renderer,scene,cam});
- initBoards({toast});loadShared();
+ initBoards({toast});initAdmin({toast,toLobby,busy:()=>busyNow()});loadShared();
  initSeason({equip:()=>{applyGear();lobbyTitle();},play:m=>{G.mode=m;try{localStorage.setItem('ps2_mode',m);}catch(e){}start();}});
  initTutorial(scene,{onMode:m=>{G.mode=m;try{localStorage.setItem('ps2_mode',m);}catch(e){}start();},onAgain:()=>{G.mode='tut';start();},onLobby:toLobby,
   onDone:()=>{if(SAVE.tut)return 0;SAVE.tut=1;persist();addCoins(100);return 100;}});
@@ -164,7 +167,8 @@ function startNow(){dressXmas(G.mode==='snow'&&G.map==='arena');G.friendly=false
 /* into the match: lobby and menus away, HUD on */
 /* every button in the menus clicks */
 addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(!b||b.disabled||G.state==='play')return;audioOn();sfx.ui(b.id==='play'||b.id==='again'?'go':b.id==='dlyGo'?'coin':'tap');});
-function uiPlay(){audioOn();surface(G.mode==='snow'||G.map==='snow'?'snow':G.map==='arena'?'arena':'forest');ambience(G.map);for(const id of ['result','daily','net','shop','story','pick','settings'])if($(id))$(id).hidden=true;hideLobby();hidePause();if(cam.view&&cam.view.enabled){cam.clearViewOffset();cam.updateProjectionMatrix();}$('hud').hidden=false;G.state='play';if(!mouse.locked)lock();}
+let playT=0;/* when this match began */
+function uiPlay(){playT=performance.now();audioOn();surface(G.mode==='snow'||G.map==='snow'?'snow':G.map==='arena'?'arena':'forest');ambience(G.map);for(const id of ['result','daily','net','shop','story','pick','settings'])if($(id))$(id).hidden=true;hideLobby();hidePause();if(cam.view&&cam.view.enabled){cam.clearViewOffset();cam.updateProjectionMatrix();}$('hud').hidden=false;G.state='play';if(!mouse.locked)lock();}
 /* hosting a room: everyone's gear loaded, the match built, friends put in bots' places, then they get the roster */
 async function startNet(){if(twice())return;try{if(!(await hostPrepare()))return;G.story=null;if(G.mode==='snow')await xmasWait();await useMap(mapFor());G.winAt=null;G.gear=gear();dressXmas(G.mode==='snow'&&G.map==='arena');startMatch();hostStarted();if(await begin())uiPlay();}finally{starting=0;}}
 function pause(){if(G.state!=='play')return;G.state='pause';showPause();}

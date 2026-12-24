@@ -1,6 +1,10 @@
 /* progress kept in this browser: coins, what you own and wear, the daily reward streak, story stars, the training range.
    Also the shop's goods: the four markers (the user's own models) and the vests. */
-const KEY='ps2_save',DAILY=[50,60,70,80,100,120,200];
+/* a right password in the settings opens everything (admin.js). The game then uses a save of its own beside the player's real one, which stays
+   as it was and is back as soon as that mode is switched off */
+const admPass=()=>{try{const t=JSON.parse(localStorage.getItem('ps2_adm')||'null');return !!t&&typeof t.t==='string'&&t.e>Date.now();}catch(e){return false;}};
+export const ADM=admPass();
+const MINE='ps2_save',KEY=ADM?'ps2_save_adm':MINE,DAILY=[50,60,70,80,100,120,200];
 export const GUNS=[
  {id:'std',model:'mk_std',name:'標準款',price:0,rof:1,spr:1,mag:75,spd:1,rng:26,far:4,zero:15,desc:'比賽標準槍，各項均衡，新手最好上手。有效射程 26 公尺，再遠子彈會慢慢往下掉。'},
  {id:'rapid',model:'mk_rapid',name:'霓虹速射',price:600,rof:1.35,spr:1.12,mag:90,spd:1,vel:.92,drop:1.1,rng:16,far:6,zero:12,desc:'近距離專用：射速 +35%、彈匣 90 發，但準度 -12%。有效射程只有 16 公尺，再遠子彈很快沒力、直接掉下去。'},
@@ -46,14 +50,14 @@ function tidy(j){const d=def(),s=Object.assign({},d,obj(j)),o=obj(s.own),e=obj(s
  if(s.sea!==undefined){s.sea={...obj(s.sea)};if('n' in s.sea)s.sea.n=num(s.sea.n,0,1e6);if('p' in s.sea)s.sea.p=num(s.sea.p,0,24);}
  s.titles=strs(s.titles);s.title=typeof s.title==='string'?s.title:'';s.tut=s.tut?1:0;return s;}
 export let SAVE=def();
-try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.v===1)SAVE=tidy(j);}catch(e){SAVE=def();}
+try{const j=JSON.parse(localStorage.getItem(KEY)||ADM&&localStorage.getItem(MINE)||'null');if(j&&j.v===1)SAVE=tidy(j);}catch(e){SAVE=def();}
 /* progress from the old version (v1.x, saved as pb_save1 on the same site) comes across once: coins, markers and vests,
    the daily streak, story stars and stats. Markers that no longer exist and the old cosmetic parts are paid back in coins.
    The old save itself is left alone. */
 export let MIGRATED=null;
 try{
  const o=JSON.parse(localStorage.getItem('pb_save1')||'null');
- if(o&&o.coins!=null&&!localStorage.getItem('ps2_migrated')){
+ if(o&&o.coins!=null&&!ADM&&!localStorage.getItem('ps2_migrated')){
   const GMAP={std:'std',rapid:'rapid',heavy:'heavy',prec:'tact'},GREF={light:400},AIDS=['std','lite','plate','heavy'];
   const PR={skin:[0,150,150,300,300,400,350,500,600,650,700,900,1000,1200,1200,1500],hop:[0,100,100,180,300,400,650],tank:[0,100,200,200,350,450,600],cap:[0,60,60,100,100,250],charm:[0,80,80,150,200,300,350,600]};
   let refund=0;const own=o.own||{};

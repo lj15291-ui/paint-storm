@@ -18,6 +18,8 @@ import {OUTFITS} from './outfit.js';
 import {MAPS,HX,HZ} from './world.js';
 import {S,saveSettings} from './settings.js';
 import {NAME} from './lang.js';
+import {ident} from './boards.js';
+import {deskPass,showBan} from './admin.js';
 
 const $=id=>document.getElementById(id);
 const OK_MODES=['elim','ctf','arcade','snow'];
@@ -82,6 +84,7 @@ function onMsg(e){
  else if(m.t==='peer-'){NET.peers=NET.peers.filter(i=>i!==m.id);delete NET.loads[m.id];info();shareCfg();
   if(host()){const f=G.fighters.find(x=>x.net===m.id);if(f){f.net=null;feed(`<b style="color:${css(f.team)}">${f.name}</b> 離線了，由電腦接手`,'#ddd');}}}
  else if(m.t==='closed')leave(true);
+ else if(m.t==='error'&&m.m==='ban'){leave(true);note('你被封禁了，不能連線');showBan({u:+m.u||0,w:String(m.w||'').slice(0,60)});}
  else if(m.t==='error')note(m.m==='no_room'?'找不到這個房間碼：請確認房主還開著遊戲，4 個字母沒打錯':m.m==='full'?'房間滿了（最多 10 人）':m.m==='busy'?'伺服器太忙了，等一下再試':m.m==='slow'?'按太快了，等一秒再試':'出錯了，請再試一次');
  else if(m.t==='msg'&&m.d&&typeof m.d==='object'){try{recv(m.from,m.d);}catch(x){console.warn('message',x);}}/* one bad message never stops the match */
 }
@@ -349,7 +352,7 @@ export function initNet(ui){
   if(!onServer()){note('連線要在遊戲網站上玩（paint-storm.onrender.com），這個預覽頁連不出去。');return;}
   NET.name=nm($('netName').value);$('netName').value=NET.name;S.nick=NET.name;saveSettings();
   NET.busy=true;note('連線中…免費主機睡著時要 30～60 秒才會醒來，請稍等');
-  try{if(NET.on)leave(false);await open(wsURL());NET.ws.send(JSON.stringify(first));setTimeout(shareCfg,300);}
+  try{if(NET.on)leave(false);await open(wsURL());NET.ws.send(JSON.stringify({...first,...ident(),n:NET.name,dk:deskPass()||undefined}));setTimeout(shareCfg,300);}
   catch(e){note('連不上伺服器，再按一次試試（主機可能剛醒來）');}
   NET.busy=false;
  };

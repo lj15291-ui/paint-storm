@@ -6,7 +6,7 @@ import {ACTS,setBinds,binds,rebind,canUse,label,codeOf,paintKeys} from './binds.
 import {setVolume,setAmbience} from './sound.js';
 import {setLang,LANG} from './lang.js';
 
-const KEY='ps2_set',VER='3.6',BUILD='12-24 19:37';
+const KEY='ps2_set',VER='3.7',BUILD='12-24 20:06';
 export const S={lang:0,nick:'',sens:1,inv:false,adsm:0,assist:false,af:0,bright:1,fov:75,recoil:1,shake:true,lh:0,keys:{},ff:true,sfx:.8,tbs:1,tbo:.85,fire2:true,tbl:{},touchInit:false,lobg:0,radar:true,gog:true,fps:false,amb:.7};
 const $=id=>document.getElementById(id);
 const DEF={...S};
@@ -68,13 +68,16 @@ const ROWS=[
  {h:'聲音'},
  {k:'sfx',t:'音效',type:'range',min:0,max:1,step:.05,fmt:v=>Math.round(v*100)+'%'},
  {k:'amb',t:'環境音',type:'range',min:0,max:1,step:.05,fmt:v=>Math.round(v*100)+'%'},
+ {h:'管理員'},
+ {type:'adm'},
  {h:'關於'},
  {type:'about'}
 ];
 function row(r,qname){
  const tc=r.touch?' t-only':r.pc?' k-only':'';
  if(r.h)return `<div class="st-h${tc}">${r.h}</div>`;
- if(r.type==='about')return `<div class="st-about"><b>漆彈風暴 Paint Storm</b> · v${VER} · ${BUILD}<br>3D 模型：作者購買授權與自製 · 3D 引擎：three.js（MIT 授權）<br>音效全部用程式即時合成。</div>`;
+ if(r.type==='adm')return '<div id="s_adm" class="adm"></div>';/* admin.js */
+ if(r.type==='about')return `<div class="st-about"><b>漆彈風暴 Paint Storm</b> · v${VER} · ${BUILD}<br>3D 模型：作者購買授權與自製 · 3D 引擎：three.js（MIT 授權）<br>音效全部用程式即時合成。<span id="s_priv" hidden><br>遊戲會記下暱稱、比賽成績和這個瀏覽器的隨機代號，給排行榜和管理用。<a href="privacy.html" target="_blank" rel="noopener">隱私權說明</a></span></div>`;
  if(r.type==='keys')return `<div class="st-keys k-only" id="s_keys">${ACTS.map(a=>`<button type="button" data-a="${a.id}"><span>${a.t}</span><kbd></kbd></button>`).join('')}</div><div class="st-kf k-only"><small id="s_keysN"></small><button type="button" class="st-btn" id="s_keysR">恢復預設</button></div>`;
  const n=!r.note?'':r.note.includes('{')?`<small data-kt="${r.note}"></small>`:`<small>${r.note}</small>`;
  const lab=`<span class="st-l">${r.ic?`<span><i class="ic ${r.ic}"></i>${r.t}</span>`:r.t}${n}</span>`;
