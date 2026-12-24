@@ -43,7 +43,7 @@
  <div id="ammo"><span id="gunn"></span><div class="amr"><b id="am">75</b><small>/<span id="amx">75</span></small></div><div class="amb"><i id="ambar"></i></div><p id="pods" hidden></p></div>
  <div id="fps"></div>
  <div id="dmg"></div>
- <div id="tutp" hidden><div class="tp-k" id="tpK"></div><b id="tpT"></b><p id="tpP"></p><div class="tp-n" id="tpN"></div><div class="tp-x">N 跳過這一關 · Esc 暫停</div></div>
+ <div id="tutp" hidden><div class="tp-k" id="tpK"></div><b id="tpT"></b><p id="tpP"></p><div class="tp-n" id="tpN"></div><div class="tp-x" id="tpX"></div></div>
 </div>
 
 <div id="lobby" hidden>
@@ -63,7 +63,7 @@
   <button id="navTitle"><i class="ic medal"></i>稱號</button>
   <button id="navTut"><i id="tutNew" class="nb" hidden>推薦</i><i class="ic target"></i>新手教學</button>
  </nav>
- <div class="lb-keys">WASD 移動 · 滑鼠瞄準 · 左鍵射擊 · 右鍵瞄準 · C 蹲下 · 空白鍵 跳 · Shift 滑鏟 · R 換彈 · Q 換手 · Z 標記 · Tab 計分板 · Esc 暫停</div>
+ <div class="lb-keys" data-kt="{move} 移動 · 滑鼠 轉視角 · {fire} 射擊 · {aim} 瞄準 · {crouch} 蹲下 · {jump} 跳 · {slide} 滑鏟 · {rl} 換彈 · {hand} 換手 · {ping} 標記 · {score} 計分板 · Esc 暫停"></div>
  <div class="lb-bar"><button id="modeCur" class="mcur" aria-label="選擇模式"></button><button id="play" class="lb-go"><span>▶</span>開戰</button></div>
 </div>
 
@@ -143,6 +143,7 @@
  <button id="netCreate" class="big">建立房間</button>
  <div id="netJoinRow" class="nrow"><input id="netCode" maxlength="4" placeholder="房間碼" autocapitalize="characters" autocomplete="off"><button id="netJoin" class="big alt">加入</button></div>
  <div id="netBoard" hidden></div>
+ <label id="netFF" class="st-r" hidden><span class="st-l">友方誤傷<small id="netFFt"></small></span><span class="st-sw"><input type="checkbox" id="netFFc"><i></i></span></label>
  <p id="netMsg" class="nmsg"></p>
  <div class="nrow"><button id="netLeave" class="big alt" hidden>離開房間</button><button id="netDone" class="big">完成</button></div>
 </div></div>

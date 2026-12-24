@@ -8,16 +8,20 @@ import {OBS} from './layout.js';
 import {blocked} from './physics.js';
 import {fire} from './paint.js';
 import {tapped} from './input.js';
+import {KT,paintKeys} from './binds.js';
 import {sfx} from './sound.js';
 
 const $=id=>document.getElementById(id);
+/* title, what to do ({…}: the player's own keys), and the words for a phone where they differ */
 const STEPS=[
- ['移動','用 WASD 走進發光的圓圈。'],
- ['瞄準射擊','滑鼠瞄準，按左鍵射擊，打倒 3 個靶。'],
+ ['移動','用 {move} 走進發光的圓圈。','左手拇指按住畫面左邊，往想走的方向推，走進發光的圓圈。'],
+ ['瞄準射擊','滑鼠瞄準，按 {fire} 射擊，打倒 3 個靶。','手指在畫面右邊滑動來瞄準，按住射擊鈕，打倒 3 個靶。'],
  ['打頭盔','瞄準頭盔！這一關只有打中頭才算。漆彈飛遠了會往下掉，靶遠一點就瞄頭頂。'],
  ['移動靶','靶會左右移動，預判它的走位再開槍（訓練場子彈無限）。'],
- ['蹲下與滑行','跑到圓圈裡（掩體後面），按住 C 蹲下。'],
- ['掩體射擊','藍色靶會朝你開槍！躲在掩體後面，從左右邊緣探頭打倒 3 個靶，打完就縮回來。從左邊探頭時按 Q 換左手拿槍，身體比較不會露出來。']];
+ ['蹲下與滑行','跑到圓圈裡（掩體後面），按住 {crouch} 蹲下。','跑到圓圈裡（掩體後面），點一下蹲鈕蹲下。'],
+ ['掩體射擊','藍色靶會朝你開槍！躲在掩體後面，從左右邊緣探頭打倒 3 個靶，打完就縮回來。從左邊探頭時按 {hand} 換左手拿槍，身體比較不會露出來。']];
+const RUN=['','很好！現在邊往前跑（{fwd}），邊按一下 {slide} 滑行。','很好！現在邊往前跑，邊點一下滑鈕滑行。'],LOW=['','按住 {crouch} 蹲下','點一下蹲鈕蹲下'];
+const own=L=>document.body.classList.contains('touch')&&L[2]||L[1];
 const NEED=[3,3,2,3,1,3];
 let T=null;/* the run: stage, counters, spots */
 let ring=null;
@@ -72,7 +76,7 @@ function stage(s){
 function showRing(q){ring.position.set(q[0],0,q[1]);ring.visible=true;window.__tutRing=ring;}
 function panel(){
  const s=T.s;$('tpK').textContent=`第 ${s+1} / ${STEPS.length} 關`;$('tpT').textContent=STEPS[s][0];
- $('tpP').textContent=s===4&&T.sub===1?'很好！現在邊往前跑（W），邊按一下 Shift 滑行。':STEPS[s][1];
+ $('tpP').dataset.kt=own(s===4&&T.sub===1?RUN:STEPS[s]);$('tpX').dataset.kt=own(['','{skip} 跳過這一關 · Esc 暫停','點這裡跳過這一關']);paintKeys();
  $('tpN').innerHTML=Array.from({length:NEED[s]},(_,i)=>`<i class="${i<T.n?'on':''}"></i>`).join('');
 }
 function complete(){T.done=1.3;msg('完成！','#7fe3a0',1.2);sfx.hit();hideTargets();ring.visible=false;}
@@ -99,7 +103,7 @@ registerMode('tut',{
   const s=T.s;
   if(s===0){const q=T.pts[T.n];if(Math.hypot(P.x-q[0],P.z-q[1])<1.1){T.n++;sfx.hit();panel();if(T.n>=3)complete();else showRing(T.pts[T.n]);}}
   if(s===4){const q=T.cov,inR=Math.hypot(P.x-q[0],P.z-q[1])<1.2;
-   if(T.sub===0){if(inR&&P.cr>.8){T.hold+=dt;if(T.hold>1){T.sub=1;ring.visible=false;msg('蹲得好！','#7fe3a0',1.2);panel();}}else if(inR)msg('按住 C 蹲下','#fff',.5);}
+   if(T.sub===0){if(inR&&P.cr>.8){T.hold+=dt;if(T.hold>1){T.sub=1;ring.visible=false;msg('蹲得好！','#7fe3a0',1.2);panel();}}else if(inR)msg(KT(own(LOW)),'#fff',.5);}
    else if(P.slide>0){T.n=1;panel();complete();}}
   if(s===5&&Math.hypot(P.x-T.cov[0],P.z-T.cov[1])>4.5){msg('回到掩體後面','#ffb347',1.4);P.x=T.cov[0];P.z=T.cov[1];P.vx=P.vz=0;}
  },
@@ -110,7 +114,7 @@ registerMode('tut',{
   f.alive=false;f.rt=0;T.n++;msg(head?'爆頭！':'打倒了！','#ffd23f',.9);panel();
   if(T.n>=NEED[T.s])complete();
  },
- line(){return `新手訓練 · ${STEPS[T.s][0]} · N 跳過這一關`;}
+ line(){return `新手訓練 · ${STEPS[T.s][0]}`+own(['',KT(' · {skip} 跳過這一關'),' ']);}
 });
 const P_inv=f=>(f.inv||0)>0;
 

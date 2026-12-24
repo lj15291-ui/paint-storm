@@ -9,6 +9,7 @@ import {OBS} from './layout.js';
 import {collide,blocked} from './physics.js';
 import {findPath} from './nav.js';
 import {sfx} from './sound.js';
+import {KT} from './binds.js';
 
 const $=id=>document.getElementById(id);
 let E=null;/* renderer, scene, cam */export function initMissions(e){E=e;}
@@ -107,7 +108,7 @@ export const MISSIONS=[
  step(dt){const P=G.player,b=M.b;
   if(M.re>0){M.re-=dt;if(M.re<=0){M.sp++;spawn(P);spawn(b);msg('第 '+(M.sc[0]+M.sc[1]+1)+' 局','#ffd23f',1.6);}}
   else if(!P.alive||!b.alive){const w=P.alive?0:1;M.sc[w]++;G.score[w]=M.sc[w];M.re=2.6;msg(w?'夜梟得分':'漂亮！你得分',w?'#5cc0ff':'#ffd23f',2.2);if(M.sc[w]>=3){endMatch(w,w?'夜梟先拿到 3 分':'你先拿到 3 分');return;}}
-  panel('狙擊決鬥 '+M.sc[0]+' : '+M.sc[1],'右鍵開鏡 · 開完槍就換位置',null);marks([]);
+  panel('狙擊決鬥 '+M.sc[0]+' : '+M.sc[1],KT('按 {aim} 開鏡 · 開完槍就換位置'),null);marks([]);
   /* after her shots she moves on, so you have to find her again */
   if(b.alive&&b.shotAt!==M.sa){M.sa=b.shotAt;M.sh=(M.sh||0)+1;if(M.sh>=3){M.sh=0;b.ai.hold=0;b.ai.goal=null;}}},
  timeUp(){endMatch(M.sc[0]>M.sc[1]?0:1,'時間到');},

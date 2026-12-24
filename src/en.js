@@ -3,7 +3,7 @@
 const W=`設定|Settings
 設定 |Settings 
 雷達|Radar
-N 跳過這一關 · Esc 暫停|N skip this stage · Esc pause
+點這裡跳過這一關|Tap here to skip this stage
 3D 漆彈對戰|3D PAINTBALL
 漆彈風暴|PAINT STORM
 PAINT STORM · 3D 漆彈對戰|PAINT STORM · 3D PAINTBALL
@@ -18,7 +18,8 @@ PAINT STORM · 3D 漆彈對戰|PAINT STORM · 3D PAINTBALL
 稱號|Titles
 推薦|NEW
 新手教學|Tutorial
-WASD 移動 · 滑鼠瞄準 · 左鍵射擊 · 右鍵瞄準 · C 蹲下 · 空白鍵 跳 · Shift 滑鏟 · R 換彈 · Q 換手 · Z 標記 · Tab 計分板 · Esc 暫停|WASD move · Mouse look · Click shoot · Right click aim · C crouch · Space jump · Shift slide · R reload · Q swap hands · Z ping · Tab scores · Esc pause
+滑鼠 轉視角|Mouse look
+Esc 暫停|Esc pause
 選擇模式|Choose a mode
 開戰|PLAY
 地圖|Map
@@ -130,7 +131,7 @@ WASD 移動 · 滑鼠瞄準 · 左鍵射擊 · 右鍵瞄準 · C 蹲下 · 空�
 你是雪人|You are a snowman
 沒有彈管了！省著打|No pods left! Save your paint
 彈藥用完了！|Out of paint!
-換彈|···
+換彈 |···
 標準款|Standard
 打中變雪人|One hit: snowman
 一擊出局|One hit: out
@@ -176,7 +177,7 @@ WASD 移動 · 滑鼠瞄準 · 左鍵射擊 · 右鍵瞄準 · C 蹲下 · 空�
 戰術長槍|Tactical Long
 中遠距離：長槍管加槍托，射速 +15%、準度 +25%、彈匣 80 發，移動 -5%。子彈飛得比較平，有效射程 36 公尺。|Medium to long range: long barrel and a stock. Fire rate +15%, accuracy +25%, 80 balls, speed -5%. The balls fly flatter, effective range 36 m.
 長距狙擊槍|Long Sniper
-全場都打得到。狙擊型：按住右鍵（手機按瞄準）開鏡放大 4 倍，子彈幾乎不偏、飛最快最遠，一發傷害 +80%。但射速很慢、彈斗 40 發、移動 -12%。|Reaches the whole field. Hold right click (AIM on a phone) for the 4x scope. The balls hardly stray, fly fastest and farthest and do +80% damage. But it shoots slowly, holds 40 balls, speed -12%.
+全場都打得到。狙擊型：一瞄準就開鏡放大 4 倍，子彈幾乎不偏、飛最快最遠，一發傷害 +80%。但射速很慢、彈斗 40 發、移動 -12%。|Reaches the whole field. Aiming opens a 4x scope. The balls hardly stray, fly fastest and farthest and do +80% damage. But it shoots slowly, holds 40 balls, speed -12%.
 重裝雙瓶|Heavy Twin
 近中距離壓制：100 發、射速 +20%，但準度 -25%、移動 -12%。有效射程 22 公尺，再遠子彈會亂飄。|Keeps them down at close to medium range: 100 balls, fire rate +20%, but accuracy -25% and speed -12%. Effective range 22 m, beyond that the balls go astray.
 橡木三管|Oak Triple
@@ -214,7 +215,7 @@ WASD 移動 · 滑鼠瞄準 · 左鍵射擊 · 右鍵瞄準 · C 蹲下 · 空�
 大家同一隊對抗電腦：照常拿金幣和稱號|All on one team against bots: coins and titles as usual
 建立房間，把 4 個字母的房間碼給同學；或輸入同學的房間碼加入。|Create a room and give your friends the 4-letter code, or type in a friend's code to join.
 複製邀請連結|Copy invite link
-把名字拖到想要的位置（或點一下名字、再點位置）。點空位可以切換「電腦／空著」。模式用大廳選的（淘汰賽、奪旗賽、街機）。|Drag a name to another place (or tap the name, then the place). Tap a free place to switch between bot and empty. The mode is the one chosen in the lobby (Elimination, Capture the Flag, Arcade).
+把名字拖到想要的位置（或點一下名字、再點位置）。點空位可以切換「電腦／空著」。模式用大廳選的。|Drag a name to another place (or tap the name, then the place). Tap a free place to switch between bot and empty. The mode is the one chosen in the lobby.
 房主正在分隊，等房主按開戰。|The host is making the teams. Wait for the start.
 已複製，貼給同學！|Copied, send it to your friends!
 等房主開戰|Waiting for the host
@@ -229,12 +230,41 @@ WASD 移動 · 滑鼠瞄準 · 左鍵射擊 · 右鍵瞄準 · C 蹲下 · 空�
 靈敏度|Sensitivity
 反轉上下|Invert up and down
 瞄準方式|Aiming
-按住右鍵|Hold right click
+按住|Hold
 點一下切換|Click to switch
 拿槍的手|Gun hand
 右手|Right
 左手|Left
-比賽中按 Q 也能換手|Q also changes hands during a match
+鍵位|Keys
+前進|Forward
+後退|Back
+左移|Left
+右移|Right
+蹲下|Crouch
+滑鏟|Slide
+換彈|Reload
+計分板|Scoreboard
+跳過教學關卡|Skip training stage
+恢復預設|Reset
+按一個鍵…|Press a key…
+點一格，再按你想用的鍵，滑鼠鍵也可以。|Click a box, then press the key you want. Mouse buttons work too.
+按一個鍵，或在這一格按滑鼠鍵。Esc 取消。|Press a key, or a mouse button on this box. Esc cancels.
+這個鍵瀏覽器自己要用，請換一個。|The browser needs that key itself. Please pick another one.
+全部改回原本的鍵了。|All keys are back to the original ones.
+小心：按著 Ctrl 再按 W，瀏覽器會關掉分頁。|Careful: Ctrl together with W closes the browser tab.
+空白鍵|Space
+左鍵|Left click
+右鍵|Right click
+中鍵|Middle click
+側鍵 1|Side button 1
+側鍵 2|Side button 2
+搖桿|the stick
+友方誤傷|Friendly fire
+打到隊友，隊友也會受傷|Shots at teammates hurt them too
+打到隊友，隊友不會受傷|Shots at teammates do not hurt them
+打到隊友，隊友也會受傷（房主決定）|Shots at teammates hurt them too (set by the host)
+打到隊友，隊友不會受傷（房主決定）|Shots at teammates do not hurt them (set by the host)
+友方誤傷：關|Friendly fire is off
 自動瞄準|Aim assist
 準星靠近對手時放慢、輕輕吸過去|The crosshair slows down near an opponent and drifts onto them
 自動開火|Auto fire
@@ -306,29 +336,28 @@ WASD 移動 · 滑鼠瞄準 · 左鍵射擊 · 右鍵瞄準 · C 蹲下 · 空�
 配戴|Wear
 裝上|Equip
 已裝上|Equipped
-射擊|SHOOT
-瞄準|AIM
-跳|JUMP
-蹲|CROUCH
-滑|SLIDE
-標記|PING
-換手|HANDS
+射擊|Shoot
+瞄準|Aim
+跳|Jump
+蹲|Crouch
+滑|Slide
+標記|Ping
+換手|Swap hands
 移動|Moving
-用 WASD 走進發光的圓圈。|Walk into the glowing rings with WASD.
+左手拇指按住畫面左邊，往想走的方向推，走進發光的圓圈。|Hold your left thumb on the left side of the screen and push where you want to go. Walk into the glowing rings.
 瞄準射擊|Aim and shoot
-滑鼠瞄準，按左鍵射擊，打倒 3 個靶。|Aim with the mouse, shoot with the left button. Take down 3 targets.
+手指在畫面右邊滑動來瞄準，按住射擊鈕，打倒 3 個靶。|Slide a finger on the right side to aim and hold the shoot button. Take down 3 targets.
 打頭盔|Helmet shots
 瞄準頭盔！這一關只有打中頭才算。漆彈飛遠了會往下掉，靶遠一點就瞄頭頂。|Aim at the helmet! Only head hits count here. Balls drop on the way, so aim a little above targets that are far away.
 移動靶|Moving targets
 靶會左右移動，預判它的走位再開槍（訓練場子彈無限）。|The targets move from side to side. Shoot at where they are going to be (you have endless paint here).
 蹲下與滑行|Crouch and slide
-跑到圓圈裡（掩體後面），按住 C 蹲下。|Run into the ring behind the bunker and hold C to crouch.
+跑到圓圈裡（掩體後面），點一下蹲鈕蹲下。|Run into the ring behind the bunker and tap the crouch button.
 掩體射擊|Shooting from cover
-藍色靶會朝你開槍！躲在掩體後面，從左右邊緣探頭打倒 3 個靶，打完就縮回來。從左邊探頭時按 Q 換左手拿槍，身體比較不會露出來。|The blue targets shoot back! Stay behind the bunker, lean out at the sides, take down 3 targets and go back. On the left side press Q to hold the gun in your left hand: you show less of yourself.
-很好！現在邊往前跑（W），邊按一下 Shift 滑行。|Good! Now run forward (W) and tap Shift to slide.
+很好！現在邊往前跑，邊點一下滑鈕滑行。|Good! Now run forward and tap the slide button.
 完成！|Done!
 蹲得好！|Nice crouch!
-按住 C 蹲下|Hold C to crouch
+點一下蹲鈕蹲下|Tap the crouch button
 回到掩體後面|Back behind the bunker
 被打中了！躲好再探頭|You were hit! Hide, then lean out again
 打到身體了，瞄準頭盔！|That was the body. Aim at the helmet!
@@ -502,7 +531,6 @@ Google 登入載入失敗，等一下再試|Google sign-in did not load, try aga
 漂亮！你得分|Nice! Your point
 夜梟先拿到 3 分|Night Owl got 3 points first
 你先拿到 3 分|You got 3 points first
-右鍵開鏡|Right click for the scope
 開完槍就換位置|move after every shot
 先拿 3 分|Be first to 3 points
 對手拿不到 2 分以上|Keep her under 2 points
@@ -630,6 +658,9 @@ export const D=new Map(W.split('\n').map(l=>{const i=l.indexOf('|');return [l.sl
 /* the computer players' names (asked for as bot:NAME) */
 for(const p of '小紅=Ruby,阿朱=Scarlet,火焰=Flame,楓葉=Autumn,櫻桃=Cherry,番茄=Tomato,珊瑚=Coral,烈日=Sunny,赤狐=Redfox,紅豆=Beanie,雷霆=Thunder,藍鯨=Bluewhale,閃電=Bolt,海浪=Wave,冰山=Iceberg,藍莓=Berry,深海=Deepsea,天空=Sky,寒冰=Frost,藍鷹=Bluehawk,巨人=Giant'.split(',')){const [a,b]=p.split('=');D.set('bot:'+a,b);}
 const T='(紅隊|藍隊)',C={'紅隊':'red','藍隊':'blue'};
+/* "Shift 滑鏟": the name of a key and what it does */
+const one='([^ ·\\u3400-\\u9fff]+|空白鍵|左鍵|中鍵|右鍵|(?:右|數字區|側鍵) [^ ·]+)';
+const key=w=>new RegExp('^((?:(?:右|數字區|側鍵) )?[^ ·]+(?: [^ ·]+){0,3}) '+w+'$');
 export const P=[
 [/^載入中… (.+)$/,'Loading… $1'],
 [/^第 (\d+) 回合$/,'Round $1'],
@@ -677,7 +708,19 @@ export const P=[
 [/^造型「(.+)」$/,'@1 outfit'],[/^稱號「(.+)」$/,'Title: @1'],[/^(.+)造型「(.+)」$/,'@2 (@1)'],[/^(.+)「(.+)」$/,'@2 (@1)'],
 [/^機率：普通 (\S+) · 稀有 (\S+) · 史詩 (\S+) · 傳奇 (\d+%)。重複的會換成金幣：普通 (\d+) · 稀有 (\d+) · 史詩 (\d+) · 傳奇 (\d+)。不用花真錢。$/,'Chances: common $1 · rare $2 · epic $3 · legendary $4. Doubles turn into coins: common $5 · rare $6 · epic $7 · legendary $8. No real money.'],
 [/^第 (\d+) \/ (\d+) 關$/,'Stage $1 / $2'],
-[/^新手訓練 · (.+) · N 跳過這一關$/,'Training · @1 · N skips this stage'],
+[/^新手訓練 · ([^·]+) · ([^·]+) 跳過這一關$/,'Training · @1 · @2 skips this stage'],
+[new RegExp('^'+[one,one,one,one].join(' ')+'$'),'@1 @2 @3 @4'],[/^右 (Shift|Ctrl|Control|Alt|Option)$/,'Right $1'],[/^數字區 (\S+)$/,'Numpad $1'],
+[/^(.+) 本來是「(.+)」，兩個互換了。$/,'@1 was "@2" before. The two have changed places.'],
+[/^比賽中按 換手鈕 也能換手$/,'The Swap hands button also changes hands during a match'],[/^按 瞄準鈕 開鏡$/,'Aim button for the scope'],[/^(射擊|瞄準|跳|蹲下|滑鏟|換彈|換手|標記)鈕$/,'the @1 button'],
+[/^比賽中按 (.+) 也能換手$/,'@1 also changes hands during a match'],
+[/^用 (.+) 走進發光的圓圈。$/,'Walk into the glowing rings with @1.'],
+[/^滑鼠瞄準，按 (.+) 射擊，打倒 3 個靶。$/,'The mouse aims, @1 shoots. Take down 3 targets.'],
+[/^跑到圓圈裡（掩體後面），按住 (.+) 蹲下。$/,'Run into the ring behind the bunker and hold @1 to crouch.'],
+[/^藍色靶會朝你開槍！躲在掩體後面，從左右邊緣探頭打倒 3 個靶，打完就縮回來。從左邊探頭時按 (.+) 換左手拿槍，身體比較不會露出來。$/,'The blue targets shoot back! Stay behind the bunker, lean out at the sides, take down 3 targets and go back. On the left side press @1 to hold the gun in your left hand: you show less of yourself.'],
+[/^很好！現在邊往前跑（(.+)），邊按一下 (.+) 滑行。$/,'Good! Now run forward (@1) and tap @2 to slide.'],
+[/^按住 (.+) 蹲下$/,'Hold @1 to crouch'],
+[/^按 (.+) 開鏡$/,'@1 for the scope'],
+[key('移動'),'@1 move'],[key('射擊'),'@1 shoot'],[key('瞄準'),'@1 aim'],[key('蹲下'),'@1 crouch'],[key('跳'),'@1 jump'],[key('滑鏟'),'@1 slide'],[key('換彈'),'@1 reload'],[key('換手'),'@1 swap hands'],[key('標記'),'@1 ping'],[key('計分板'),'@1 scores'],[key('跳過這一關'),'@1 skip this stage'],
 [/^第一次完成訓練：\+(\d+) 金幣$/,'First time through the training: +$1 coins'],
 [/^([\d,]+) 人$/,'$1 out'],[/^([\d,]+) 勝$/,'$1 wins'],[/^(\d+) 位玩家$/,'$1 players'],
 [/^已解鎖 (.+)$/,'Unlocked $1'],

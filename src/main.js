@@ -78,7 +78,7 @@ const ANISO=Math.min(16,renderer.capabilities.getMaxAnisotropy());
 loadAll((g,t)=>{$('lbar').style.width=(100*g/t).toFixed(1)+'%';$('ltxt').textContent=`載入中… ${(g/1e6).toFixed(1)} / ${(t/1e6).toFixed(1)} MB`;},{low:qname==='low',aniso:ANISO})
 .then(()=>initSoldierTex(ANISO)).then(()=>{
  started=true;Q.renderer=renderer;xmasFor(Q);buildWorld(scene,Q);initPaint(scene);initFx(scene);initGame(scene,cam);
- initInput(canvas,pause);
+ initInput(canvas,pause,()=>G.state==='play');
  initSettings({renderer,qname,onQuality:setQ});
  initTouch(()=>pause());
  /* the old version's progress came across: say so once */

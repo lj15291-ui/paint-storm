@@ -49,7 +49,7 @@ const CUSTOM={};export function registerMode(name,impl){CUSTOM[name]=impl;}
 /* online play (net.js) listens here: shots, hits, outs, the feed and the round flow; it also drives friends' fighters */
 export const HOOK={};
 export const G={state:'menu',mode:'arcade',diff:1,side:'team',score:[0,0],time:180,fighters:[],player:null,sens:1,
- round:1,inter:0,cd:0,cdN:0,slow:0,map:'arena',over:null,flags:null,stats:{elims:0,hits:0,caps:0},onOver:null,winAt:null,gear:null};
+ round:1,inter:0,cd:0,cdN:0,slow:0,map:'arena',ff:true,over:null,flags:null,stats:{elims:0,hits:0,caps:0},onOver:null,winAt:null,gear:null};
 const winAt=()=>G.winAt||WIN_AT[G.mode];
 /* what a match counts for you: also the best streak, a round where you took out the whole other side alone (ace), and
    rounds won as the last one standing against three or more (clutch) - for the hard permanent titles */
@@ -340,20 +340,26 @@ function bodyOf(f){
  if(f.s)f.s.headPos(b.head);else b.head.set(f.x,(1.72-.45*f.cr)*s,f.z);
  return b;
 }
+/* paint stays on the suit, skinned to its bones; max: this many spots at most, the oldest goes first */
+export function dab(f,P,dir,col,head,max){if(!f.s)return;const sp=f.s.paintAt(P,dir,paintMat(col),(head?.13:.18)*(f.scale||1));if(!sp)return;f.splats.push(sp);
+ while(max&&f.splats.length>max){const m=f.splats.shift();m.parent&&m.parent.remove(m);m.geometry.dispose();}}
 function onHit(ball,body,head,P){
  const f=body.f,att=G.fighters[ball.owner];
  if(!f.alive||!f.inMatch&&!f.isPlayer)return;
- if(CUSTOM[G.mode]){if(f.s){const sp=f.s.paintAt(P,ball.v.clone().normalize(),paintMat(ball.col),head?.13:.18);if(sp)f.splats.push(sp);}
+ const dir=ball.v.clone().normalize();
+ if(CUSTOM[G.mode]){dab(f,P,dir,ball.col,head);
   if(att&&att.isPlayer)hitMarker(head?'h':'b');CUSTOM[G.mode].hit(f,head,att,ball);return;}
+ /* friendly fire switched off in the room: a ball on a teammate leaves its paint on the suit, nothing more */
+ if(!G.ff&&att&&att!==f&&att.team===f.team){dab(f,P,dir,ball.col,head,8);HOOK.hit&&HOOK.hit(f,att,P,ball,head,false,true);return;}
  const R=ruleOf(G.mode);
  if(R.oneHit&&!f.giant){/* match rules: a plate stops a body hit (it breaks), any other hit is out */
   if(!head&&f.plates>0){f.plates--;if(f.ai)f.ai.hurtT=0;if(f.isPlayer){sfx.hurt();flashDmg(att,ball.col,1);msg('護板擋下一發！剩 '+f.plates+' 片','#ffd23f',1.4);}
-   if(f.s){const sp=f.s.paintAt(P,ball.v.clone().normalize(),paintMat(ball.col),.18);if(sp)f.splats.push(sp);}
+   dab(f,P,dir,ball.col,false);
    if(att&&att.isPlayer){hitMarker('p');if(att.team!==f.team)G.stats.hits++;}HOOK.hit&&HOOK.hit(f,att,P,ball,head,true);alarmed(f,att);return;}
   f.hp=0;}
  else{const dmg=f.giant?(head?20:10)*(ball.dmg||1):(head?100:(att&&att.giant?50:34)*(ball.dmg||1));/* the sniper hits harder *//* the giant soaks up paint: the whole team has to focus it */
  f.hp-=dmg*(f.isPlayer&&G.gear?G.gear.arm.dmg:(f.dmgK||1));}/* a friend's own armour on the host */
- if(f.s){/* paint stays on the suit, skinned to its bones */const sp=f.s.paintAt(P,ball.v.clone().normalize(),paintMat(ball.col),(head?.13:.18)*(f.scale||1));if(sp)f.splats.push(sp);}
+ dab(f,P,dir,ball.col,head);
  if(f.isPlayer){sfx.hurt();flashDmg(att,ball.col,f.hp<=0?4:2);}
  if(att&&att.isPlayer){hitMarker(f.hp<=0&&att.team!==f.team?'k':head?'h':'b');if(att.team!==f.team){G.stats.hits++;const d=Math.hypot(f.x-att.x,f.z-att.z);if(f.hp<=0&&d>(G.stats.far||0))G.stats.far=d;}}
  HOOK.hit&&HOOK.hit(f,att,P,ball,head,false);alarmed(f,att);
@@ -553,6 +559,15 @@ function heard(src){
  for(const b of G.fighters){if(b.isPlayer||b.team===src.team||!b.alive||!b.ai||b.ai.tgt)continue;
   const d=Math.hypot(b.x-src.x,b.z-src.z);if(d>16)continue;
   const n=d*.18;b.ai.mem={x:src.x+(Math.random()-.5)*n,z:src.z+(Math.random()-.5)*n,t:1.8+Math.random()};}
+}
+/* would this ball meet a teammate on its way? Where they will be when it gets there counts; over the head of one who crouches is fine */
+function mateAhead(f,o,d,far,bal){
+ const l=Math.hypot(d.x,d.z)||1,dx=d.x/l,dz=d.z/l;
+ for(const m of G.fighters){if(m===f||m.team!==f.team||!m.alive)continue;const s=m.scale||1;
+  let x=m.x-o.x,z=m.z-o.z,t=x*dx+z*dz;if(t<-.3||t>far+1||Math.abs(x*dz-z*dx)>2)continue;
+  const [fall,ft]=flight(bal,Math.max(0,t));x+=(m.vx||0)*ft;z+=(m.vz||0)*ft;t=x*dx+z*dz;
+  if(t<-.3||t>far||Math.abs(x*dz-z*dx)>.4*s+t*.012||o.y+d.y/l*t-fall>(1.85-.45*(m.cr||0))*s)continue;return true;}
+ return false;
 }
 /* hit by someone: look toward them and be quicker to spot them */
 function alarmed(f,att){
@@ -813,6 +828,8 @@ function stepBot(f,dt){
     f.cd=.14;ai.blk=(ai.blk||0)+1;if(ai.blk>=3){ai.blk=0;if(f.giant){ai.goal={x:t.x,z:t.z};ai.wait=1.6;}else if(f.cr>.3)ai.up=1.2;else if(!ai.goal.job&&!ai.adv&&!ai.peek&&Math.hypot(ai.goal.x-f.x,ai.goal.z-f.z)<1.2){ai.peek=true;ai.pside=0;ai.pk=peekPoint(f,ai);ai.peekT=1.6;}}
     return;}
    ai.blk=0;
+   /* a teammate in the line of fire: no shot, nobody hits their own people in the back */
+   if(!G.mad&&mateAhead(f,_v,_d,dist,bal)){f.cd=.1;return;}
    {const nb=bg&&bg.n||1,x=_d.x,y=_d.y,z=_d.z;for(let q=0;q<nb;q++){if(q){const c=bg.cone;_d.set(x+(Math.random()-.5)*c*2,y+(Math.random()-.5)*c*1.6,z+(Math.random()-.5)*c*2).normalize();}fire(f.team,f.id,_v,_d,null,bal,f.col);HOOK.fire&&HOOK.fire(f,_v,_d,bal);}if(nb>1)f.shots=(f.shots||0)+nb-1;}heard(f);
    sfx.shoot(.62,f.giant?'giant':bg?bg.id:'std',_v);
    f.shots=(f.shots||0)+1;const bm=bg?bg.mag:MAG;if(!f.giant&&f.shots>=bm*(.45+Math.random()*.3)){f.rlFrac=Math.max(0,1-f.shots/bm);f.shots=0;ai.burst=-1;
@@ -847,7 +864,7 @@ function hud(dt){
  hudStep(dt,!!keys.Tab);
  setT('sr',M==='giant'?alive(0):G.score[0]);setT('sb',M==='giant'?Math.max(0,Math.ceil(100*(G.fighters.find(f=>f.giant)||{hp:0}).hp/1500))+'%':G.score[1]);
  const t=Math.max(0,Math.ceil(G.time));setT('clock',`${t/60|0}:${String(t%60).padStart(2,'0')}`);{const w=t<=10&&t>0&&!CUSTOM[M];if(TX.cw!==w){TX.cw=w;$('clock').classList.toggle('last',w);}}
- const rl=p.reload>0&&1-p.reload/RL.T<RL.pour[0]+RL.fall;setT('am',rl?'換彈':p.ammo);setT('amx',PMAG());{const w=Math.round(100*p.ammo/PMAG());if(TX.ab!==w){TX.ab=w;$('ambar').style.width=w+'%';}}setT('gunn',p.giant?'巨人':GG().gun.name||'標準款');{const low=!rl&&p.ammo<=PMAG()*.2;if(TX.low!==low){TX.low=low;$('ammo').classList.toggle('low',low);}}
+ const rl=p.reload>0&&1-p.reload/RL.T<RL.pour[0]+RL.fall;setT('am',rl?'換彈 ':p.ammo);setT('amx',PMAG());{const w=Math.round(100*p.ammo/PMAG());if(TX.ab!==w){TX.ab=w;$('ambar').style.width=w+'%';}}setT('gunn',p.giant?'巨人':GG().gun.name||'標準款');{const low=!rl&&p.ammo<=PMAG()*.2;if(TX.low!==low){TX.low=low;$('ammo').classList.toggle('low',low);}}
  {/* match rules: no health bar, the rule and any armour plates left; the pods left by the ammo */
   const R=ruleOf(G.mode),hd=$('hp');if(TX.oh!==!!R.oneHit){TX.oh=!!R.oneHit;hd.classList.toggle('oh',!!R.oneHit);}
   if(R.oneHit){const k=(R.freeze?'s':'')+p.plates+'/'+p.platesMax;if(hd.dataset.k!==k){hd.dataset.k=k;$('hpl').innerHTML='<b>'+(R.freeze?'打中變雪人':'一擊出局')+'</b>'+(p.platesMax?Array.from({length:p.platesMax},(_,i)=>`<i class="pl${i<p.plates?'':' x'}"></i>`).join('')+'<small>護板</small>':'');}}

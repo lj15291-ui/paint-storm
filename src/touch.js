@@ -4,6 +4,7 @@
 import {G} from './game.js';
 import {mouse,keys,press,stick,releaseAll} from './input.js';
 import {S,saveSettings} from './settings.js';
+import {paintKeys} from './binds.js';
 
 const $=id=>document.getElementById(id);
 /* id, label, default centre (fraction of the screen), size in px */
@@ -24,7 +25,7 @@ let layer,joy,knob,onPause,editing=false,sel=null;
 const fingers=new Map();/* touch id -> {kind:'joy'|'look'|'btn', id, x0,y0, x,y} */
 
 export const isTouch=()=>document.body.classList.contains('touch');
-function setTouch(){if(isTouch())return;document.body.classList.add('touch');firstTouchDefaults();layout();}
+function setTouch(){if(isTouch())return;document.body.classList.add('touch');firstTouchDefaults();layout();paintKeys();}
 /* the first time on a touch screen: aim assist on, auto-fire while aiming (as in the old version) */
 function firstTouchDefaults(){if(S.touchInit)return;S.touchInit=true;S.assist=true;S.af=1;saveSettings();}
 
@@ -62,7 +63,9 @@ function down(e){
  e.preventDefault();
  for(const t of e.changedTouches){
   /* a tap on the score: the scoreboard (this layer lies over it) */
-  if(!editing){const r=$('score').getBoundingClientRect();if(t.clientX>r.left&&t.clientX<r.right&&t.clientY<r.bottom+6){$('score').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));continue;}}
+  if(!editing){const r=$('score').getBoundingClientRect();if(t.clientX>r.left&&t.clientX<r.right&&t.clientY<r.bottom+6){$('score').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));continue;}
+   /* and one on the training's last line: the next stage */
+   if(document.body.classList.contains('tutm')){const q=$('tpX').getBoundingClientRect();if(q.width&&t.clientX>q.left-8&&t.clientX<q.right+8&&t.clientY>q.top-8&&t.clientY<q.bottom+12){press('KeyN');continue;}}}
   const b=btnOf(t);
   if(editing){if(b&&b.id!=='tPause'){pick(b.id);fingers.set(t.identifier,{kind:'drag',id:b.id});}continue;}
   if(b){const id=b.id;fingers.set(t.identifier,{kind:'btn',id,x:t.clientX,y:t.clientY});pressBtn(id,true);continue;}
