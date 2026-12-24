@@ -6,8 +6,8 @@ import {ACTS,setBinds,binds,rebind,canUse,label,codeOf,paintKeys} from './binds.
 import {setVolume,setAmbience} from './sound.js';
 import {setLang,LANG} from './lang.js';
 
-const KEY='ps2_set',VER='3.5',BUILD='12-24 13:22';
-export const S={lang:0,nick:'',sens:1,inv:false,adsm:0,assist:false,af:0,bright:1,fov:75,recoil:1,shake:true,lh:0,keys:{},ff:true,sfx:.8,tbs:1,tbo:.85,tbl:{},touchInit:false,lobg:0,radar:true,gog:true,fps:false,amb:.7};
+const KEY='ps2_set',VER='3.6',BUILD='12-24 19:37';
+export const S={lang:0,nick:'',sens:1,inv:false,adsm:0,assist:false,af:0,bright:1,fov:75,recoil:1,shake:true,lh:0,keys:{},ff:true,sfx:.8,tbs:1,tbo:.85,fire2:true,tbl:{},touchInit:false,lobg:0,radar:true,gog:true,fps:false,amb:.7};
 const $=id=>document.getElementById(id);
 const DEF={...S};
 function load(){
@@ -52,6 +52,7 @@ const ROWS=[
  {h:'觸控按鍵',touch:1},
  {k:'tbs',t:'按鍵大小',type:'range',min:.6,max:1.6,step:.05,fmt:v=>Math.round(v*100)+'%',touch:1},
  {k:'tbo',t:'按鍵透明度',type:'range',min:.25,max:1,step:.05,fmt:v=>Math.round(v*100)+'%',touch:1},
+ {k:'fire2',t:'第二個射擊鍵',type:'check',touch:1,note:'左上角再多一個，位置可以自己拖'},
  {k:'tbed',t:'按鍵位置',type:'tbed',touch:1},
  {h:'畫面'},
  {k:'q',t:'畫質',type:'qual'},
@@ -79,7 +80,7 @@ function row(r,qname){
  const lab=`<span class="st-l">${r.ic?`<span><i class="ic ${r.ic}"></i>${r.t}</span>`:r.t}${n}</span>`;
  if(r.type==='tbed')return `<div class="st-r${tc}">${lab}<button class="st-btn" id="s_tbed">調整</button></div>`;
  if(r.type==='range')return `<label class="st-r${tc}">${lab}<input type="range" id="s_${r.k}" min="${r.min}" max="${r.max}" step="${r.step}"><output id="o_${r.k}"></output></label>`;
- if(r.type==='check')return `<label class="st-r">${lab}<span class="st-sw"><input type="checkbox" id="s_${r.k}"><i></i></span></label>`;
+ if(r.type==='check')return `<label class="st-r${tc}">${lab}<span class="st-sw"><input type="checkbox" id="s_${r.k}"><i></i></span></label>`;
  if(r.type==='text')return `<label class="st-r">${lab}<input type="text" id="s_${r.k}" maxlength="${r.max}" placeholder="${r.ph}"></label>`;
  if(r.type==='seg')return `<div class="st-r">${lab}<div class="st-seg" id="s_${r.k}"${r.k==='lang'?' translate="no"':''}>${r.opts.map(([v,t])=>`<button data-v="${v}">${t}</button>`).join('')}</div></div>`;
  if(r.type==='qual')return `<div class="st-r">${lab}<div class="st-seg" id="s_q">${[['low','低'],['mid','中'],['high','高']].map(([v,t])=>`<button data-v="${v}" class="${v===qname?'on':''}">${t}</button>`).join('')}</div></div>`;
@@ -93,7 +94,7 @@ export function initSettings({renderer,qname,onQuality}){
  for(const r of ROWS){if(!r.k)continue;const el=$('s_'+r.k);if(!el)continue;
   if(r.type==='range'){const out=$('o_'+r.k),show=()=>{out.textContent=r.fmt(+el.value);};el.value=S[r.k];show();el.oninput=()=>{S[r.k]=+el.value;show();apply();save();dispatchEvent(new Event('ps2set'));};}
   else if(r.type==='tbed'){el.onclick=()=>{$('settings').hidden=true;dispatchEvent(new Event('ps2tbedit'));};}
-  else if(r.type==='check'){el.checked=!!S[r.k];el.onchange=()=>{S[r.k]=el.checked;apply();save();};}
+  else if(r.type==='check'){el.checked=!!S[r.k];el.onchange=()=>{S[r.k]=el.checked;apply();save();dispatchEvent(new Event('ps2set'));};}
   else if(r.type==='text'){el.value=S[r.k]||'';el.oninput=()=>{S[r.k]=el.value.trim().slice(0,r.max);save();};}
   else if(r.type==='seg'){const paint=()=>{for(const b of el.children)b.classList.toggle('on',+b.dataset.v===S[r.k]);};paint();el.onclick=e=>{const b=e.target.closest('button');if(!b)return;S[r.k]=+b.dataset.v;paint();apply();save();if(r.k==='lang'&&LANG.en!==(S.lang===1))setLang(S.lang===1).catch(()=>{});};}
   else if(r.type==='qual'){el.onclick=e=>{const b=e.target.closest('button');if(!b)return;for(const q of el.children)q.classList.toggle('on',q===b);onQuality(b.dataset.v);};}

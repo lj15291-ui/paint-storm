@@ -337,6 +337,11 @@ Esc 暫停|Esc pause
 裝上|Equip
 已裝上|Equipped
 射擊|Shoot
+射擊 2|Shoot 2
+第二個射擊鍵|Second shoot button
+左上角再多一個，位置可以自己拖|One more at the top left. Drag it where you like.
+加第二個射擊鍵|Add shoot button 2
+拿掉第二個射擊鍵|Remove shoot button 2
 瞄準|Aim
 跳|Jump
 蹲|Crouch

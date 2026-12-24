@@ -47,8 +47,8 @@ addEventListener('unhandledrejection',e=>{if(started&&netErr(e.reason)){console.
 /* quality: low for phones / weak machines, remembered per browser */
 /* pr = the sharpest pixel ratio allowed; the game lowers it by itself while the frame rate is too low (dynamic resolution) */
 /* grass = blades per square metre round you; bloom = the glow of lamps and neon */
-const QUAL={low:{pr:1,shadows:false,shadowSize:1024,aa:false,grass:0,bloom:false},mid:{pr:1.5,shadows:true,shadowSize:2048,aa:true,grass:60,bloom:true},high:{pr:2,shadows:true,shadowSize:4096,aa:true,grass:95,bloom:true}};
 const mobile=matchMedia('(pointer:coarse)').matches;
+const QUAL={low:{pr:mobile?1.5:1,shadows:false,shadowSize:1024,aa:mobile,grass:0,bloom:false},mid:{pr:1.5,shadows:true,shadowSize:2048,aa:true,grass:60,bloom:true},high:{pr:2,shadows:true,shadowSize:4096,aa:true,grass:95,bloom:true}};
 let qname=mobile?'low':'high';try{qname=localStorage.getItem('ps2_q2')||qname;}catch(e){}
 const Q=Object.assign({},QUAL[qname]||QUAL.mid,window.__Qx);
 
@@ -185,24 +185,35 @@ canvas.addEventListener('mousedown',()=>{if(G.state==='play'&&!mouse.locked)lock
 
 /* smooth comes first, sharp second: the sharpness follows the graphics card, which may be busy for about half of each frame and never
    for all of it. Close to its limit every second or third frame comes late, which feels like stumbling, and a laptop without a fan
-   heats up until it runs at half speed. The card's own time is read from a timer on it (every 6th frame, where the browser has one);
-   without it only the late frames count. Judged every half second; one step sharper only after some quiet seconds */
-const PRMIN=Math.min(PRMAX,mobile?.7:1),FT=[],GT=[],TQ=[];let hold=0,failPR=9,failT=-1e9,prSave=0,fN=0;
+   heats up until it runs at half speed. The card's own time is read from a timer on it (every 6th frame, where the browser has one).
+   Judged every half second; one step sharper only after some quiet seconds. Never below what still looks good for the chosen quality:
+   on a phone's fine screen fewer points than that are seen as little squares */
+const PRMIN=Math.min(PRMAX,mobile?{low:.85,mid:1.1,high:1.25}[qname]||1:1),FT=[],GT=[],TQ=[];let hold=0,failPR=9,failT=-1e9,prSave=0,fN=0;
 const gx=(()=>{try{return renderer.getContext().getExtension('EXT_disjoint_timer_query_webgl2');}catch(e){return null;}})();
 function setPR(np){np=Math.round(Math.max(PRMIN,Math.min(PRMAX,np))*20)/20;if(np===PR)return;PR=np;if(post)post.size(innerWidth,innerHeight,PR);else resize();
  clearTimeout(prSave);const k=prKey;prSave=setTimeout(()=>{try{localStorage.setItem(k,PR);}catch(e){}},3000);}
 /* every place has its own: the woods cost more than the hall */
-function prFor(){const k='ps2_pr3_'+qname+'_'+(G.state==='lobby'?'lobby':G.map);if(k===prKey)return;prKey=k;clearTimeout(prSave);let q=0;try{q=+localStorage.getItem(k);}catch(e){}FT.length=GT.length=0;failPR=9;setPR(q>=.5&&q<=3?q:PR0);hold=performance.now()+3000;}
+function prFor(){const k='ps2_pr4_'+qname+'_'+(G.state==='lobby'?'lobby':G.map);if(k===prKey)return;prKey=k;clearTimeout(prSave);let q=0;try{q=+localStorage.getItem(k);}catch(e){}FT.length=GT.length=0;failPR=9;tryF=slowN=0;setPR(q>=.5&&q<=3?q:PR0);hold=performance.now()+3000;}
 function govern(dt,now){
  if(window.__noGov)return;/* measuring: the sharpness stays put */
  if(G.state!=='play'&&G.state!=='lobby'||dt<=0||dt>.25||document.hidden){FT.length=GT.length=0;return;}prFor();
  if(TQ.length){const gl=renderer.getContext(),q=TQ[0];if(gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE)){TQ.shift();if(!gl.getParameter(gx.GPU_DISJOINT_EXT))GT.push(gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6);gl.deleteQuery(q);}}
- FT.push(dt);let t=0;for(const x of FT)t+=x;if(t<.5||FT.length<10)return;
+ FT.push(dt);let t=0;for(const x of FT)t+=x;if(t<(timer?.5:1)||FT.length<10)return;if(!timer)return blind(now);
  let late=0;for(const x of FT)if(x>.0215)late++;late/=FT.length;FT.length=0;const g=GT.length>1?GT.sort((a,b)=>a-b)[GT.length>>1]:0;GT.length=0;const lob=G.state==='lobby'?.75:1;
- if(late>.08&&(!g||g>7)||g>14.5*lob){if(PR>PRMIN){failPR=PR;failT=now;hold=now+6000;setPR(PR*(g?Math.max(.75,Math.min(.94,Math.sqrt(11*lob/g))):late>.3?.82:.92));}}
- else if(late<.03&&PR<PRMAX&&now>hold){if(g){const k=Math.sqrt(9*lob/g);if(k>1.05&&(PR*1.05<failPR-.02||now-failT>45000)){hold=now+3000;setPR(PR*Math.min(1.12,k));}else hold=now+1500;}
-  else{hold=now+10000;const np=PR+.1;if(np<failPR-.04||now-failT>120000)setPR(np);}}}
-window.__gov=()=>({PR,g:GT.slice(),late:FT.length,timer:!!gx,key:prKey});
+ if(!g){if(++mute>8)timer=false;return;}mute=0;/* a timer that never answers is none */
+ if(late>.08&&g>7||g>14.5*lob){if(PR>PRMIN){failPR=PR;failT=now;hold=now+6000;setPR(PR*Math.max(.75,Math.min(.94,Math.sqrt(11*lob/g))));}}
+ else if(late<.03&&PR<PRMAX&&now>hold){const k=Math.sqrt(9*lob/g);if(k>1.05&&(PR*1.05<failPR-.02||now-failT>45000)){hold=now+3000;setPR(PR*Math.min(1.12,k));}else hold=now+1500;}}
+/* without that timer (iPhones, Safari, Firefox) nobody says what holds the pictures up, so a step down is only a try: if they do not come
+   faster with it, it was not the card (a phone that saves power shows 30 a second whatever is drawn; a busy processor), and the old
+   sharpness is back after two seconds. The next try waits longer every time */
+let timer=!!gx,mute=0,slowN=0,tryF=0,tryA=0,tryN=0,rest=0,idle=60000;
+function blind(now){
+ const L=FT.splice(0).sort((a,b)=>a-b),k=Math.max(1,Math.floor(L.length*.9));let a=0;for(let i=0;i<k;i++)a+=L[i];a/=k;/* the usual picture: a hiccup now and then is no reason */
+ if(tryF){if(++tryN<2)return;const f=tryF;tryF=0;if(a<tryA*.93){failPR=f;failT=now;hold=now+8000;idle=60000;}else{rest=now+idle;idle=Math.min(9e5,idle*2);setPR(f);}return;}
+ if(a>.0192){if(++slowN>1&&PR>PRMIN&&now>rest){slowN=0;tryF=PR;tryA=a;tryN=0;setPR(PR*(a>.028?.72:.85));}return;}
+ slowN=0;if(a<.0175&&PR<PRMAX&&now>hold){hold=now+12000;const np=PR+.1;if(np<failPR-.04||now-failT>120000)setPR(np);}
+}
+window.__gov=()=>({PR,g:GT.slice(),late:FT.length,timer,key:prKey});
 /* snow thrown up by running feet and by a slide, near you only */
 {const p=new THREE.Vector3(),u=new THREE.Vector3(0,1,0);SN.kick=(x,z,k)=>{p.set(x,SN.deep,z);if(p.distanceTo(cam.position)<15)PAINT.burst(p,u,0xf3f8ff,k===2?4:5,k===2?2.3:1.35);};}
 /* one bad moment is skipped and the match goes on; a match that keeps failing ends in the lobby, not in front of an error */
