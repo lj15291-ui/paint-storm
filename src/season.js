@@ -11,6 +11,7 @@ import {A,loadModel} from './assets.js';
 import {newBag,emptyBag,forView} from './gfx.js';
 const BAG=newBag();
 import {sfx} from './sound.js';
+import {snowcap} from './snowcap.js';
 
 const $=id=>document.getElementById(id);
 export const SEASONS=[{id:'xmas26',n:'聖誕季',from:'2026-12-20',to:'2027-01-06',cost:10,mode:'snow',odds:[46,32,16,6]}];
@@ -31,8 +32,9 @@ function draw(s){const {miss,p}=chances(s);if(!miss.length)return null;let x=Mat
 let H=null,V=null,busy=false;
 export function badge(){const s=season(),b=$('seaBtn');if(!b)return;b.hidden=!s;document.body.classList.toggle('xmas',!!s);if(!s)return;$('seaN').textContent=flakes();$('seaD').textContent='還有 '+daysLeft(s)+' 天';b.classList.toggle('can',flakes()>=s.cost&&pool(s).some(i=>!has(i)));}
 /* the season's dress for the interface: snow lying on the buttons and panels, a string of lamps over the lobby (pictures, see ui.css) */
-function frost(){if(!season())return;const cap=(q,c)=>{const e=document.querySelector(q);if(!e||e.querySelector(':scope>.xcap'))return;const i=document.createElement('i');i.className='xcap '+(c||'');i.style.setProperty('--cx',-(Math.random()*900|0)+'px');e.append(i);};
- for(const q of ['navShop','navStory','navNet','navLb','navTitle','navTut'])cap('#'+q);cap('#play','lg');cap('#seaBtn');cap('.sea-card','edge');cap('.sea-st','lamps');cap('#result .card','edge');const l=document.createElement('i');l.className='xcap string';$('lobby').prepend(l);}
+function frost(){if(!season())return;for(const q of ['navShop','navStory','navNet','navLb','navTitle','navTut','seaBtn'])snowcap($(q));snowcap($('modeCur'),{size:[30,22]});snowcap($('play'),{size:[38,27],r:14,slant:7});
+ for(const q of ['season','result'])snowcap($(q).querySelector('.card'),{size:[42,30],host:$(q)});
+ const lamps=(e,c,f)=>{const i=document.createElement('i');i.className='xcap '+c;f?e.prepend(i):e.append(i);};lamps(document.querySelector('.sea-st'),'lamps');lamps($('lobby'),'string',true);}
 export function initSeason(h){H=h;$('seaBtn').onclick=openSeason;$('seaX').onclick=closeSeason;frost();$('seaOpen').onclick=openBox;$('seaCv').parentNode.onclick=()=>{if(V&&V.phase===1&&!V.pop&&V.f.readyState>=2)try{V.f.currentTime=Math.max(V.f.currentTime,LID-.35);}catch(e){}};$('seaPlay').onclick=()=>{closeSeason();H.play(season().mode);};badge();}
 const row=(s)=>pool(s).sort((a,b)=>b.r-a.r).map(i=>`<div class="si${has(i)?'':' no'}" style="--rc:${RAR[i.r].c}"><b>${i.n}</b><small>${i.k==='outfit'?'整套造型':i.k==='gun'?'漆彈槍':i.k==='look'?'整把槍造型':i.k==='skin'?'槍皮':i.k==='charm'?'吊飾':'稱號'} · ${RAR[i.r].n}${has(i)?' · 已擁有':''}</small></div>`).join('');
 function paint(){const s=season();if(!s)return;const {miss,p}=chances(s),done=!miss.length;$('seaCnt').textContent=flakes();$('seaLeft').textContent='還有 '+daysLeft(s)+' 天';$('seaList').innerHTML=row(s);
