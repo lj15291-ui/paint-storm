@@ -51,6 +51,8 @@ export const sfx={
  /* hit on you: a wet slap and a dull knock */
  hurt(){noise(.16,1200,250,.55,'lowpass',.8);tone(110,60,.12,.3,'sine');noise(.07,3000,900,.2,'bandpass',1.2);},
  reload(){noise(.05,3000,2000,.3,'highpass');setTimeout(()=>noise(.06,2500,1500,.3,'highpass'),260);},
+ /* the marker goes from one hand to the other: a rub of the glove, then the grip */
+ swap(){noise(.09,1500,600,.2,'bandpass',.8);setTimeout(()=>{noise(.035,2300,1500,.24,'bandpass',2);tone(230,170,.045,.09,'triangle');},170);},
  slide(P){const F=surf==='snow'?[2600,800]:surf==='forest'?[1600,500]:[700,250];noise(.5,F[0],F[1],.35,'lowpass',.5,false,P?at(P):master);},
  step(v=1,P=null,n=0){const F=FLOOR[surf],k=.88+Math.random()*.24,to=P?at(P,3.2,17):master;if(!to)return;noise(F[3],F[1]*k,F[2]*k,F[4]*v,F[0],surf==='arena'?.8:.6,false,to);
   if(surf==='snow'){/* snow creaks: the crust gives way in many small cracks */for(let i=0;i<5;i++)noise(.016+Math.random()*.022,3300+Math.random()*3200,2300,.1*v*(1-i*.12),'bandpass',1.7,false,to,.01+Math.random()*.11);tone(64*k,42,.07,.13*v,'sine',0,false,to);return;}

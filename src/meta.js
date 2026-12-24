@@ -43,7 +43,7 @@ function tidy(j){const d=def(),s=Object.assign({},d,obj(j)),o=obj(s.own),e=obj(s
  {const t=obj(s.story);s.story={...t,c:num(t.c,0,99),s:(Array.isArray(t.s)?t.s:d.story.s).slice(0,20).map(x=>num(x,0,3))};}
  {const t=obj(s.st2);s.st2={...t,c:num(t.c,0,99),s:(Array.isArray(t.s)?t.s:[]).slice(0,20).map(x=>num(x,0,3))};}
  {const t=obj(s.st);s.st={...t};for(const k of ['m','w','k','h'])s.st[k]=num(t[k],0,1e8);}
- if(s.sea!==undefined){s.sea={...obj(s.sea)};if('n' in s.sea)s.sea.n=num(s.sea.n,0,1e6);}
+ if(s.sea!==undefined){s.sea={...obj(s.sea)};if('n' in s.sea)s.sea.n=num(s.sea.n,0,1e6);if('p' in s.sea)s.sea.p=num(s.sea.p,0,24);}
  s.titles=strs(s.titles);s.title=typeof s.title==='string'?s.title:'';s.tut=s.tut?1:0;return s;}
 export let SAVE=def();
 try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.v===1)SAVE=tidy(j);}catch(e){SAVE=def();}

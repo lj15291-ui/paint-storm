@@ -117,13 +117,13 @@ function makeFlags(scene){
 function flagHome(F){F.state='home';F.carrier=null;F.pos.copy(FLAG_HOME[F.team]);}
 
 /* ---------------- a match ---------------- */
-export function startMatch(){tapped('ShiftLeft');tapped('ShiftRight');
+export function startMatch(){tapped('ShiftLeft');tapped('ShiftRight');tapped('KeyQ');
  resetPaint();
  const P=G.player,M=G.mode;
  /* a new wind every match: calm to fresh (0-4 m/s), any direction; none in the tutorial */
  {const calm=M==='tut'||M==='tutorial'||document.body.classList.contains('tutm'),sp=calm?0:.8+Math.random()*3.4,a=Math.random()*Math.PI*2;setWind(Math.cos(a)*sp,Math.sin(a)*sp);}
  for(const b of [...POOL[0],...POOL[1],GIANT_BOT])if(b){b.inMatch=false;b.s.setVisible(false);}
- P.team=0;P.giant=false;P.scale=1;
+ P.team=0;P.giant=false;P.scale=1;P.lh=!!(G.S&&G.S.lh);P.swT=P.sww=0;
  const list=[P],MI=M==='mis'?MISSION.cur:null;
  for(const b of [...POOL[0],...POOL[1],GIANT_BOT])if(b){if(b.name0){b.name=b.name0;b.name0=null;}b.mgun=null;b.rsp=0;b.dmgK=1;if(b.giant&&M!=='mis'&&b.s.wantArmor!=='ar_std'){b.s.setArmor('ar_std');b.s.setLook('none','none');}}
  const C=CUSTOM[M];
@@ -395,9 +395,18 @@ function roundStats(w){const P=G.player;if(w>=0&&w===P.team&&G.clutchArm&&P.aliv
 export {alive,giantBot,teamKill,clutchCheck,roundStats,playerKill,playerDied,spawn,msg,feed,bodyOf,MAG,newRound,stepPlayer,stepFlags,hud,bot,flashDmg,hitMarker,respawns,endMatch,finish,css,tname,FLAG_HOME,TIME,flagHome};
 
 /* ---------------- the player ---------------- */
+/* Q: the marker goes to the other hand (remembered in the settings). It dips out of sight, changes sides and comes up again; no shots meanwhile.
+   The ball leaves from that side, so with the left hand you shoot past the left edge of a bunker without showing yourself */
+const SWT=.36,SWU=.2;
+function otherHand(p,dt,live){
+ const ST=G.S||{};if(tapped('KeyQ')&&live){ST.lh=ST.lh?0:1;G.saveS&&G.saveS();}
+ const lh=!!ST.lh;if(p.lh!==lh&&!(p.swT>0)&&p.reload<=0){if(live)p.swT=SWT;else p.lh=lh;}
+ if(p.swT>0){const t0=p.swT;p.swT=Math.max(0,t0-dt);if(t0===SWT)sfx.swap();if(t0>SWU&&p.swT<=SWU)p.lh=lh;}
+ const q=p.swT>SWU?(SWT-p.swT)/(SWT-SWU):(p.swT||0)/SWU;p.sww=q*q*(3-2*q);
+}
 function stepPlayer(p,dt){
  const cam=G.cam,S=p.scale||1,hold=G.inter>0||G.cd>0;/* hold: between rounds and during the countdown nobody moves or shoots */
- if(!p.alive){crosshair(6,false);
+ if(!p.alive){crosshair(6,false);tapped('KeyQ');p.swT=p.sww=0;
   p.rt+=dt;p.vx=p.vz=0;p.arms.setVisible(false);{const m0=takeMouse();if(p.frozen){p.yaw-=m0.dx*.0022*G.sens;if(tapped('KeyZ'))ping(null);}}scopeView(false,0);{const f0=(G.S&&G.S.fov)||75;if(cam.fov!==f0){cam.fov=f0;cam.updateProjectionMatrix();}}
   if(respawns(p)){if((G.net&&G.net.guest?HOOK.back(p):p.rt>RESPAWN)&&!G.over){spawn(p);msg('');}else if(!G.over)msg('你被淘汰了 · '+Math.ceil(RESPAWN-p.rt)+' 秒後重生','#ff6b7a');
    cam.position.set(p.x,.6+Math.max(0,1-p.rt)*1,p.z);return;}
@@ -434,7 +443,8 @@ function stepPlayer(p,dt){
  const slideTap=tapped('ShiftLeft')|tapped('ShiftRight');
  if(slideTap&&p.slide<=0&&p.slideCD<=0&&mz<0&&p.y<=0&&!p.giant){p.slide=.75;p.slideCD=1.2;const s=Math.sin(p.yaw),c=Math.cos(p.yaw);p.sdx=mx*c+mz*s;p.sdz=-mx*s+mz*c;sfx.slide();G.stats.slides=(G.stats.slides|0)+1;}
  p.cr+=(((keys.KeyC||keys.ControlLeft||p.slide>0)?1:0)-p.cr)*Math.min(1,10*dt);
- p.ads+=((mouse.ads?1:0)-p.ads)*Math.min(1,12*dt);
+ otherHand(p,dt,live);
+ p.ads+=((mouse.ads&&!(p.swT>.06)?1:0)-p.ads)*Math.min(1,12*dt);
  const spd=SPEED*(p.giant?.8:GG().gun.spd*GG().arm.spd)*(1-.45*p.cr)*(1-.3*p.ads)*(p.carry?.9:1),s=Math.sin(p.yaw),c=Math.cos(p.yaw),kk=Math.min(1,14*dt);
  if(p.slide>0){p.slide-=dt;const q=p.slide/.75,v=2.5+8*q*q;p.vx=p.sdx*v;p.vz=p.sdz*v;}
  else{p.vx+=((mx*c+mz*s)*spd-p.vx)*kk;p.vz+=((-mx*s+mz*c)*spd-p.vz)*kk;}
@@ -454,6 +464,7 @@ function stepPlayer(p,dt){
  scopeView(scoped,zt);
  /* first-person marker spot (camera space): hip, or raised toward the eye line when aiming; a little bob and kick */
  const a=p.ads;p.vmPos.set(.22-.16*a+Math.sin(p.bob*.5)*.004*(1-a)+p.swx*(1-.75*a),-.31+.06*a+Math.sin(p.bob)*.006*(1-a)+p.swy*(1-.75*a)-Math.sin((p.dip||0)*Math.PI)*.02+p.kick*.006,-.62+.07*a+p.kick*.045);
+ if(p.sww>0){const w=p.sww;p.vmPos.x*=1-.6*w;p.vmPos.y-=.7*w;p.vmPos.z+=.12*w;}/* on its way to the other hand */
  crosshair(p.reload>0?16:5+sp*1.5*(1-.5*a)+p.kick*7*(1-.4*a)*(GN.spr||1)+(p.y>0?9:0)-3*p.cr-2.5*a,!!(tg&&tg.on));
  if(window.__vm)p.vmPos.fromArray(window.__vm);/* test hook */
  cam.updateMatrixWorld(true);p.arms.setVisible(true);p.arms.update(dt,p,cam,p.vmPos);if(scoped)p.arms.setVisible(false);/* looking through the scope: no marker in view (after posing, which shows it again) */
@@ -461,11 +472,11 @@ function stepPlayer(p,dt){
  p.cd-=dt;
  if(p.reload>0){const t0=1-p.reload/RL.T;p.reload-=dt;const t1=Math.min(1,1-p.reload/RL.T);reloadSfx(t0,t1);
   if(p.reload<=0){p.ammo=PMAG();if(GN.fx==='train')sfx.whistle();}else p.ammo=Math.max(p.ammo,ammoAt(t1,p.rlFrom||0,PMAG()));}
- if(live&&keys.KeyR&&p.reload<=0&&p.ammo<PMAG()){if(p.pods>0){p.pods--;p.reload=RL.T;p.rlFrom=p.ammo;p.rlFrac=p.ammo/PMAG();}else if(!p.noPodMsg){p.noPodMsg=1;msg('沒有彈管了！省著打','#ff6b7a',1.6);}}
+ if(live&&keys.KeyR&&p.reload<=0&&!(p.swT>0)&&p.ammo<PMAG()){if(p.pods>0){p.pods--;p.reload=RL.T;p.rlFrom=p.ammo;p.rlFrac=p.ammo/PMAG();}else if(!p.noPodMsg){p.noPodMsg=1;msg('沒有彈管了！省著打','#ff6b7a',1.6);}}
  if(!keys.KeyR)p.noPodMsg=0;
  /* auto-fire: shoots by itself when the crosshair is on an opponent (always, or only while aiming) */
  const autoF=ST.af&&tg&&tg.on&&(ST.af===2||p.ads>.5);
- if(live&&(mouse.fire||autoF)&&p.cd<=0&&p.reload<=0&&p.ammo>0&&!hold){/* firing works while sliding too */
+ if(live&&(mouse.fire||autoF)&&p.cd<=0&&p.reload<=0&&!(p.swT>.07)&&p.ammo>0&&!hold){/* firing works while sliding too */
   p.cd=1/(p.giant?14:ROF*GG().gun.rof);const np=p.giant?1:GN.n||1;p.ammo=Math.max(0,p.ammo-np);if(np>1){p.pumpT=0;setTimeout(()=>{if(G.state==='play'&&p.alive)sfx.pump();},210);}{const rc=ST.recoil==null?1:ST.recoil;p.kick=Math.min(1.5,p.kick*.35+rc*(GN.scope||np>1?1.5:1));p.kr=(Math.random()-.5)*rc;}sfx.shoot(1,p.giant?'giant':GN.id);
   cam.updateMatrixWorld(true);
   _d.set(0,0,-1).applyQuaternion(cam.quaternion);
@@ -597,7 +608,7 @@ function peekPoint(f,ai){const g=ai.goal,o=g.o;if(!o||o.h<1.15)return {x:g.x,z:g
  let px=o.x+(-dz)*sd*(hw+.55)-dx*.35,pz=o.z+dx*sd*(hw+.55)-dz*.35;
  /* a peek is a short step out to the side (at most 1.4 m), never a run round the bunker; if that step is blocked, stand up */
  const L=Math.hypot(px-g.x,pz-g.z);if(L>1.4){px=g.x+(px-g.x)/L*1.4;pz=g.z+(pz-g.z)/L*1.4;}
- return Math.abs(px)<HX-1&&Math.abs(pz)<HZ-1&&clear(g.x,g.z,px,pz)?{x:px,z:pz,peek:1}:{x:g.x,z:g.z};}
+ return Math.abs(px)<HX-1&&Math.abs(pz)<HZ-1&&clear(g.x,g.z,px,pz)?{x:px,z:pz,peek:1,sd}:{x:g.x,z:g.z};}
 /* a spot that a team-mate already stands at or is on the way to is taken */
 const taken=(c,mates)=>mates.some(m=>m.ai&&m.ai.goal&&!m.ai.goal.job?Math.hypot(m.ai.goal.x-c.x,m.ai.goal.z-c.z)<1.3:Math.hypot(m.x-c.x,m.z-c.z)<1.1);
 const rnd01=(a,b)=>{let h=(a*374761393+b*668265263)|0;h=(h^(h>>>13))*1274126177|0;return ((h^(h>>>16))>>>0)/4294967296;};
@@ -757,10 +768,10 @@ function stepBot(f,dt){
   f.cr+=((up?0:1)-f.cr)*Math.min(1,6*dt);}
  if(!f.giant&&!ai.goal.job&&!ai.adv&&ai.P){const atC=Math.hypot(ai.goal.x-f.x,ai.goal.z-f.z)<(ai.room>0?1.1:.6)||ai.peek;
   if(atC){ai.peekT-=dt;if(ai.peekT<=0){ai.peek=!ai.peek;
-    if(ai.peek){ai.pk=peekPoint(f,ai);ai.peekT=ai.tgt?1.4+Math.random()*1.6:1.2+Math.random()*1.4;}
+    if(ai.peek){ai.pk=peekPoint(f,ai);if(f.amb==null)f.amb=Math.random()<[.25,.55,.85][G.diff];if(ai.pk.sd&&f.amb)f.lh=ai.pk.sd<0;/* past the left edge of the bunker with the marker in the left hand: the practised ones do */ai.peekT=ai.tgt?1.4+Math.random()*1.6:1.2+Math.random()*1.4;}
     else ai.peekT=(ai.P.peek[0]+Math.random()*(ai.P.peek[1]-ai.P.peek[0]))*(ai.tgt||ai.mem?1:1.8);}
    ai.stand=ai.tgt?0:(ai.stand||0)+dt;}
-  else{ai.peek=false;}}
+  else{ai.peek=false;if(gd>2)f.lh=false;}}/* on the run it is back in the right hand */
  const k=Math.min(1,8*dt);f.vx+=(vx-f.vx)*k;f.vz+=(vz-f.vz)*k;
  _o.set(f.x+f.vx*dt,0,f.z+f.vz*dt);collide(_o,.38*(f.scale||1));
  if(Math.hypot(_o.x-f.x-f.vx*dt,_o.z-f.z-f.vz*dt)>.02&&gd>.4)ai.stuck=(ai.stuck||0)+dt;else ai.stuck=0;
@@ -787,7 +798,7 @@ function stepBot(f,dt){
  let sh=ai.tgt;if(G.mad){ai.burst=1;f.reload=0;f.dry=false;f.rsp=.4;if(!sh){let bd=1e9;for(const e of G.fighters)if(e.alive&&e.team!==f.team){const d=Math.hypot(e.x-f.x,e.z-f.z);if(d<bd){bd=d;sh=e;}}}}
  /* a reload now and then (the pod pour is animated): no shots meanwhile */
  if(f.reload>0){f.reload-=dt;if(f.reload<=0)f.reload=0;return;}
- if(sh&&(G.mad||Math.abs(da)<.25)&&!f.dry){
+ if(sh&&(G.mad||Math.abs(da)<.25)&&!f.dry&&!(f.s.sw>.3)){/* not while the marker changes hands */
   if(ai.burst<=-(1.2+Math.random()*1.5)*D.rest*(f.giant?.5:1))ai.burst=(f.giant?1.1:.5)+Math.random()*.6;
   const bg=!f.giant&&f.net==null&&f.gun||null,bal=bg?balOf(bg):null,td=Math.hypot(sh.x-f.x,sh.z-f.z);
   if(ai.burst>0&&f.cd<=0&&(!bal||G.mad||td<reach(bg))){/* too far for this marker: no wasted paint, it moves up instead (plan) */f.cd=f.giant?1/12:1/8/(bg?bg.rof:1);

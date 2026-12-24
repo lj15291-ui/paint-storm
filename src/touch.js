@@ -1,5 +1,5 @@
 /* phone and tablet controls: a joystick wherever the left thumb lands, drag on the right to look (also while holding fire),
-   and buttons for fire, aim, jump, crouch, slide, reload and pause. The buttons can be resized, made see-through and
+   and buttons for fire, aim, jump, crouch, slide, reload, changing hands and pause. The buttons can be resized, made see-through and
    dragged to new places in the settings; the layout is saved with the settings. */
 import {G} from './game.js';
 import {mouse,keys,press,stick,releaseAll} from './input.js';
@@ -14,10 +14,11 @@ const BTN=[
  {id:'tCr',t:'蹲',x:.6,y:.88,s:56},
  {id:'tSl',t:'滑',x:.5,y:.88,s:52},
  {id:'tRl',t:'換彈',x:.94,y:.36,s:56},
- {id:'tPing',t:'標記',x:.84,y:.32,s:46}
+ {id:'tPing',t:'標記',x:.84,y:.32,s:46},
+ {id:'tSw',t:'換手',x:.72,y:.57,s:50}
 ];
 /* the drawn sign on each button (see .ic in ui.css) */
-const ICON={tFire:'fire',tAds:'aim',tJump:'jump',tCr:'crouch',tSl:'slide',tPing:'pin',tRl:'reload'};
+const ICON={tFire:'fire',tAds:'aim',tJump:'jump',tCr:'crouch',tSl:'slide',tPing:'pin',tRl:'reload',tSw:'swap'};
 const R=58;/* joystick reach in px */
 let layer,joy,knob,onPause,editing=false,sel=null;
 const fingers=new Map();/* touch id -> {kind:'joy'|'look'|'btn', id, x0,y0, x,y} */
@@ -96,6 +97,7 @@ function pressBtn(id,on){
  else if(on&&id==='tAds'){mouse.ads=!mouse.ads;e.classList.toggle('on',mouse.ads);}/* tap on, tap off */
  else if(on&&id==='tCr'){keys.KeyC=!keys.KeyC;e.classList.toggle('on',!!keys.KeyC);}
  else if(on&&id==='tPing'){press('KeyZ');e.classList.add('on');setTimeout(()=>e.classList.remove('on'),200);}
+ else if(on&&id==='tSw'){press('KeyQ');e.classList.add('on');setTimeout(()=>e.classList.remove('on'),200);}
  else if(on&&id==='tSl'){press('ShiftLeft');e.classList.add('on');setTimeout(()=>e.classList.remove('on'),200);}
  else if(on&&id==='tPause'){releaseAll();fingers.clear();joyOff();onPause&&onPause();}
 }

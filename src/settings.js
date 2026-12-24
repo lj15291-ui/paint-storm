@@ -4,8 +4,8 @@ import {G} from './game.js';
 import {mouse} from './input.js';
 import {setVolume,setAmbience} from './sound.js';
 
-const KEY='ps2_set',VER='3.2.1',BUILD='12-24 09:58';
-export const S={nick:'',sens:1,inv:false,adsm:0,assist:false,af:0,bright:1,fov:75,recoil:1,shake:true,sfx:.8,tbs:1,tbo:.85,tbl:{},touchInit:false,lobg:0,radar:true,gog:true,fps:false,amb:.7};
+const KEY='ps2_set',VER='3.3',BUILD='12-24 11:56';
+export const S={nick:'',sens:1,inv:false,adsm:0,assist:false,af:0,bright:1,fov:75,recoil:1,shake:true,lh:0,sfx:.8,tbs:1,tbo:.85,tbl:{},touchInit:false,lobg:0,radar:true,gog:true,fps:false,amb:.7};
 const $=id=>document.getElementById(id);
 const DEF={...S};
 function load(){
@@ -26,7 +26,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.set
 let R=null;
 /* push the values to where they act */
 function apply(){
- G.S=S;G.sens=S.sens;
+ G.S=S;G.saveS=save;G.sens=S.sens;
  mouse.adsToggle=S.adsm===1;if(!mouse.adsToggle)mouse.ads=false;
  if(R)R.toneMappingExposure=S.bright;
  setVolume(S.sfx);setAmbience(S.amb);
@@ -40,6 +40,7 @@ const ROWS=[
  {k:'sens',t:'靈敏度',type:'range',min:.3,max:2.5,step:.05,fmt:v=>v.toFixed(2)+'x'},
  {k:'inv',t:'反轉上下',type:'check'},
  {k:'adsm',t:'瞄準方式',type:'seg',opts:[[0,'按住右鍵'],[1,'點一下切換']]},
+ {k:'lh',t:'拿槍的手',type:'seg',opts:[[0,'右手'],[1,'左手']],note:'比賽中按 Q 也能換手'},
  {k:'assist',t:'自動瞄準',type:'check',note:'準星靠近對手時放慢、輕輕吸過去'},
  {k:'af',t:'自動開火',type:'seg',opts:[[0,'關'],[1,'瞄準時'],[2,'一直']],note:'準星對到對手時自己開槍'},
  {h:'觸控按鍵',touch:1},
@@ -92,4 +93,4 @@ export function initSettings({renderer,qname,onQuality}){
    el.onclick=()=>{try{if(document.fullscreenElement)document.exitFullscreen();else{const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(p&&p.catch)p.catch(()=>{el.textContent='這裡不能全螢幕';});}}catch(e){el.textContent='這裡不能全螢幕';}};}
  }
 }
-export function settingsOpen(){const n=$('s_nick');if(n)n.value=S.nick||'';}
+export function settingsOpen(){const n=$('s_nick');if(n)n.value=S.nick||'';const h=$('s_lh');if(h)for(const b of h.children)b.classList.toggle('on',+b.dataset.v===S.lh);/* Q may have changed it */}

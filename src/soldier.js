@@ -866,7 +866,7 @@ class Soldier{
    setWorldPos(B.Hips,_p3.copy(_p1).setY(_p1.y+(hipT-_p1.y)*this.cr));
    /* ----- standing still while crouched: a high kneel. Right knee on the floor straight under the hip, toes tucked under;
       left foot planted forward with the knee up. Moving again goes back to the short crouch steps. ----- */
-   const hkT=this.cr>.6&&mva<.08&&!sliding?1:0;this.hk=(this.hk||0)+(hkT-(this.hk||0))*(1-Math.exp(-dt*7));
+   const hkT=this.cr>.6&&mva<.08&&!sliding&&!(st.sw>0)?1:0;this.hk=(this.hk||0)+(hkT-(this.hk||0))*(1-Math.exp(-dt*(st.sw>0?16:7)));/* changing hands also changes the knee */
    const hk=smooth(this.hk);
    if(hk>.001){
     if(!this.legL){const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();B.RightUpLeg.getWorldPosition(a);B.RightLeg.getWorldPosition(b);B.RightFoot.getWorldPosition(c);this.legL=[a.distanceTo(b),b.distanceTo(c)];}
@@ -1066,7 +1066,7 @@ class Soldier{
   const live=d<.45;
   const pitchAim=live?st.pitch*(1-this.out):0,yawRes=live?aimYaw-this.byaw:0;
   /* rifle stance: chest turned a little to the right (left shoulder forward), head turned back to the front */
-  const blade=gunHeld?lerp(TUNE.blade,TUNE.bladeC,this.carryW||0)*D2R*(1-this.out):0;/* the across-the-chest carry uses its own (smaller) chest turn */
+  const swp=smooth(st.sw||0),blade=gunHeld?lerp(TUNE.blade,TUNE.bladeC,this.carryW||0)*D2R*(1-this.out)*(1-swp):0;/* the across-the-chest carry uses its own (smaller) chest turn */
   /* running with the gun: keep the chest square (the run clip twists it about 35 degrees every stride) */
   if(gunHeld&&live&&w2>.01&&TUNE.runSq){B.Spine2.getWorldQuaternion(_qb);_qd.copy(this.cb0).invert();_qb.multiply(_qd);const cf=new THREE.Vector3(0,0,1).applyQuaternion(_qb);
    this.bend(0,Math.atan2(cf.dot(this.rW),cf.dot(this.fW))*TUNE.runSq*w2*(1-this.out)*(1-sl));}
@@ -1167,6 +1167,10 @@ class Soldier{
     const ks=1-Math.exp(-dt*12);this.gsP.lerp(lp,ks);this.gsQ.slerp(lq,ks);this.gsReset=false;
     gun.position.copy(this.gsP).applyQuaternion(plq).add(cp);gun.quaternion.copy(plq).multiply(this.gsQ);
     F=new THREE.Vector3(0,0,-1).applyQuaternion(gun.quaternion);U=new THREE.Vector3(0,1,0).applyQuaternion(gun.quaternion);Rr=new THREE.Vector3(1,0,0).applyQuaternion(gun.quaternion);}
+   /* changing hands: the marker comes to the middle of the chest, its muzzle a little up; there it is the same from both sides (Body turns the body over at that moment) */
+   if(swp>.001&&ro<.001){const Q=THREE.Quaternion,V=THREE.Vector3,qe=new Q().setFromAxisAngle(VUP,aimYaw).multiply(new Q().setFromAxisAngle(this.rightW0,pAim*.6+.32)),mm=new THREE.Matrix4().lookAt(new V(),new V(0,0,1).applyQuaternion(qe),new V(0,1,0).applyQuaternion(qe)),qc=new Q().setFromRotationMatrix(mm),te=rearEnd(gun);
+    const pc=C.P.clone().addScaledVector(this.fW,(AF+.05)*k).addScaledVector(VUP,(AU-.13)*k).sub(new V(te[0],te[1],te[2]).multiplyScalar(st.gunS).applyQuaternion(qc));pc.addScaledVector(this.rW,-pc.clone().sub(pl.position).dot(this.rW));
+    gun.position.lerp(pc,swp);gun.quaternion.slerp(qc,swp);F=new V(0,0,-1).applyQuaternion(gun.quaternion);U=new V(0,1,0).applyQuaternion(gun.quaternion);Rr=new V(1,0,0).applyQuaternion(gun.quaternion);}
    gun.updateMatrixWorld(true);
    /* keep the body out of the gun: nudge it forward (body), outward (head when aiming high) or out to the side (held up) until clear */
    if(GCELL&&st.clear!==false){
@@ -1394,6 +1398,9 @@ class Soldier{
       const now=touchN(chain);if(now>prev){_qd.setFromAxisAngle(f.ax,-st0);f.b.quaternion.multiply(_qd);f.b.updateMatrixWorld(true);break;}prev=now;}
     }
     this.fc=canC?{key:fkey,q:this.fingers.concat(this.thumbs).map(f=>[f.b,f.b.quaternion.clone()])}:null;}}
+   /* changing hands: the front hand comes back beside the trigger hand */
+   if(swp>.001&&ro<.001&&!(rlw>.001)){const h=B.LeftHand,p0=h.getWorldPosition(new THREE.Vector3()),q0=h.getWorldQuaternion(new THREE.Quaternion()),t=gun.localToWorld(new THREE.Vector3(-.058,-.128,.095)).lerp(p0,1-swp);
+    ik2Arm(this.armBind.Left,B.LeftArm,B.LeftForeArm,h,t,U.clone().multiplyScalar(-TUNE.lDown).addScaledVector(Rr,-TUNE.lPole).normalize());setWorldQuat(h,q0);}
   }else if(d>.001){
    /* fallen forward: the arms go out beside the head (as if bracing the fall), the face turns to one side */
    const C=this.chestFrame();
@@ -1456,6 +1463,8 @@ class Soldier{
   this.hitTop=B.Head.getWorldPosition(new THREE.Vector3()).y+(this.H-this.headY0*S);
  }
  dispose(){this.skel.dispose();}
+ /* the body has just been turned over (the marker went to the other hand): the stride goes on with the leg that is there now, so the steps do not jump */
+ over(){this.t1=(this.t1+CLIPS.walk.dur/2)%CLIPS.walk.dur;this.t2=(this.t2+CLIPS.run.dur/2)%CLIPS.run.dur;if(this.fl){this.fl.reverse();for(const F of this.fl){F.o.x*=-1;if(F.L)F.L.x*=-1;F.nw=0;}}}
  /* The reload as the player himself sees it. His body is out of sight, so the left arm gets a shoulder of its own, low at the left edge of
     the view: the forearm comes up out of the corner of the picture and the wrist stays straight. The hand's stations are given on the
     marker (lid, feed opening) and in the view (belt); between them it swings out round the marker, never through it. */
@@ -1661,14 +1670,18 @@ const RELOAD_T=RL.T,_qr=new THREE.Quaternion(),_qc=new THREE.Quaternion(),_qg=ne
 /* first person while reloading: the marker turned so you look down into the hopper (camera space offsets, turn in rad) */
 const RL_VIEW={rx:.05,ry:-.2,rz:.6,dy:-.11,dz:-.08,mx:.42,my:.9};/* turn (rad); hopper nudge (m); how far from the middle it may sit (share of the half screen) */
 export function setFpTilt(x,y,z){window.__tilt=1;_qTilt.setFromEuler(new THREE.Euler(x,y,z||0,'YXZ'));}/* test hook */
-function ownFrame(root,gun,x,z,ry,fn){
+/* lh: held in the left hand. The pose is always worked out for the right hand; for the left one the finished body is turned over about its own
+   middle (everything on it with it). The marker keeps its own sides: it only goes to the place on the other side (all of them are the same
+   left and right of their middle to a millimetre, so the hands fit just as well) */
+const _mX=new THREE.Matrix4().makeScale(-1,1,1);
+function ownFrame(root,gun,x,z,ry,fn,lh=false){
  /* the marker is still where the last frame put it in the world: bring it into the body's own frame first, or a marker the hands
     have let go of (dropped on death) gets the body's field position added a second time and lands metres away */
- gun.updateMatrix();_mW.makeRotationY(ry).setPosition(x,0,z).invert();_mG.multiplyMatrices(_mW,gun.matrix);_mG.decompose(gun.position,gun.quaternion,gun.scale);
- root.position.set(0,0,0);root.rotation.set(0,0,0);root.updateMatrixWorld(true);
+ gun.updateMatrix();_mW.makeRotationY(ry).setPosition(x,0,z).invert();_mG.multiplyMatrices(_mW,gun.matrix);if(root.scale.x<0)_mG.premultiply(_mX).multiply(_mX);_mG.decompose(gun.position,gun.quaternion,gun.scale);
+ root.position.set(0,0,0);root.rotation.set(0,0,0);root.scale.set(1,1,1);root.updateMatrixWorld(true);
  fn();
- gun.updateMatrix();_mW.makeRotationY(ry).setPosition(x,0,z);_mG.multiplyMatrices(_mW,gun.matrix);_mG.decompose(gun.position,gun.quaternion,gun.scale);
- root.position.set(x,0,z);root.rotation.set(0,ry,0);root.updateMatrixWorld(true);gun.updateMatrixWorld(true);
+ gun.updateMatrix();_mG.copy(gun.matrix);if(lh)_mG.premultiply(_mX).multiply(_mX);_mG.premultiply(_mW.makeRotationY(ry).setPosition(x,0,z));_mG.decompose(gun.position,gun.quaternion,gun.scale);
+ root.position.set(x,0,z);root.rotation.set(0,ry,0);root.scale.set(lh?-1:1,1,1);root.updateMatrixWorld(true);gun.updateMatrixWorld(true);
 }
 
 /* first-person depth: squeeze these objects' depth into the front 2% of the depth range, so they are drawn over anything in the world
@@ -1687,10 +1700,10 @@ const _arM=new THREE.Matrix4(),_arE=new THREE.Euler(),_arL=new THREE.Matrix4(),_
 function armorPaint(AR,P,dir,mat,size,skel){
  const mesh=AR.isLOD?AR.levels[Math.min(1,AR.levels.length-1)].object:AR;if(!mesh||!mesh.isSkinnedMesh)return null;
  mesh.updateMatrixWorld(true);mesh.skeleton.update();
- const g=mesh.geometry,ix=g.index.array,wp=posed(mesh).o;_arO.copy(P).addScaledVector(dir,-.7);if(!ray(wp,ix,_arO,dir,1.1,mesh.material.side===THREE.DoubleSide?0:1))return null;
+ const g=mesh.geometry,ix=g.index.array,wp=posed(mesh).o;_arO.copy(P).addScaledVector(dir,-.7);const mir=mesh.matrixWorld.determinant()<0?-1:1;if(!ray(wp,ix,_arO,dir,1.1,mesh.material.side===THREE.DoubleSide?0:mir))return null;
  const at=HIT.i,pt=_arO.clone().addScaledVector(dir,HIT.t),n=dir.clone().negate();
  _arL.lookAt(_arP.copy(pt).add(n),pt,Math.abs(n.y)>.9?_ux:_uy);_arE.setFromRotationMatrix(_arL);_arE.z=Math.random()*6.28;
- const c0=cut(wp,ix,null,pt,_arE,_arP.set(size,size,.1));if(!c0.p.length)return null;for(let i=0;i<c0.p.length;i++)c0.p[i]+=c0.n[i]*.003;
+ const c0=cut(wp,ix,null,pt,_arE,_arP.set(size,size,.1));if(!c0.p.length)return null;for(let i=0;i<c0.p.length;i++){c0.n[i]*=mir;c0.p[i]+=c0.n[i]*.003;}
  const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.Float32BufferAttribute(c0.p,3));dg.setAttribute('normal',new THREE.Float32BufferAttribute(c0.n,3));dg.setAttribute('uv',new THREE.Float32BufferAttribute(c0.u,2));
  /* carried by the hit vertex's main bone */
  const sw=g.attributes.skinWeight,sj=g.attributes.skinIndex,vi=ix[at];let bj=sj.getComponent(vi,0),bw=0;for(let c=0;c<4;c++){const w=sw.getComponent(vi,c);if(w>bw){bw=w;bj=sj.getComponent(vi,c);}}
@@ -1734,9 +1747,13 @@ export class Body{
   S.noClr=cd>4.5;st.clear=!S.noClr;st.fing=cd<9;
   if(S.field){const q=S.fullG.userData.lod,k=S.lk=cd<(S.lk===0?3.9:3.4)?0:cd<(S.lk<2?12.6:11.4)?1:2;if(q[k]&&S.mesh.geometry!==q[k])S.mesh.geometry=q[k];}
   this.acc+=dt;this.n++;
-  const key=st.dead+'|'+st.crouch+'|'+st.slide,chg=key!==this.was;this.was=key;
+  /* which hand: f.lh = the left one. To change, the marker comes to the middle, the body is turned over there, and it goes up to the other shoulder */
+  const lh=!!f.lh;let over=false;if(this.lh===undefined)this.lh=lh;
+  if(this.lh!==lh&&f.alive&&!(st.rl>0)){this.sw=Math.min(1,(this.sw||0)+dt/.14);if(this.sw>=1){this.lh=lh;over=true;}}else if(this.sw>0)this.sw=Math.max(0,this.sw-dt/.2);
+  st.sw=this.sw||0;
+  const key=st.dead+'|'+st.crouch+'|'+st.slide,chg=key!==this.was||over;this.was=key;
   if(!chg&&this.n%every&&this.rel){_m.multiplyMatrices(this.root.matrixWorld,this.rel);_m.decompose(this.gun.position,this.gun.quaternion,this.gun.scale);this.gun.updateMatrixWorld(true);}
-  else{const dt2=Math.min(this.acc,.1);ownFrame(this.root,this.gun,X,Z,RY,()=>{S.update(dt2,st);S.padUpd();});this.acc=0;
+  else{const dt2=Math.min(this.acc,.1);ownFrame(this.root,this.gun,X,Z,RY,()=>{if(over)S.over();S.update(dt2,st);S.padUpd();},this.lh);this.acc=0;
    this.rel=this.rel||new THREE.Matrix4();_m.copy(this.root.matrixWorld).invert();this.rel.multiplyMatrices(_m,this.gun.matrixWorld);
    /* a foot has just come down: its print in the snow */
    if(SN.on&&S.fl)for(let j=0;j<2;j++){const F=S.fl[j];if(!F.nw)continue;F.nw=0;const sd=j?'Right':'Left',tb=S.toe(j);if(!tb)continue;S.B[sd+'Foot'].getWorldPosition(_v);tb.getWorldPosition(_v2);SN.foot(_v.x,_v.z,_v2.x,_v2.z,S.H/1.8,sp>3.2);}}
@@ -1748,7 +1765,7 @@ export class Body{
  setLook(skin,charm){if(!this.look&&(!skin||skin==='none')&&(!charm||charm==='none'))return;this.look=[skin,charm];dressGun(this.gun,skin,charm,false);}
  /* back in play at the start line: standing at once (the fall pose must not blend out over the first second of the new life,
     which looked like a body sliding along the floor), the dropped marker back in the hands, no stale foot anchors */
- revive(){const S=this.S;S.dead=0;S.drop=null;S.gsReset=true;S.fl=null;if(S.hb)S.hb.length=0;S.cr=0;S.w=[1,0,0];this.was='';this.rel=null;}
+ revive(){const S=this.S;S.dead=0;S.drop=null;S.gsReset=true;S.fl=null;if(S.hb)S.hb.length=0;S.cr=0;S.w=[1,0,0];this.was='';this.rel=null;this.lh=undefined;this.sw=0;}
  /* a whole outfit (looks only); its vest takes the place of the armour's look, the armour's numbers stay */
  setOutfit(id,team=this.S.team==null?0:this.S.team,detail='lod'){if(!this.S.setKnit){const S=this.S,base=S.mesh.material;S.setKnit=(o,cool)=>{S.mesh.material=o?knitMat(base,o,cool,S.meshInv0.clone().invert(),S.hu,handJoints(S)):base;};}
   const was=this.fit;this.fit=id&&id!=='none'?id:null;if(this.fit&&this.hat)this.hat.visible=false;if(was&&!this.fit&&outfitOf(was).vest){this.S.armorModel=null;const w=this.wantArmor;this.setArmor(w);}
@@ -1852,17 +1869,18 @@ export class FPArms{
   /* the arms are posed afresh every third frame (every frame while reloading or pumping); in between arms and marker go along with
      the camera as one piece, which looks the same and saves most of the work */
   const K=this.keep=this.keep||{r:new THREE.Matrix4(),g:new THREE.Matrix4(),v:new THREE.Vector3(),n:0,hot:9,acc:0,k:null,gl:null};K.acc+=dt;
-  if(st.rl>0||p.pumpT!=null||K.k!==this.gun.userData.inner||K.gl!==st.gripL||window.__fpRl){K.hot=14;K.k=this.gun.userData.inner;K.gl=st.gripL;}
+  const lh=!!p.lh,sw=p.sww||0;{const c=this.gun.userData.charm;if(c&&c.position.x>0!==lh)c.position.x*=-1;}/* the charm hangs on the side you see */
+  if(st.rl>0||p.pumpT!=null||sw>0||K.lh!==lh||K.k!==this.gun.userData.inner||K.gl!==st.gripL||window.__fpRl){K.lh=lh;K.hot=14;K.k=this.gun.userData.inner;K.gl=st.gripL;}
   S.fpEnd();
   if(K.hot>0)K.hot--;else if(++K.n%3&&K.acc<.06){cam.updateMatrixWorld();
-   for(const [o,m] of [[this.root,K.r],[this.gun,K.g]]){_m.copy(m);const e=_m.elements;e[12]+=vm.x-K.v.x;e[13]+=vm.y-K.v.y;e[14]+=vm.z-K.v.z;_m.premultiply(cam.matrixWorld).decompose(o.position,o.quaternion,o.scale);o.updateMatrixWorld(true);}
+   for(const [o,m] of [[this.root,K.r],[this.gun,K.g]]){_m.copy(m);const e=_m.elements;e[12]+=vm.x-K.v.x;e[13]+=vm.y-K.v.y;e[14]+=vm.z-K.v.z;this.put(o,cam,lh);}
    if(this.gun.userData.charm){swingCharm(this.gun.userData.charm,dt);this.gun.userData.charm.updateMatrixWorld(true);}return;}
   const da=Math.min(.1,K.acc);K.acc=0;
   ownFrame(this.root,this.gun,p.x,p.z,p.yaw+Math.PI,()=>S.update(da,st));
   /* line the marker up with the view (the character's aim follows the camera pitch only part of the way), turning the whole rig
      about the marker so the hands stay on it; a touch inward and up, so it points at the crosshair */
   /* the barrel's line runs to the spot under the crosshair, 15 m ahead, wherever in the view the marker is held */
-  if(!window.__tilt)_qTilt.setFromEuler(_eTilt.set(Math.atan2(-vm.y,15),Math.atan2(vm.x,15),-.11-.1*(p.ads||0)));/* and it is canted a little, so the hopper leans out of the way */
+  if(!window.__tilt)_qTilt.setFromEuler(_eTilt.set(Math.atan2(-vm.y,15)+.5*sw,Math.atan2(vm.x,15),-.11-.1*(p.ads||0)+.35*sw));/* and it is canted a little, so the hopper leans out of the way (more, muzzle up, on its way to the other hand) */
   cam.updateMatrixWorld();_qc.setFromRotationMatrix(cam.matrixWorld).multiply(_qTilt);
   /* reloading: cant the hopper toward the left hand and dip the muzzle, a little lower in view */
   const RV=window.__fpRl||RL_VIEW;if(rws>.001)_qc.multiply(_qr.setFromEuler(new THREE.Euler(RV.rx*rws,RV.ry*rws,RV.rz*rws,'YXZ')));
@@ -1887,8 +1905,12 @@ export class FPArms{
   this.root.updateMatrixWorld(true);this.gun.updateMatrixWorld(true);
   if(st.rl>0)S.fpReload(st,cam,da,this.root);else S.fpF=null;
   _m.copy(cam.matrixWorld).invert();K.r.multiplyMatrices(_m,this.root.matrixWorld);K.g.multiplyMatrices(_m,this.gun.matrixWorld);K.v.copy(vm);
+  if(lh)for(const [o,m] of [[this.root,K.r],[this.gun,K.g]]){_m.copy(m);this.put(o,cam,true);}
   if(this.gun.userData.charm){swingCharm(this.gun.userData.charm,dt);this.gun.userData.charm.updateMatrixWorld(true);}
  }
+ /* arms or marker (_m: where it is in the view, held in the right hand) into the world; for the left hand the view is turned over, the marker keeps its own sides */
+ put(o,cam,lh){if(lh){_m.premultiply(_mX);if(o===this.gun)_m.multiply(_mX);}_m.premultiply(cam.matrixWorld).decompose(o.position,o.quaternion,o.scale);o.updateMatrixWorld(true);
+  }
  setVisible(v){this.root.visible=v;this.gun.visible=v;}
  /* the detail of the marker in hand arrives later: sharp baked normals, the dense mesh, a 4096 colour map */
  hook(model){inHands(model);const gm=[];this.gun.userData.inner.traverse(o=>{if(o.isMesh&&!o.userData.isLid)gm.push(o);});const cur=()=>this.gun.userData.model===model;

@@ -40,10 +40,10 @@ function kit(d){d=d&&typeof d==='object'?d:{};let g=GUNS.find(q=>q.model===d.gun
  const a=ARMORS.find(q=>q.model===d.arm)||ARMORS[0],has=(L,id)=>L.some(q=>q.id===id)?id:'none';
  return {name:nm(d.name),title:nm(d.title,10),gun:g.model,gripL:g.gripL||null,arm:a.model,plates:a.plates||0,dmg:a.dmg||1,sk:has(SKINS,d.sk),ch:has(CHARMS,d.ch),of:has(OUTFITS,d.of)};}
 /* a friend's own place and look, 30 times a second */
-const spot=d=>({x:num(d.x,-HX,HX),y:num(d.y,0,3),z:num(d.z,-HZ,HZ),yaw:num(d.yaw,-1e6,1e6),pitch:num(d.pitch,-1.6,1.6),cr:num(d.cr,0,1),vx:num(d.vx,-12,12),vz:num(d.vz,-12,12),ad:d.ad?1:0,sl:d.sl?1:0,rl:num(d.rl,0,4),rf:num(d.rf,0,1)});
+const spot=d=>({x:num(d.x,-HX,HX),y:num(d.y,0,3),z:num(d.z,-HZ,HZ),yaw:num(d.yaw,-1e6,1e6),pitch:num(d.pitch,-1.6,1.6),cr:num(d.cr,0,1),vx:num(d.vx,-12,12),vz:num(d.vz,-12,12),ad:d.ad?1:0,sl:d.sl?1:0,lh:d.lh?1:0,rl:num(d.rl,0,4),rf:num(d.rf,0,1)});
 /* everybody's state from the host */
 function okSnap(s){if(!Array.isArray(s.f)||s.f.length>60)return null;
- const f=s.f.map(a=>{a=arr(a);return [num(a[0],-HX,HX),num(a[1],0,4),num(a[2],-HZ,HZ),num(a[3],-1e6,1e6),num(a[4],-1.6,1.6),num(a[5],0,1),num(a[6],-12,12),num(a[7],-12,12),a[8]?1:0,a[9]?1:0,num(a[10],0,4),num(a[11],0,1),a[12]?1:0,num(a[13],-1,99,-1)];});
+ const f=s.f.map(a=>{a=arr(a);return [num(a[0],-HX,HX),num(a[1],0,4),num(a[2],-HZ,HZ),num(a[3],-1e6,1e6),num(a[4],-1.6,1.6),num(a[5],0,1),num(a[6],-12,12),num(a[7],-12,12),a[8]?1:0,a[9]?1:0,num(a[10],0,4),num(a[11],0,1),a[12]?1:0,num(a[13],-1,99,-1),a[14]?1:0];});
  const fl=Array.isArray(s.fl)?s.fl.slice(0,2).map(a=>{a=arr(a);return [num(a[0],0,2),idOf(a[1],f.length),num(a[2],-HX,HX),num(a[3],-HZ,HZ)];}):null,sc=arr(s.sc);
  return {f,fl,tm:num(s.tm,0,9999),sc:[num(sc[0],0,9999),num(sc[1],0,9999)],rd:num(s.rd,1,99,1),it:num(s.it,0,30),cd:s.cd==null?null:num(s.cd,0,9),fx:arr(s.fx).slice(0,120).filter(x=>Array.isArray(x)&&x.slice(0,7).every(Number.isFinite)),ev:arr(s.ev).slice(0,160).filter(e=>e&&typeof e==='object')};}
 
@@ -149,7 +149,7 @@ function drive(f,dt){
  const hard=Math.hypot(g.x-f.x,g.z-f.z)>3,k=hard?1:Math.min(1,20*dt);
  f.x+=(g.x-f.x)*k;f.z+=(g.z-f.z)*k;f.y=Math.max(0,g.y||0);
  let da=((g.yaw-f.yaw)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;f.yaw+=da*Math.min(1,25*dt);
- f.pitch=g.pitch;f.cr=g.cr;f.vx=g.vx;f.vz=g.vz;f.aiming=!!g.ad;f.slide=g.sl?.5:0;
+ f.pitch=g.pitch;f.cr=g.cr;f.vx=g.vx;f.vz=g.vz;f.aiming=!!g.ad;f.lh=!!g.lh;f.slide=g.sl?.5:0;
  if(g.rl>0&&!(f.reload>0)){f.reload=g.rl;f.rlFrac=g.rf||0;}else if(!(g.rl>0))f.reload=0;else f.reload=Math.max(0,f.reload-dt);
 }
 /* a friend marks a place or an opponent for their side: only their own team is told */
@@ -170,7 +170,7 @@ const gunId=bal=>bal&&GUNS[bal.i-1]?GUNS[bal.i-1].id:'std';
 function tick(dt){
  if(!host()||!NET.inMatch)return;
  NET.tickAt+=dt;if(NET.tickAt<.05)return;NET.tickAt=0;
- const f=G.fighters.map(f=>[r2(f.x),r2(f.y||0),r2(f.z),r3(f.yaw),r2(f.pitch),r2(f.cr||0),r2(f.vx||0),r2(f.vz||0),f.alive?1:0,f.aiming||f.ads>.5?1:0,r2(f.reload||0),r2(f.rlFrac||0),f.slide>0?1:0,f.frozen?r2(f.thaw||0):-1]);
+ const f=G.fighters.map(f=>[r2(f.x),r2(f.y||0),r2(f.z),r3(f.yaw),r2(f.pitch),r2(f.cr||0),r2(f.vx||0),r2(f.vz||0),f.alive?1:0,f.aiming||f.ads>.5?1:0,r2(f.reload||0),r2(f.rlFrac||0),f.slide>0?1:0,f.frozen?r2(f.thaw||0):-1,f.lh?1:0]);
  const fl=G.mode==='ctf'?G.flags.map(F=>[F.state==='home'?0:F.state==='carried'?1:2,F.carrier?F.carrier.id:-1,r2(F.pos.x),r2(F.pos.z)]):null;
  send({t:'s',f,fl,tm:r2(G.time),sc:G.score,rd:G.round,it:r2(G.inter),cd:r2(G.cd||0),fx:NET.fx,ev:NET.ev});
  NET.fx=[];NET.ev=[];
@@ -249,7 +249,7 @@ function guestStep(dt){
   if(f.frozen&&a[13]>=0)f.thaw=a[13];
   f.x+=(a[0]-f.x)*k;f.z+=(a[2]-f.z)*k;f.y=a[1];
   let da=((a[3]-f.yaw)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;f.yaw+=da*(hard?1:Math.min(1,18*dt));
-  f.pitch=a[4];f.cr=a[5];f.vx=a[6];f.vz=a[7];f.aiming=!!a[9];f.reload=a[10];f.rlFrac=a[11];f.slide=a[12]?.5:0;
+  f.pitch=a[4];f.cr=a[5];f.vx=a[6];f.vz=a[7];f.aiming=!!a[9];f.reload=a[10];f.rlFrac=a[11];f.slide=a[12]?.5:0;f.lh=!!a[14];
   if(!a[8]&&f.alive){f.alive=false;f.rt=0;}
   if(!f.alive)f.rt+=dt;}
   /* my own place only when the host moved me (round start, respawn) */
@@ -264,7 +264,7 @@ function guestStep(dt){
  hud(dt);
  NET.sendAt+=dt;
  if(NET.sendAt>=1/30){NET.sendAt=0;
-  send({t:'st',x:r2(P.x),y:r2(P.y),z:r2(P.z),yaw:r3(P.yaw),pitch:r2(P.pitch),cr:r2(P.cr||0),vx:r2(P.vx),vz:r2(P.vz),ad:P.ads>.5?1:0,sl:P.slide>0?1:0,rl:r2(P.reload>0?P.reload:0),rf:r2(P.rlFrac||0),fx:NET.shots,pg:NET.pg||undefined},'host');NET.pg=null;
+  send({t:'st',x:r2(P.x),y:r2(P.y),z:r2(P.z),yaw:r3(P.yaw),pitch:r2(P.pitch),cr:r2(P.cr||0),vx:r2(P.vx),vz:r2(P.vz),ad:P.ads>.5?1:0,sl:P.slide>0?1:0,lh:P.lh?1:0,rl:r2(P.reload>0?P.reload:0),rf:r2(P.rlFrac||0),fx:NET.shots,pg:NET.pg||undefined},'host');NET.pg=null;
   NET.shots=[];}
 }
 
