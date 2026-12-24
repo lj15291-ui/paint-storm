@@ -99,7 +99,7 @@ function pings(T){
   _p.set(q.x,q.kind==='foe'?2.05:.9,q.z).project(cam);let x=_p.x,y=_p.y;if(_p.z>1){x=-x;y=-1;}/* behind: along the bottom edge */
   x=Math.max(-.92,Math.min(.92,x));y=Math.max(-.86,Math.min(.8,y));
   const d=Math.hypot(q.x-G.player.x,q.z-G.player.z),txt=(q.name?q.name+'：':'')+(q.kind==='foe'?'這裡有人':'去這裡')+' '+d.toFixed(0)+'m';
-  el.className='png '+q.kind;const s=el.lastChild;if(s.textContent!==txt)s.textContent=txt;el.style.transform=`translate(${((x+1)/2*W).toFixed(1)}px,${((1-y)/2*H).toFixed(1)}px)`;el.hidden=false;}
+  el.className='png '+q.kind;const s=el.lastChild;if(el._t!==txt)s.textContent=el._t=txt;el.style.transform=`translate(${((x+1)/2*W).toFixed(1)}px,${((1-y)/2*H).toFixed(1)}px)`;el.hidden=false;}
  for(let i=n;i<PEL.length;i++)PEL[i].hidden=true;
 }
 

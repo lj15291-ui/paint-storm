@@ -3,6 +3,7 @@
 import {SAVE,persist,replaceSave} from './meta.js';
 import {PERM,owned,worn,wear,titleName} from './titles.js';
 import {S as SET} from './settings.js';
+import {LANG} from './lang.js';
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -31,7 +32,7 @@ async function refresh(){
 function draw(){
  const L=$('lbList'),T=TABS.find(t=>t[0]===tab),rows=(last&&last[tab])||[],me=ME||(TOKEN&&CFG&&CFG.me)||pid();
  $('lbSub').textContent=T[2]+(last?` · ${last.n} 位玩家 · 每 5 秒更新`:'');
- L.innerHTML=rows.length?rows.map((r,i)=>`<div class="lbr${r.id===me?' me':''}${i<3?' top'+(i+1):''}"><span class="rk">${i+1}</span><span class="nm">${r.t?`<em>${esc(r.t)}</em>`:''}${esc(r.n)}</span><span class="vl">${T[3](r.v)}</span></div>`).join('')
+ L.innerHTML=rows.length?rows.map((r,i)=>`<div class="lbr${r.id===me?' me':''}${i<3?' top'+(i+1):''}"><span class="rk">${i+1}</span><span class="nm">${r.t?`<em>${esc(r.t)}</em>`:''}<span${r.n==='玩家'?'':' translate="no"'}>${esc(r.n)}</span></span><span class="vl">${T[3](r.v)}</span></div>`).join('')
   :'<p class="lb-off">還沒有人上榜，打一場就能上去！</p>';
 }
 function openBoards(){
@@ -57,9 +58,9 @@ function gis(){return gisP||(gisP=new Promise((ok,no)=>{const s=document.createE
 async function account(){
  const box=$('acct');if(!box)return;const c=await cfg();
  if(!c.ok||!c.gid){box.innerHTML=c.ok?'<p class="note">Google 登入還沒開通</p>':'';return;}
- if(TOKEN){box.innerHTML=`<p class="acct-in">已用 Google 登入${ACCT_NAME?`：<b>${esc(ACCT_NAME)}</b>`:''} · 進度會存到雲端</p><button id="acctOut" class="big alt">登出</button>`;$('acctOut').onclick=signOut;return;}
+ if(TOKEN){box.innerHTML=`<p class="acct-in">已用 Google 登入${ACCT_NAME?`：<b translate="no">${esc(ACCT_NAME)}</b>`:''} · 進度會存到雲端</p><button id="acctOut" class="big alt">登出</button>`;$('acctOut').onclick=signOut;return;}
  box.innerHTML='<p class="note">用 Google 登入：換電腦、手機也能接著玩，排行榜成績也跟著你</p><div id="gBtn"></div>';
- try{await gis();google.accounts.id.initialize({client_id:c.gid,callback:onCred,auto_select:true});google.accounts.id.renderButton($('gBtn'),{theme:'filled_black',size:'large',text:'signin_with',locale:'zh-TW'});}
+ try{await gis();google.accounts.id.initialize({client_id:c.gid,callback:onCred,auto_select:true});google.accounts.id.renderButton($('gBtn'),{theme:'filled_black',size:'large',text:'signin_with',locale:LANG.en?'en':'zh-TW'});}
  catch(e){box.innerHTML='<p class="note">Google 登入載入失敗，等一下再試</p>';}
 }
 let ACCT_NAME='';

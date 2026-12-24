@@ -13,6 +13,7 @@ import {newBag,emptyBag,forView} from './gfx.js';
 const BAG=newBag();
 import {sfx} from './sound.js';
 import {snowcap} from './snowcap.js';
+import {T as tr} from './lang.js';
 
 const $=id=>document.getElementById(id);
 export const SEASONS=[{id:'xmas26',n:'聖誕季',from:'2026-12-20',to:'2027-01-06',cost:10,mode:'snow',odds:[46,32,16,6]}];
@@ -87,7 +88,7 @@ async function showItem(i){
  if(i.k==='outfit'){try{const f=await outfitShow(i.id);f.scale.setScalar(.62);f.position.y=-.78;o=new THREE.Group();o.add(f);}catch(e){}}
  else if(i.k==='charm'){o=new THREE.Group();const c=makeCharm(i.id,9.5,q=>forView(q,BAG));c.position.y=.34;c.rotation.y=Math.PI;o.add(c);}
  else if(i.k==='skin'||i.k==='gun'||i.k==='look'){const gun=i.k==='look'?lookOf(i.id):gunOf(i.k==='gun'?i.id:SAVE.eq.gun);try{await loadModel(gun.model);const m=A[gun.model].scene.children[0].clone(true);o=new THREE.Group();const f=new THREE.Group();f.add(m);m.traverse(q=>{if(q.isMesh&&i.k!=='look'){const c=q.material.clone();c.userData={};q.material=c;if(i.k==='skin')dressMesh(q,f,skinOf(i.id));}});const b=new THREE.Box3().setFromObject(f),c=b.getCenter(new THREE.Vector3()),k=1.4/b.getSize(new THREE.Vector3()).length();f.position.copy(c).multiplyScalar(-k);f.scale.setScalar(k);o.add(f);o.rotation.y=Math.PI/2;}catch(e){}}
- else{const cv=document.createElement('canvas');cv.width=512;cv.height=128;const x=cv.getContext('2d');x.fillStyle='#ffcf24';x.beginPath();x.roundRect(4,18,504,92,46);x.fill();x.fillStyle='#241700';x.font='900 58px "Noto Sans TC",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('聖誕老人',256,66);const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;o=new THREE.Mesh(new THREE.PlaneGeometry(1.1,.275),new THREE.MeshBasicMaterial({map:t,transparent:true,side:THREE.DoubleSide,toneMapped:false}));}
+ else{const cv=document.createElement('canvas');cv.width=512;cv.height=128;const x=cv.getContext('2d');x.fillStyle='#ffcf24';x.beginPath();x.roundRect(4,18,504,92,46);x.fill();x.fillStyle='#241700';x.font='900 58px "Noto Sans TC",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(tr('聖誕老人'),256,66);const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;o=new THREE.Mesh(new THREE.PlaneGeometry(1.1,.275),new THREE.MeshBasicMaterial({map:t,transparent:true,side:THREE.DoubleSide,toneMapped:false}));}
  if(o)g.add(forView(o,BAG));
 }
 async function openBox(){

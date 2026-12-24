@@ -17,6 +17,7 @@ import {SKINS,CHARMS} from './cosmetics.js';
 import {OUTFITS} from './outfit.js';
 import {MAPS,HX,HZ} from './world.js';
 import {S,saveSettings} from './settings.js';
+import {NAME} from './lang.js';
 
 const $=id=>document.getElementById(id);
 const OK_MODES=['elim','ctf','arcade','snow'];
@@ -180,7 +181,7 @@ function tick(dt){
 async function guestStart(d){
  if(!OK_MODES.includes(d.mode)||!Array.isArray(d.roster)||!d.roster.length||d.roster.length>60||idOf(d.me,d.roster.length)<0)return;
  d={mode:d.mode,map:MAPS[d.map]?d.map:'arena',duel:!!d.duel,fr:d.fr?1:0,diff:num(d.diff,0,2,1)|0,me:d.me,wd:Array.isArray(d.wd)?[num(d.wd[0],-6,6),num(d.wd[1],-6,6)]:null,
-  roster:d.roster.map((R,i)=>{R=R&&typeof R==='object'?R:{};const k=kit(R);return {team:R.team?1:0,slot:num(R.slot,0,59,i)|0,n:num(R.n,1,60,5)|0,name:k.name||'玩家',title:k.title,gun:R.gun?k.gun:null,gripL:R.gun?k.gripL:null,arm:R.arm?k.arm:null,net:R.net==null?-1:idOf(R.net,10),sk:k.sk,ch:k.ch,of:k.of};})};
+  roster:d.roster.map((R,i)=>{R=R&&typeof R==='object'?R:{};const k=kit(R);return {team:R.team?1:0,slot:num(R.slot,0,59,i)|0,n:num(R.n,1,60,5)|0,name:R.net===-1?NAME(k.name||'電腦'):k.name||'玩家',title:k.title,gun:R.gun?k.gun:null,gripL:R.gun?k.gripL:null,arm:R.arm?k.arm:null,net:R.net==null?-1:idOf(R.net,10),sk:k.sk,ch:k.ch,of:k.of};})};
  note('房主開戰了，載入中…');
  const ps=[];for(const R of d.roster){if(R.gun)ps.push(loadLight(R.gun).catch(()=>{}));if(R.arm)ps.push(loadModel(R.arm).catch(()=>{}));}
  await Promise.all(ps);if(UI.useMap)await UI.useMap(d.map||'arena');

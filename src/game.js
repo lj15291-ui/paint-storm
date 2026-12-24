@@ -19,6 +19,7 @@ import {sfx,listener,ambience} from './sound.js';
 import {initSnow,stepSnow,freeze,unfreezeQuiet,clearSnow,readySnow,rescue,SNOW_COL} from './snow.js';
 import {initHud,radarMap,hudStep,hitFrom,goggles,clearHud,crosshair,marker,big,addPing,PINGS,hex} from './hudx.js';
 import {RL,ammoAt,ballsOut,podCount} from './reload.js';
+import {NAME} from './lang.js';
 
 const EYE=1.62,SPEED=6,MAG=75,ROF=11,GIANT=1.6,RESPAWN=4,LIVES=15;
 const $=id=>document.getElementById(id);
@@ -69,7 +70,7 @@ const NAMES=[['小紅','阿朱','火焰','楓葉','櫻桃','番茄','珊瑚','�
 const POOL=[[],[]];let GIANT_BOT=null;
 function makeBot(team,name,giant){
  const s=new Body(team,G.scene,giant?1.8*GIANT:1.8,true);G.scene.add(s.root);s.setVisible(false);s.setArmor('ar_std');/* everyone on the field wears the standard vest */
- return {id:0,team,isPlayer:false,name,s,giant:!!giant,scale:giant?GIANT:1,x:0,z:0,y:0,vx:0,vz:0,yaw:0,pitch:0,hp:100,maxHp:100,alive:true,ammo:9999,cd:0,cr:0,rt:0,
+ return {id:0,team,isPlayer:false,nz:name,name:NAME(name),s,giant:!!giant,scale:giant?GIANT:1,x:0,z:0,y:0,vx:0,vz:0,yaw:0,pitch:0,hp:100,maxHp:100,alive:true,ammo:9999,cd:0,cr:0,rt:0,
   ai:{goal:null,wait:0,think:0,tgt:null,burst:0,stuck:0,det:0,role:'def'},splats:[]};
 }
 function bot(team,k){while(POOL[team].length<=k){const n=POOL[team].length,N=NAMES[team];POOL[team].push(makeBot(team,N[n%N.length]+(n<N.length?'':1+(n/N.length|0))));}return POOL[team][k];}
@@ -125,7 +126,7 @@ export function startMatch(){tapped('ShiftLeft');tapped('ShiftRight');tapped('Ke
  for(const b of [...POOL[0],...POOL[1],GIANT_BOT])if(b){b.inMatch=false;b.s.setVisible(false);}
  P.team=0;P.giant=false;P.scale=1;P.lh=!!(G.S&&G.S.lh);P.swT=P.sww=0;
  const list=[P],MI=M==='mis'?MISSION.cur:null;
- for(const b of [...POOL[0],...POOL[1],GIANT_BOT])if(b){if(b.name0){b.name=b.name0;b.name0=null;}b.mgun=null;b.rsp=0;b.dmgK=1;if(b.giant&&M!=='mis'&&b.s.wantArmor!=='ar_std'){b.s.setArmor('ar_std');b.s.setLook('none','none');}}
+ for(const b of [...POOL[0],...POOL[1],GIANT_BOT])if(b){b.name0=null;b.name=NAME(b.nz);b.mgun=null;b.rsp=0;b.dmgK=1;if(b.giant&&M!=='mis'&&b.s.wantArmor!=='ar_std'){b.s.setArmor('ar_std');b.s.setLook('none','none');}}
  const C=CUSTOM[M];
  if(C){C.setup(list,bot);}
  else if(MI)MI.setup(list,bot,giantBot);
@@ -833,7 +834,7 @@ function updTags(){
   const mate=f.team===P.team;if(!mate&&!real)continue;if(!mate&&blocked(P.x,P.z,f.x,f.z,Math.min(top-.3,1.2)))continue;
   _tv.set(f.x,top+.28,f.z).project(cam);if(_tv.z>1||Math.abs(_tv.x)>1.1||Math.abs(_tv.y)>1.1)continue;
   let el=TAGS.get(f);if(!el){el=document.createElement('div');el.className='ntag';box.appendChild(el);TAGS.set(f,el);}
-  const d=Math.hypot(f.x-P.x,f.z-P.z),txt=(f.title?f.title+' · ':'')+(f.name||'');if(el.textContent!==txt)el.textContent=txt;
+  const d=Math.hypot(f.x-P.x,f.z-P.z),txt=(f.title?f.title+' · ':'')+(f.name||'');if(el._t!==txt)el.textContent=el._t=txt;
   el.classList.toggle('ai',!real);el.classList.toggle('r',f.team===0);el.classList.toggle('b',f.team===1);
   el.style.transform=`translate(${((_tv.x+1)/2*W).toFixed(1)}px,${((1-_tv.y)/2*H).toFixed(1)}px) translate(-50%,-100%) scale(${Math.max(.7,Math.min(1.1,9/(d+3))).toFixed(2)})`;
   el.hidden=false;seen.add(f);}
@@ -867,7 +868,7 @@ function modeLine(){
  return '';
 }
 function feed(html,col,remote){if(!remote&&HOOK.feed)HOOK.feed(html,col);const d=document.createElement('div');d.innerHTML=html;if(col)d.style.color=col;const fd=$('feed');fd.prepend(d);while(fd.children.length>5)fd.lastChild.remove();setTimeout(()=>d.remove(),5500);}
-let msgT=0;function msg(t,col,sec){const m=$('msg');m.textContent=t;m.style.color=col||'#fff';clearTimeout(msgT);if(sec)msgT=setTimeout(()=>{if(m.textContent===t)m.textContent='';},sec*1000);}
+let msgT=0;function msg(t,col,sec){const m=$('msg');if(m._t!==t||!m.firstChild)m.textContent=m._t=t;m.style.color=col||'#fff';clearTimeout(msgT);if(sec)msgT=setTimeout(()=>{if(m._t===t)m.textContent=m._t='';},sec*1000);}
 /* your ball on someone: the mark round the crosshair and its sound (b body, h head, p armour plate, k out) */
 function hitMarker(k='b'){marker(k);if(k!=='k')sfx.hit(k);else sfx.hit('b');}
 /* paint on you: the screen's edge, the way it came from, paint on the goggles, a shake */

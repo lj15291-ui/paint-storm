@@ -6,6 +6,7 @@ import {G,bot,giantBot} from './game.js';
 import {sfx} from './sound.js';
 import {gear} from './meta.js';
 import {dim} from './world.js';
+import {T as tr,LANG} from './lang.js';
 
 const $=id=>document.getElementById(id);
 /* the cast: which body plays them, the name over their head, their colour, and what they carry */
@@ -23,7 +24,7 @@ export function playCine(shots,{title='',sub='',done}={}){
  $('cine').hidden=false;$('cineT').innerHTML=title?`<small>${title}</small><b>${sub}</b>`:'';$('cineT').hidden=!title;$('cineF').style.opacity=1;$('cineT').style.opacity=0;
  /* everyone who appears gets their marker and finish */
  const who=new Set();for(const s of shots)for(const k in s.a||{})who.add(k);
- for(const k of who){const w=CAST[k],b=w.b&&w.b();if(!b)continue;const o={b,s:b.s,x:0,z:0,yaw:0,vx:0,vz:0,cr:0,pitch:0,alive:true,reload:0,rt:0,k};C.act[k]=o;b.s.revive();b.s.setHat(G.map==='snow');b.s.setArmor(k==='ti'?'ar_heavy':k==='me'?gear().arm.model:w.v||'ar_std');
+ for(const k of who){const w=CAST[k],b=w.b&&w.b();if(!b)continue;const o={b,s:b.s,x:0,z:0,yaw:0,vx:0,vz:0,cr:0,pitch:0,alive:true,reload:0,rt:0,k};C.act[k]=o;b.s.revive();b.s.setOutfit(k==='me'?gear().fit:'none');/* not the one it wore in the last match */b.s.setHat(G.map==='snow');b.s.setArmor(k==='ti'?'ar_heavy':k==='me'?gear().arm.model:w.v||'ar_std');
   const g=k==='me'?gear():null,id=g?g.gun:null;import('./meta.js').then(m=>{const q=id||m.GUNS.find(x=>x.id===w.g);if(q&&k!=='ti')import('./assets.js').then(a=>a.loadModel(q.model)).then(()=>{if(C&&C.act[k]===o){b.s.setGun(q.model,q.gripL||null,'show');b.s.setLook(g?g.skin:w.k||'none',g?g.charm:'none');}}).catch(()=>{});});}
  next();
 }
@@ -31,14 +32,14 @@ function next(){
  if(!C)return;C.i++;C.t=0;const s=C.shots[C.i];if(!s){end();return;}
  for(const k in C.act){const o=C.act[k],p=s.a&&s.a[k];o.s.setVisible(!!p);o.on=!!p;if(!p)continue;const e=p[3]||{};o.x=p[0];o.z=p[1];o.yaw=p[2];o.vx=o.vz=0;o.mv=e.mv||null;o.aiming=!!e.aim;o.cr=e.cr?1:0;o.alive=!e.down;o.s.revive();o.turn=e.turn;
   for(let j=0;j<14;j++)o.s.update(1/30,o,{position:_p.set(o.x,1.5,o.z+3),getWorldDirection:q=>q.set(0,0,-1)});}
- const L=s.s;C.txt=L?L[1]:'';C.n=0;C.len=Math.max(s.t||0,L?1.5+C.txt.length*.13:2.4);
+ const L=s.s;C.txt=L?tr(L[1]):'';C.n=0;C.len=Math.max(s.t||0,L?1.5+C.txt.length*(LANG.en?.052:.13):2.4);/* English needs more letters for the same line */
  const w=L&&CAST[L[0]];$('cineS').hidden=!L;$('cineN').textContent=w?w.n:'';$('cineN').style.color=w?w.c:'#fff';$('cineR').textContent=w&&w.r||'';$('cineX').textContent='';
  if(s.fx&&sfx[s.fx])try{sfx[s.fx](...(s.fa||[]));}catch(e){}
 }
 function end(){const d=C&&C.done;cineOff();d&&d();}
 export function cineOff(){if(!C)return;for(const k in C.act){const o=C.act[k];o.s.setVisible(false);if(k!=='ti')o.s.setArmor('ar_std');o.s.revive();}C=null;if(R)dim(R,1);$('cine').hidden=true;for(const k in TAG)TAG[k].hidden=true;if(G.state==='cine')G.state='lobby';}
 /* a click or Space: finish the line, then the next shot */
-function tap(){if(!C)return;if(C.txt&&C.n<C.txt.length){C.n=C.txt.length;$('cineX').textContent=C.txt;C.t=Math.max(C.t,C.len-Math.min(1.6,.6+C.txt.length*.04));return;}next();}
+function tap(){if(!C)return;if(C.txt&&C.n<C.txt.length){C.n=C.txt.length;$('cineX').textContent=C.txt;C.t=Math.max(C.t,C.len-Math.min(1.6,.6+C.txt.length*(LANG.en?.016:.04)));return;}next();}
 export function initCine(){
  $('cine').addEventListener('click',e=>{if(e.target.id==='cineK')end();else tap();});
  addEventListener('keydown',e=>{if(!C)return;if(e.code==='Space'||e.code==='Enter'){e.preventDefault();tap();}if(e.code==='Escape')end();});
@@ -54,7 +55,7 @@ export function cineStep(dt,cam){
   o.pitch=o.aiming?0:(k===say&&talking?Math.sin(T*7)*.07:Math.sin(T*1.1+k.length)*.02);
   o.s.update(dt,o,cam);tag(k,o,cam,k===say);}
  for(const k in TAG)if(!C.act[k]||!C.act[k].on)TAG[k].hidden=true;
- if(talking){const n=Math.min(C.txt.length,C.t*22|0);if(n!==C.n){C.n=n;$('cineX').textContent=C.txt.slice(0,n);}}
+ if(talking){const n=Math.min(C.txt.length,C.t*(LANG.en?55:22)|0);if(n!==C.n){C.n=n;$('cineX').textContent=C.txt.slice(0,n);}}
  /* the picture comes up from black, the chapter name leaves after three seconds */
  C.T=(C.T||0)+dt;$('cineF').style.opacity=C.T<1.1?Math.max(0,1-Math.max(0,C.T-.35)/.75).toFixed(3):0;$('cineT').style.opacity=Math.max(0,Math.min(1,(C.T-.5)*2,(4.1-C.T)*1.6)).toFixed(3);
  if(C.t>=C.len)next();

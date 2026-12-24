@@ -334,3 +334,11 @@ body.xmas .sea-bd::before{content:"";grid-column:1/-1;height:34px;margin:-12px -
 @media (max-width:480px){#lobby .lb-title{left:calc(max(16px,env(safe-area-inset-left)) + 62px);transform:none;text-align:left}#lobby .lb-drag{top:calc(max(12px,env(safe-area-inset-top)) + 136px)}}
 @media (max-width:345px){#lobby .lb-title small{display:none}#lobby .lb-title h1{font-size:20px;line-height:46px;letter-spacing:.06em}}
 @media (max-width:700px){.lb-nav button{white-space:nowrap;font-size:11.5px;letter-spacing:0;padding-inline:1px}}
+
+/* ---------- the English version: its words are longer ---------- */
+html.en0 #load h1,html.en0 #load p{visibility:hidden}/* until the English words are there */
+html.en #modes .mc-snow::after{content:"LIMITED"}
+.st-l>span>.ic{margin:-.3em .4em -.3em 0;vertical-align:-.45em}
+html.en .sb{grid-template-columns:5em 1fr 1em}html.en .chc em{white-space:normal;line-height:1.3}
+@media (max-width:760px){html.en .mp .mq{font-size:30px}html.en .mp b{font-size:11px;white-space:normal;line-height:1.1}html.en .stc .ban b{font-size:20px}}
+@media (max-width:480px){html.en #lobby .lb-title h1{font-size:16px;letter-spacing:.06em;line-height:26px}html.en #lobby .lb-title small{letter-spacing:.12em}html.en #modes .mc-snow::after{font-size:10px;padding:2px 7px;right:8px;top:8px}}

@@ -3,9 +3,10 @@
 import {G} from './game.js';
 import {mouse} from './input.js';
 import {setVolume,setAmbience} from './sound.js';
+import {setLang,LANG} from './lang.js';
 
-const KEY='ps2_set',VER='3.3',BUILD='12-24 11:56';
-export const S={nick:'',sens:1,inv:false,adsm:0,assist:false,af:0,bright:1,fov:75,recoil:1,shake:true,lh:0,sfx:.8,tbs:1,tbo:.85,tbl:{},touchInit:false,lobg:0,radar:true,gog:true,fps:false,amb:.7};
+const KEY='ps2_set',VER='3.4',BUILD='12-24 12:09';
+export const S={lang:0,nick:'',sens:1,inv:false,adsm:0,assist:false,af:0,bright:1,fov:75,recoil:1,shake:true,lh:0,sfx:.8,tbs:1,tbo:.85,tbl:{},touchInit:false,lobg:0,radar:true,gog:true,fps:false,amb:.7};
 const $=id=>document.getElementById(id);
 const DEF={...S};
 function load(){
@@ -34,6 +35,7 @@ function apply(){
 
 /* the rows of the panel */
 const ROWS=[
+ {k:'lang',t:'語言 Language',type:'seg',opts:[[0,'中文'],[1,'English']],ic:'lang'},
  {h:'玩家'},
  {k:'nick',t:'暱稱',type:'text',ph:'連線時大家看到的名字',max:12},
  {h:'操作'},
@@ -69,12 +71,12 @@ function row(r,qname){
  if(r.h)return `<div class="st-h${tc}">${r.h}</div>`;
  if(r.type==='about')return `<div class="st-about"><b>漆彈風暴 Paint Storm</b> · v${VER} · ${BUILD}<br>3D 模型：作者購買授權與自製 · 3D 引擎：three.js（MIT 授權）<br>音效全部用程式即時合成。</div>`;
  const n=r.note?`<small>${r.note}</small>`:'';
- const lab=`<span class="st-l">${r.t}${n}</span>`;
+ const lab=`<span class="st-l">${r.ic?`<span><i class="ic ${r.ic}"></i>${r.t}</span>`:r.t}${n}</span>`;
  if(r.type==='tbed')return `<div class="st-r${tc}">${lab}<button class="st-btn" id="s_tbed">調整</button></div>`;
  if(r.type==='range')return `<label class="st-r${tc}">${lab}<input type="range" id="s_${r.k}" min="${r.min}" max="${r.max}" step="${r.step}"><output id="o_${r.k}"></output></label>`;
  if(r.type==='check')return `<label class="st-r">${lab}<span class="st-sw"><input type="checkbox" id="s_${r.k}"><i></i></span></label>`;
  if(r.type==='text')return `<label class="st-r">${lab}<input type="text" id="s_${r.k}" maxlength="${r.max}" placeholder="${r.ph}"></label>`;
- if(r.type==='seg')return `<div class="st-r">${lab}<div class="st-seg" id="s_${r.k}">${r.opts.map(([v,t])=>`<button data-v="${v}">${t}</button>`).join('')}</div></div>`;
+ if(r.type==='seg')return `<div class="st-r">${lab}<div class="st-seg" id="s_${r.k}"${r.k==='lang'?' translate="no"':''}>${r.opts.map(([v,t])=>`<button data-v="${v}">${t}</button>`).join('')}</div></div>`;
  if(r.type==='qual')return `<div class="st-r">${lab}<div class="st-seg" id="s_q">${[['low','低'],['mid','中'],['high','高']].map(([v,t])=>`<button data-v="${v}" class="${v===qname?'on':''}">${t}</button>`).join('')}</div></div>`;
  if(r.type==='fs')return `<div class="st-r">${lab}<button class="st-btn" id="s_fs">進入全螢幕</button></div>`;
  return '';
@@ -87,7 +89,7 @@ export function initSettings({renderer,qname,onQuality}){
   else if(r.type==='tbed'){el.onclick=()=>{$('settings').hidden=true;dispatchEvent(new Event('ps2tbedit'));};}
   else if(r.type==='check'){el.checked=!!S[r.k];el.onchange=()=>{S[r.k]=el.checked;apply();save();};}
   else if(r.type==='text'){el.value=S[r.k]||'';el.oninput=()=>{S[r.k]=el.value.trim().slice(0,r.max);save();};}
-  else if(r.type==='seg'){const paint=()=>{for(const b of el.children)b.classList.toggle('on',+b.dataset.v===S[r.k]);};paint();el.onclick=e=>{const b=e.target.closest('button');if(!b)return;S[r.k]=+b.dataset.v;paint();apply();save();};}
+  else if(r.type==='seg'){const paint=()=>{for(const b of el.children)b.classList.toggle('on',+b.dataset.v===S[r.k]);};paint();el.onclick=e=>{const b=e.target.closest('button');if(!b)return;S[r.k]=+b.dataset.v;paint();apply();save();if(r.k==='lang'&&LANG.en!==(S.lang===1))setLang(S.lang===1).catch(()=>{});};}
   else if(r.type==='qual'){el.onclick=e=>{const b=e.target.closest('button');if(!b)return;for(const q of el.children)q.classList.toggle('on',q===b);onQuality(b.dataset.v);};}
   else if(r.type==='fs'){const lbl=()=>{el.textContent=document.fullscreenElement?'離開全螢幕':'進入全螢幕';};lbl();document.addEventListener('fullscreenchange',lbl);
    el.onclick=()=>{try{if(document.fullscreenElement)document.exitFullscreen();else{const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(p&&p.catch)p.catch(()=>{el.textContent='這裡不能全螢幕';});}}catch(e){el.textContent='這裡不能全螢幕';}};}

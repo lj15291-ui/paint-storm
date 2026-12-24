@@ -1,4 +1,5 @@
 /* Paint Storm, new engine: start-up, quality settings, render loop */
+import './lang.js';
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {checkPerm} from './titles.js';
