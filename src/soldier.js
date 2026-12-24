@@ -209,7 +209,9 @@ function ik2Arm(AB,a,b,c,T,pole){
 const GRIP_R=[0,-.14,.082],GRIP_L=[0,-.12,-.14];/* left grip height is tuned below (TUNE.glY) *//* grip points on the marker, same as the game */
 const TANK_END=[0,-.22,.48];/* back of the air tank: this end sits against the chest */
 /* markers with a shoulder stock rest the stock's butt there instead (measured from the model: the very back, 1 cm in) */
-const REAR_END={mk_tact:[0,-.16,.377],mk_train:[0,-.16,.377],mk_heavy:[0,-.22,.41],mk_snp:[0,-.245,.475]};/* tact / heavy: their foregrips are far forward, so the marker rides further back (stock deeper in the shoulder) for the left hand to reach them */
+const REAR_END={mk_tact:[0,-.16,.265],mk_train:[0,-.16,.265],mk_heavy:[0,-.22,.41],mk_snp:[0,-.245,.475],mk_shot:[0,-.155,.285]};/* tact / heavy: their foregrips are far forward, so the marker rides further back (stock deeper in the shoulder) for the left hand to reach them */
+/* carried across the chest the left hand is near anyway: there the long ones ride further out, their tank clear of the ribs */
+const CARRY_END={mk_tact:[0,-.16,.377],mk_train:[0,-.16,.377],mk_shot:[0,-.22,.44]};
 const PAD_K=.6,_pa=new THREE.Vector3(),_pq=new THREE.Quaternion();window.__REAR=REAR_END;const rearEnd=g=>REAR_END[g.userData.model]||TANK_END;
 const BN=['Hips','Spine','Spine1','Spine2','Neck','Head','LeftUpLeg','LeftLeg','LeftFoot','RightUpLeg','RightLeg','RightFoot','LeftArm','LeftForeArm','LeftHand','RightArm','RightForeArm','RightHand'];
 const D2R=Math.PI/180;
@@ -217,7 +219,7 @@ const D2R=Math.PI/180;
 const CARRY={idle:{dn:25,inw:5,pull:0},walk:{dn:20,inw:5,pull:0},run:{dn:40,inw:20,pull:.05},crouch:{dn:10,inw:3,pull:0}};
 /* hold tuning (found by the clearance tests: no body part within reach of the gun, palms on the grips) */
 const SLKF=[[0.0,-19.8,-30,22.0,-70.4,-58.8,-11.7,-0.19,-0.951,0.243,-0.996,-0.088,0.0,-117.8,0,-20,-14,-28],[0.05,-19.9,-31,24.0,-62.0,-36.7,-48.1,-0.104,-0.965,0.243,-0.829,-0.56,0.0,-70.1,0,-20,-15,-30],[0.08,-21.2,-21,24.0,-55.0,-25.7,-31.5,0.392,-0.87,0.3,-0.568,-0.811,-0.1,-70.3,0,-18,-7,-27],[0.11,-19.3,-17,23.0,-48.0,-17.6,-30.0,0.764,-0.571,0.3,-0.339,-0.93,-0.1,-10.0,0,-15,-8,-20],[0.14,-15.9,-24,22.0,-42.0,-17.6,-31.0,0.892,-0.339,0.3,-0.103,-0.985,-0.1,-10.0,0,-12,1,-14],[0.17,-7.2,-22,21.0,-36.0,-4.0,-28.0,0.94,-0.161,0.3,0.103,-0.985,-0.1,-10.0,0,-8,5,-14],[0.2,13.1,-18,20.0,-31.0,-6.0,5.7,0.953,-0.049,0.3,0.306,-0.942,-0.1,-10.0,0,-4,15,-16],[0.23,22.0,-15,19.0,-27.0,-6.6,11.5,0.954,0.016,0.3,0.465,-0.874,-0.1,-10.0,0,0,23,3],[0.32,24.45,-12.0,32.45,-20.0,-6.85,14.25,0.946,0.121,0.3,0.662,-0.736,-0.1,-10.0,0,0.0,26.0,9.0],[0.41,26.9,-9,29.5,-13.0,-7.1,17.0,0.951,0.069,0.3,0.874,-0.465,-0.1,-10.0,-0.541,0,29,15],[0.47,29.0,-5,26.0,-5.0,-8.1,17.4,0.8,0.5,0.3,0.85,-0.5,-0.18,-5,-0.541,0,31,18],[0.5,30.6,-1,19.0,-5.0,-9.3,19.5,0.8,0.5,0.3,0.85,-0.5,-0.18,-5,-0.541,0,35,20],[0.53,30.4,3,18.2,-5.0,-8.6,19.9,0.8,0.5,0.3,0.85,-0.5,-0.18,-5,-0.541,0,31,20],[0.55,29.8,2,17.6,-5.0,-9.2,19.1,0.8,0.5,0.3,0.85,-0.5,-0.18,-5,-0.541,0,35,23],[0.57,29.4,0,17.2,-5.0,-9.4,19.2,0.8,0.5,0.3,0.85,-0.5,-0.18,-5,-0.541,0,36,22],[0.6,27.1,0,17.6,-5.0,-10.6,19.6,0.8,0.5,0.3,0.85,-0.5,-0.18,-5,-0.541,0,35,22],[0.63,25.5,0,19.1,-5.0,-9.9,18.4,0.8,0.5,0.3,0.85,-0.5,-0.18,-5,-0.541,0,36,22],[0.72,18.25,-4.5,30.5,-15.0,-4.95,13.65,0.901,0.24,0.361,0.644,-0.744,-0.178,-10.0,-0.942,0.0,30.0,16.0],[0.81,11.0,-9,41.9,-23.1,0.0,8.9,0.768,-0.512,0.384,0.2,-0.972,-0.12,-10.0,0,0,24,10],[0.9,-1.9,-22,71.1,-40.0,-9.0,-13.8,0.356,-0.896,0.265,-0.707,-0.707,-0.03,-10.0,0,-3,-5,-19],[0.97,-6.9,-27,58.5,-58.0,-32.7,-30.3,0.275,-0.93,0.243,-0.963,-0.268,0.0,-79.5,0,-5,-14,-28],[1.05,-17.7,-25,74.7,-63.0,-28.5,-30.6,0.091,-0.966,0.243,-0.964,-0.264,0.0,-82.7,0,-20,-20,-31]];/* slide breakdown, 20 frames: t, lean, head lean, front leg (bend, hip->ankle, thigh, toes), back thigh dir, back shin dir, back toes, back shin side, gun pitch */
-const TUNE={"protMax":28,"AR":0.06,"AF":0.1,"AU":0.16,"blade":35,"glY":-0.15,"lfTilt":0.4,"lPole":2,"lDown":1,"runIn":-5,"runPull":0.05,"upRoll":10,"upOut":0.03,"overUp":0.34,"overFwd":0.05,"overPitch":15,"runDn":40,"lSide":1,"runOut":0,"runUp":0.08,"slHip":0.45,"slLean":38,"slUp":25,"slTuck":0.34,"slTF":0.24,"ftW":0.09,"ftB":0.06,"slTB":0.08,"slTY":0.13,"outUp":75,"outSide":0.04,"outHigh":0.08,"outFwd":0.25,"outTiltOut":0.15,"outPoleOut":0.15,"outPoleBack":1,"rPoleOut":4,"rPoleDown":0.5,"rfTilt":-0.2,"outDownY":0.05,"outDownF":0,"slRF":-0.05,"slRL":0.05,"grY":-0.18,"grZ":0.082,"slRY":0.09,"slTh":38,"slSh":68,"slRK":0.4,"slRX":0.06,"slLK":0.99,"slLY":0.12,"slGunDn":0.05,"slGunF":-0.03,"cwDn":15,"cwLeft":70,"cwRoll":5,"crDn":22,"crLeft":75,"crRoll":5,"cF":0.13,"cD":0.12,"cR":0.0,"carryTol":0,"bladeC":20,"runSq":0.7,"flTh":0.056,"flMax":0.12,"hRun":0.55,"hSlUp":-4,"hRate":10,"hLvl":0.85,"hRunPt":-13,"slUpP":1,"slDrag":0.1,"slTrT":0.5,"slKnT":0.45,"slFtD":0.3,"slGunT":0.4,"slKU":1,"slRK2":0.58,"slRX2":0.05,"slRY2":0.07,"slKO":1,"slKV":-0.7,"slKF":0,"slTD":0.15,"slKD":0.06,"slKW":0.14,"slLD":0.09,"slLW":0.16,"slUpD":0.1,"slTlD":0,"slTlW":0.3,"slFtR":0.3,"slBW":0.3,"slMin":0,"slRef":1,"slYaw":0,"slTw":1,"slCurve":1,"slHunch":22,"slShF":25,"slShD":0,"slFace":0,"slFaceOn":0,"slWin":0.05,"slWout":0.14,"slFyaw":30,"slHipF":0.6,"slSpd":0.65,"gunBack":0.6,"slFtDn":0.25,"slTuckFoot":0,"flUp":30,"flDn":9,"palmOpen":[0.35,0.45,0.3],"clvK":0.4,"clv0":-10,"clvMax":30,"twMax":85,"twSoft":0.15};
+const TUNE={"protMax":28,"AR":0.06,"AF":0.1,"AU":0.16,"blade":35,"glY":-0.15,"lfTilt":0.4,"lPole":2,"lDown":1,"runIn":-5,"runPull":0.05,"upRoll":10,"upOut":0.03,"overUp":0.34,"overFwd":0.05,"overPitch":15,"runDn":40,"lSide":1,"runOut":0,"runUp":0.08,"slHip":0.45,"slLean":38,"slUp":25,"slTuck":0.34,"slTF":0.24,"ftW":0.09,"ftB":0.06,"slTB":0.08,"slTY":0.13,"outUp":75,"outSide":0.04,"outHigh":0.08,"outFwd":0.25,"outTiltOut":0.15,"outPoleOut":0.15,"outPoleBack":1,"rPoleOut":1.6,"rPoleDown":1,"rfTilt":-0.2,"outDownY":0.05,"outDownF":0,"slRF":-0.05,"slRL":0.05,"grY":-0.18,"grZ":0.082,"slRY":0.09,"slTh":38,"slSh":68,"slRK":0.4,"slRX":0.06,"slLK":0.99,"slLY":0.12,"slGunDn":0.05,"slGunF":-0.03,"cwDn":15,"cwLeft":70,"cwRoll":5,"crDn":22,"crLeft":75,"crRoll":5,"cF":0.13,"cD":0.12,"cR":0.0,"carryTol":0,"bladeC":20,"runSq":0.7,"flTh":0.056,"flMax":0.12,"hRun":0.55,"hSlUp":-4,"hRate":10,"hLvl":0.85,"hRunPt":-13,"slUpP":1,"slDrag":0.1,"slTrT":0.5,"slKnT":0.45,"slFtD":0.3,"slGunT":0.4,"slKU":1,"slRK2":0.58,"slRX2":0.05,"slRY2":0.07,"slKO":1,"slKV":-0.7,"slKF":0,"slTD":0.15,"slKD":0.06,"slKW":0.14,"slLD":0.09,"slLW":0.16,"slUpD":0.1,"slTlD":0,"slTlW":0.3,"slFtR":0.3,"slBW":0.3,"slMin":0,"slRef":1,"slYaw":0,"slTw":1,"slCurve":1,"slHunch":22,"slShF":25,"slShD":0,"slFace":0,"slFaceOn":0,"slWin":0.05,"slWout":0.14,"slFyaw":30,"slHipF":0.6,"slSpd":0.65,"gunBack":0.6,"slFtDn":0.25,"slTuckFoot":0,"flUp":30,"flDn":9,"palmOpen":[0.35,0.45,0.3],"clvK":0.4,"clv0":-10,"clvMax":30,"twMax":85,"twSoft":0.15};
 const smooth=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x);};
 const lerp=(a,b,t)=>a+(b-a)*t;
 const _m4=new THREE.Matrix4(),_m5=new THREE.Matrix4(),_gi=new THREE.Matrix4();
@@ -230,10 +232,35 @@ const GCELL=(()=>{if(typeof MKG==='undefined')return null;const buf=b64buf(MKG.d
   const L=Math.max(Math.hypot(by-ay,bz-az),Math.hypot(cy-ay,cz-az),Math.hypot(cy-by,cz-bz)),n=Math.max(1,Math.ceil(L/(cs*.5)));
   for(let i=0;i<=n;i++)for(let j=0;j<=n-i;j++){const u=i/n,v=j/n,w=1-u-v;put(ax*w+bx*u+cx*v,ay*w+by*u+cy*v,az*w+bz*u+cz*v);}}
  return {m,cs};})();
+/* the same slices for the marker that is really held, so the fingers close round ITS grips (its lower half is enough; made once per model, when somebody first takes it) */
+const CELLS=new Map();
+function cellsOf(w){const model=(w.userData.inner&&w.userData.inner.userData.of)||w.userData.model;if(!GCELL||!model||model==='mk_std')return GCELL;let c=CELLS.get(model);if(c)return c;let me=null;w.userData.inner.traverse(o=>{if(!me&&o.isMesh&&!o.userData.far&&!o.userData.keep)me=o;});if(!me)return GCELL;
+ const m=new Map(),cs=GCELL.cs,M=new THREE.Matrix4();
+ for(let o=me;o&&o!==w;o=o.parent){o.updateMatrix();M.premultiply(o.matrix);}
+ const P=me.geometry.attributes.position,I=me.geometry.index,n=I?I.count:P.count,v=[0,1,2].map(()=>new THREE.Vector3());
+ for(let t=0;t<n;t+=3){for(let q=0;q<3;q++)v[q].fromBufferAttribute(P,I?I.getX(t+q):t+q).applyMatrix4(M);const [a,b,d]=v;if(Math.min(a.y,b.y,d.y)>-.01||Math.max(a.y,b.y,d.y)<-.34)continue;
+  const k=Math.max(1,Math.ceil(Math.max(Math.hypot(b.y-a.y,b.z-a.z),Math.hypot(d.y-a.y,d.z-a.z),Math.hypot(d.y-b.y,d.z-b.z))/(cs*.5)));
+  for(let i=0;i<=k;i++)for(let j=0;j<=k-i;j++){const e=i/k,f=j/k,g=1-e-f,x=a.x*g+b.x*e+d.x*f,key=(Math.round((a.z*g+b.z*e+d.z*f)/cs)+500)*1000+Math.round((a.y*g+b.y*e+d.y*f)/cs)+500,r=m.get(key);if(r){if(x<r[0])r[0]=x;if(x>r[1])r[1]=x;}else m.set(key,[x,x]);}}
+ CELLS.set(model,c={m,cs});return c;}
+window.__cellsOf=cellsOf;
+/* the way a finger takes round the grip at height y: down its right side, across the front, back along the left side, one finger's
+   thickness off the surface ([x,z] points in the marker's frame; made once per marker and height) */
+function gripPath(C,y,z0,r,left){if(left){const k='L'+y+'|'+z0;C.gp=C.gp||{};return C.gp[k]||(C.gp[k]=[...gripPath(C,y,z0,r)].reverse());}const id=y+'|'+z0;C.gp=C.gp||{};if(C.gp[id])return C.gp[id];const cs=C.cs,yi=Math.round(y/cs)+500,at=z=>C.m.get((z+500)*1000+yi);
+ let zi=Math.round(z0/cs);while(at(zi-1)&&at(zi-1)[1]-at(zi-1)[0]>.018)zi--;let R=0,L=0;for(let q=zi;q<zi+4;q++){const c=at(q);if(c){R=Math.max(R,c[1]);L=Math.min(L,c[0]);}}
+ const zf=(zi-.3)*cs,f=at(zi)||[-.02,.02],P=[[R+r,zf+.06],[R+r,zf+.014]];/* right side, then round the rounded corner, across, round the left corner, back */
+ for(const [k,e] of [[1,f[1]],[-1,f[0]]]){const X=k>0?R:L,cz=zf+.012,cx=k>0?Math.min(e,R-.004):Math.max(e,L+.004),rx=Math.abs(X-cx)+r,rz=.012+r;const pt=t=>[cx+k*Math.cos(t)*rx,cz-Math.sin(t)*rz];for(const t of k>0?[.3,.6,.9,1.2,1.5]:[1.5,1.2,.9,.6,.3])P.push(pt(t));}
+ P.push([L-r,zf+.014],[L-r,zf+.06]);return C.gp[id]=P;}
+/* the right hand on the pistol grip, in the marker's own frame (m): the wrist behind and a little right of the backstrap, turned out and
+   tilted down a little, so the web of the thumb sits high under the receiver, the index reaches the trigger and the thumb goes round the back
+   to the left side. Per marker: how much further back its grip is, the front edge of its trigger, the back of the grip's neck, half its width */
+const RH={w:[.030,-.128,.175],turn:.1,tilt:.15,roll:0},RH0=[0,.003,.105,.024],RHM={mk_rapid:[.002,.002,.108,.025],mk_tact:[-.003,-.001,.100,.024],mk_train:[-.002,-.002,.103,.024],mk_snp:[.021,.028,.125,.024],mk_heavy:[.003,-.003,.110,.024]};window.__RH=RH;
+/* the left hand on an upright front grip, the same way round: the palm on the left, the fingers across the front, the thumb round the back.
+   Per marker: front and back of the grip, height of the middle finger, half its width */
+const LH={x:.002,y:-.019,z:.133,turn:.1,tilt:-.2},LHM={mk_std:[-.168,-.108,-.105,.022],mk_xmas:[-.168,-.108,-.105,.022],mk_rapid:[-.184,-.120,-.125,.0235],mk_tact:[-.366,-.312,-.150,.0265],mk_train:[-.356,-.312,-.155,.017],mk_snp:[-.090,-.052,-.145,.0215],mk_heavy:[-.284,-.233,-.130,.025]};window.__LH=LH;window.__LHM=LHM;window.__TUNE=TUNE;
 /* half the thickness (local x) of the gun at a grip point */
-function gripHalf(G){if(!GCELL)return .022;const c=GCELL.m.get((Math.round(G[2]/GCELL.cs)+500)*1000+Math.round(G[1]/GCELL.cs)+500);return c?(c[1]-c[0])/2:.022;}
-function inGun(lx,ly,lz,rl){const cs=GCELL.cs,n=Math.min(6,Math.ceil(rl/cs)),zi=Math.round(lz/cs)+500,yi=Math.round(ly/cs)+500;
- for(let dz=-n;dz<=n;dz++)for(let dy=-n;dy<=n;dy++){const c=GCELL.m.get((zi+dz)*1000+yi+dy);if(!c)continue;const dyz=Math.hypot(dz*cs,dy*cs);if(dyz>rl)continue;const rx=Math.sqrt(rl*rl-dyz*dyz);if(lx>c[0]-rx&&lx<c[1]+rx)return true;}return false;}
+function gripHalf(G,C=GCELL){if(!C)return .022;const c=C.m.get((Math.round(G[2]/C.cs)+500)*1000+Math.round(G[1]/C.cs)+500);return c?(c[1]-c[0])/2:.022;}
+function inGun(lx,ly,lz,rl,C=GCELL,noGd=0){const cs=C.cs,n=Math.min(6,Math.ceil(rl/cs)),zi=Math.round(lz/cs)+500,yi=Math.round(ly/cs)+500;
+ for(let dz=-n;dz<=n;dz++)for(let dy=-n;dy<=n;dy++){const c=C.m.get((zi+dz)*1000+yi+dy);if(!c||zi+dz<noGd&&yi+dy>484)continue;const dyz=Math.hypot(dz*cs,dy*cs);if(dyz>rl)continue;const rx=Math.sqrt(rl*rl-dyz*dyz);if(lx>c[0]-rx&&lx<c[1]+rx)return true;}return false;}
 /* ---------- paintballs, the pod and the hopper lid ---------- */
 const BALL_R=.00865;/* a .68 calibre ball */
 let BALL_GEO=null;
@@ -269,7 +296,7 @@ function podBalls(pod,m,shift){const B=pod.userData.balls;B.count=m;_bs.set(1,1,
 /* The hopper lid. Each marker model is one solid piece, so the lid is cut out of it here: the triangles of the top skin
    inside the lid's outline become a separate part turning on a hinge at the lid's front edge. Underneath it a dark well
    (the hopper's inside, with the balls already in it) fills the opening. Outlines in the model's own space (x across, -z forward). */
-const LID={mk_std:{c:0,cx:0,cz:.08,hx:.035,hz:.026},mk_shot:{c:0,cx:0,cz:.08,hx:.035,hz:.026},mk_xmas:{c:1,make:1,cx:0,cz:-.046,r:.021,y0:.168,y1:.182,t:.008},mk_rapid:{c:1,cx:0,cz:.045,r:.055},mk_tact:{c:1,cx:0,cz:.045,r:.057},mk_train:{c:1,cx:0,cz:.045,r:.0545},mk_heavy:{c:1,cx:0,cz:.047,r:.051},mk_snp:{c:1,make:1,cx:.09,cz:-.07,r:.026,y0:.096,y1:.118,t:.008}};/* the sniper's drum hopper has no lid of its own in the model: a feed port with a flip cap is built on top of the drum (make:1) */
+const LID={mk_std:{c:0,cx:0,cz:.08,hx:.035,hz:.026},mk_shot:{c:0,cx:0,cz:.08,hx:.035,hz:.026},mk_xmas:{c:1,make:1,cx:0,cz:-.046,r:.021,y0:.168,y1:.182,t:.008},mk_rapid:{c:1,cx:0,cz:.045,r:.055},mk_tact:{c:1,cx:0,cz:.045,r:.057},mk_train:{c:1,cx:0,cz:.045,r:.0545},mk_heavy:{c:1,cx:0,cz:.047,r:.051},mk_snp:{c:1,make:1,cx:.1265,cz:-.07,r:.026,y0:.096,y1:.118,t:.008}};/* the sniper's drum hopper has no lid of its own in the model: a feed port with a flip cap is built on top of the drum (make:1) */
 /* the player's own reload (fpReload): directions as [right, up, back] of the view, or [right, up, forward] of the marker */
 const FPH={sh:[-.19,-.35,-.1],bend:1.03,pole:[-.6,-.75,.1],wi:.09,wo:.09,
  lf:[.12,.12,.95],ln:[1,-.15,-.1],tip:[.074,.082,.038],rim:[.6,.75],side:{mk_std:.022,mk_shot:.022,mk_rapid:.01,mk_tact:.01,mk_heavy:.018,mk_snp:.012,mk_train:.004},/* side: how much further out for a wide hopper (measured, test/trlsm.js) */
@@ -356,7 +383,7 @@ function makeCapLid(inner,L,fp){
  /* hinge block at the front of the collar */
  const blk=new THREE.Mesh(new THREE.BoxGeometry(r*.9,.006,.007),cm);blk.position.copy(P(L.cx,L.y1+.002,L.cz-r*1.12));
  const pv=new THREE.Group();pv.userData.isLidPivot=true;pv.userData.ax=new THREE.Vector3(1,0,0);pv.position.copy(P(L.cx,L.y1+.002,L.cz-r*1.12));
- const cap=new THREE.Mesh(new THREE.CylinderGeometry(r*1.16,r*1.16,L.t,28),cm);cap.position.set(0,L.t/2-.002,r*1.12);
+ const t=L.t,cap=new THREE.Mesh(new THREE.LatheGeometry([[0,.0042],[.36,.0042],[.39,.0012],[.5,.0012],[.53,.0042],[.86,.0042],[.9,.0002],[1.08,0],[1.16,.0016],[1.17,t-.002],[1.09,t],[.72,t],[.68,t+.0012],[.0,t+.0012]].map(([x,y])=>new THREE.Vector2(Math.max(1e-5,x*r),y)),fp?36:18),cm);cap.position.set(0,-.002,r*1.12);/* a lip round the edge and a ring inside, so it does not look like a plain disc when it stands open */
  const tab=new THREE.Mesh(new THREE.BoxGeometry(r*.7,L.t*.7,.008),cm);tab.position.set(0,L.t*.35-.002,r*2.28+.003);/* finger tab at the back */
  pv.add(cap,tab);
  for(const m of [collar,hole,blk,cap,tab]){m.castShadow=!fp;m.receiveShadow=true;m.userData.isLid=true;}
@@ -1101,7 +1128,7 @@ class Soldier{
      const qc=Cq.clone().multiply(ql),F2=new THREE.Vector3(0,0,1).applyQuaternion(qc),U2=new THREE.Vector3(0,1,0).applyQuaternion(qc);
      const mm=new THREE.Matrix4();mm.lookAt(new THREE.Vector3(),F2,U2);const qg=new THREE.Quaternion().setFromRotationMatrix(mm);
      const sp=B.RightArm.getWorldPosition(new THREE.Vector3()).addScaledVector(C.F,TUNE.cF*k).addScaledVector(C.U,(-TUNE.cD+.05*rw+swV)*k).addScaledVector(C.R,(TUNE.cR+swL)*k);
-     const TE2=rearEnd(gun),pc=sp.sub(new THREE.Vector3(TE2[0]*st.gunS,TE2[1]*st.gunS,TE2[2]*st.gunS).applyQuaternion(qg));
+     const TE2=CARRY_END[gun.userData.model]||rearEnd(gun),pc=sp.sub(new THREE.Vector3(TE2[0]*st.gunS,TE2[1]*st.gunS,TE2[2]*st.gunS).applyQuaternion(qg));
      gun.position.lerp(pc,wc);gun.quaternion.slerp(qg,wc);
      F=new THREE.Vector3(0,0,-1).applyQuaternion(gun.quaternion);U=new THREE.Vector3(0,1,0).applyQuaternion(gun.quaternion);Rr=new THREE.Vector3(1,0,0).applyQuaternion(gun.quaternion);
     }}
@@ -1149,14 +1176,21 @@ class Soldier{
    }
    _gi.copy(gun.matrixWorld).invert();
    /* hands: palm onto the grip (distance from the grip's real thickness), fingers forward around it */
-   const reach=(arm,fore,hand,grip,side,sd,fd,poleW,apply=true)=>{
+   const HC=cellsOf(gun),gu5=st.gripL&&st.gripL[5]?st.gripL:null,/* [5]: held from below, the palm up (a pump, a hand guard); [6] = half its height */
+   reach=(arm,fore,hand,grip,side,sd,fd,poleW,apply=true)=>{const un=sd==='Left'&&gu5;
     g.set(grip[0],grip[1],grip[2]);gun.localToWorld(g);
     const hf=this.hf[sd];
-    const f1=fd.clone().normalize(),p1=Rr.clone().multiplyScalar(-side);
+    const f1=fd.clone().normalize(),p1=un?U.clone().addScaledVector(Rr,.35):Rr.clone().multiplyScalar(-side);
+    const RO=sd==='Right'?RHM[gun.userData.model]||RH0:null;
+    const LO=sd==='Left'&&!un&&!window.__noLH?LHM[gun.userData.model]:null;
+    if(LO){const ct=Math.cos(LH.tilt);f1.copy(F).multiplyScalar(Math.cos(LH.turn)*ct).addScaledVector(Rr,-Math.sin(LH.turn)*ct).addScaledVector(U,-Math.sin(LH.tilt)).normalize();p1.copy(Rr);}
+    if(RO){const ct=Math.cos(RH.tilt);f1.copy(F).multiplyScalar(Math.cos(RH.turn)*ct).addScaledVector(Rr,Math.sin(RH.turn)*ct).addScaledVector(U,-Math.sin(RH.tilt)).normalize();p1.copy(Rr).negate().addScaledVector(U,RH.roll);}
     p1.addScaledVector(f1,-p1.dot(f1)).normalize();
-    const half=gripHalf(grip)*st.gunS;
-    const tpad=(this.tpad&&this.tpad[sd])||0;/* extra gap so the thumb root (part of the palm) stays outside the grip */
-    g.addScaledVector(f1,-.5*hf.len*S).addScaledVector(p1,-(half+.012*k+tpad)-(st.wr-.07));
+    const half=(un?un[6]:gripHalf(grip,HC))*st.gunS;
+    const tpad=un?0:(this.tpad&&this.tpad[sd])||0;/* extra gap so the thumb root (part of the palm) stays outside the grip */
+    if(RO)gun.localToWorld(g.set(RH.w[0],RH.w[1],RH.w[2]+RO[0]));
+    else if(LO)gun.localToWorld(g.set(-LO[3]-LH.x,LO[2]+LH.y,LO[0]+LH.z));
+    else g.addScaledVector(f1,-.5*hf.len*S).addScaledVector(p1,-(half+.012*k+tpad)-(st.wr-.07));
     if(poleW)pole.copy(poleW);else pole.copy(U).multiplyScalar(-(side>0?TUNE.rPoleDown:TUNE.lDown)).addScaledVector(Rr,(side>0?TUNE.rPoleOut:TUNE.lPole)*side).normalize();
     basisQuat(hf.f,hf.p,_qa);basisQuat(f1,p1,_qb);_qa.invert();_qb.multiply(_qa).multiply(hf.q);
     const res={g:g.clone(),pole:pole.clone(),q:_qb.clone()};
@@ -1293,25 +1327,44 @@ class Soldier{
    }
    /* fingers close one joint at a time and stop when they touch the grip; right index stays straight off the trigger unless aiming */
    if(GCELL&&st.fing!==false){/* the grip is solved every 6th frame and reused in between (the hand does not move on the grip), unless reloading / one hand off */
-    const fkey=(gun.userData.model||'')+'|'+(a>.5?1:0),canC=rlw<.01&&ro<.01&&!this.podGrip;this.fcN=(this.fcN||0)+1;
+    const HC=cellsOf(gun),fkey=(gun.userData.model||'')+'|'+(a>.5?1:0)+'|'+HC.m.size,canC=rlw<.01&&ro<.01&&!this.podGrip;this.fcN=(this.fcN||0)+1;
     if(!window.__noFC&&canC&&this.fc&&this.fc.key===fkey&&this.fcN%6){for(const c of this.fc.q)c[0].quaternion.copy(c[1]);}else{const sc=gun.scale.x,e=_gi.elements,rr=.009*k/sc,tp=new THREE.Vector3();
     const PG=this.podGrip,_pv=new THREE.Vector3(),fr=.009*k;
     const inPod=p=>{_pv.copy(p).sub(PG.c);const h=_pv.dot(PG.ax);if(Math.abs(h)>PG.hl)return false;_pv.addScaledVector(PG.ax,-h);return _pv.length()<PG.r+fr;};
-    const inG=p=>(PG&&inPod(p))||inGun(e[0]*p.x+e[4]*p.y+e[8]*p.z+e[12],e[1]*p.x+e[5]*p.y+e[9]*p.z+e[13],e[2]*p.x+e[6]*p.y+e[10]*p.z+e[14],rr);
+    let noGd=0;/* the lower fingers of the right hand close under the trigger guard: it does not stop them */
+    const inG=p=>{const lz=e[2]*p.x+e[6]*p.y+e[10]*p.z+e[14],ly=e[1]*p.x+e[5]*p.y+e[9]*p.z+e[13];return (PG&&inPod(p))||inGun(e[0]*p.x+e[4]*p.y+e[8]*p.z+e[12],ly,lz,rr,HC,noGd);};
     const pa=new THREE.Vector3(),pb=new THREE.Vector3(),pm=new THREE.Vector3();
     /* contact points from this joint to the fingertip: the middle of every segment and every joint after it, tip included */
     const touchN=chain=>{let n=0;for(let i=0;i+1<chain.length;i++){chain[i].getWorldPosition(pa);chain[i+1].getWorldPosition(pb);pm.copy(pa).add(pb).multiplyScalar(.5);if(inG(pm))n++;if(inG(pb))n++;}return n;};
     const MAXA=[1.5,1.7,1.3];
+    /* one bone of a finger turned so that it points at a place on the marker (in the marker's frame) */
+    const RO=RHM[gun.userData.model]||RH0,aimF=(sd,n,j,x,y,z)=>{const b=B2(sd,n,j),c=b&&b.children.find(q=>q.position);if(!c)return;b.getWorldPosition(pa);c.getWorldPosition(pb).sub(pa).normalize();gun.localToWorld(pm.set(x,y,z)).sub(pa).normalize();_qd.setFromUnitVectors(pb,pm);b.getWorldQuaternion(_qb);setWorldQuat(b,_qd.multiply(_qb));},
+     B2=(sd,n,j)=>{const q=NAME2K[sd+'Hand'+n+j];return q===undefined?null:this.bones[q];},
+     /* a finger laid round the grip: every joint goes to the last place on the path that its bone still reaches */
+     /* the same round a pump held from below: up its right side and over its top edge (the path lies across the marker) */
+     GU=st.gripL&&st.gripL[5]?st.gripL:null,UW=.0325,wrapU=n=>{const c=GU[1],h=GU[6],X=UW+.0095,P=[[X+.004,c-h-.02],[X,c-h+.006],[X,c+h-.004],[X-.003,c+h+.004],[X-.011,c+h+.0085],[-.01,c+h+.0085]];let from=0;for(let j=1;j<4;j++){const b=B2('Left',n,j),k0=b&&b.children.find(q=>q.position);if(!k0)return;const o=b.getWorldPosition(new THREE.Vector3()).applyMatrix4(_gi),e=k0.getWorldPosition(tp).applyMatrix4(_gi).distanceTo(o),z=o.z-.004;
+       let bx=null,by=0,bi=from;for(let i=Math.floor(from);i+1<P.length;i++)for(let q=i===Math.floor(from)?from-i:0;q<1;q+=.05){const x=P[i][0]+(P[i+1][0]-P[i][0])*q,y=P[i][1]+(P[i+1][1]-P[i][1])*q;if(Math.hypot(x-o.x,y-o.y,z-o.z)<=e){bx=x;by=y;bi=i+q;}}
+       if(bx===null){const q=P[Math.min(P.length-1,Math.floor(from)+1)];bx=q[0];by=q[1];}aimF('Left',n,j,bx,by,z);from=bi;}},
+     LO=!GU&&!window.__noLH?LHM[gun.userData.model]:null,wrapF=(n,y,sd='Right')=>{const P=sd==='Left'?gripPath(HC,y,(LO[0]+LO[1])/2,.0098,true):gripPath(HC,y,.09+RO[0],.0098);let from=0;for(let j=1;j<4;j++){const b=B2(sd,n,j),c=b&&b.children.find(q=>q.position);if(!c)return;const o=b.getWorldPosition(new THREE.Vector3()).applyMatrix4(_gi),e=c.getWorldPosition(tp).applyMatrix4(_gi).distanceTo(o);
+       let bx=null,bz=0,bi=from;for(let i=Math.floor(from);i+1<P.length;i++)for(let q=i===Math.floor(from)?from-i:0;q<1;q+=.1){const x=P[i][0]+(P[i+1][0]-P[i][0])*q,z=P[i][1]+(P[i+1][1]-P[i][1])*q;if(Math.hypot(x-o.x,y-o.y,z-o.z)<=e){bx=x;bz=z;bi=i+q;}}
+       if(bx===null){const q=P[Math.min(P.length-1,Math.floor(from)+1)];bx=q[0];bz=q[1];}aimF(sd,n,j,bx,y,bz);from=bi;}};
     for(const f of this.fingers){
      if(f.sd==='Left'&&ro>.5)continue;
      if(f.sd==='Left'&&this.leftOpen&&rlw>.3){_qd.setFromAxisAngle(f.ax,[.2,.25,.15][f.j]);f.b.quaternion.multiply(_qd);continue;}
-     if(f.sd==='Right'&&f.idx&&a<.5){if(f.j<3){_qd.setFromAxisAngle(f.ax,[.15,.1,.05][f.j]);f.b.quaternion.multiply(_qd);}continue;}
+     noGd=f.sd==='Right'?503+Math.round(RO[0]/HC.cs):0;
+     if(f.sd==='Right'&&f.idx){/* the index: on the trigger, or straight along the guard */
+      if(a<.5){f.b.getWorldPosition(tp).applyMatrix4(_gi);const D=[[0,.2,-1],[-.12,.16,-1],[-.25,.1,-1]][f.j];aimF('Right','Index',f.j+1,tp.x+D[0],tp.y+D[1],tp.z+D[2]);}
+      else{const T=[[RO[3]+.012,-.110,.031+RO[0]],[.021,-.107,.005+RO[1]],[-.008,-.106,-.012+RO[1]]][f.j];aimF('Right','Index',f.j+1,T[0],T[1],T[2]);}
+      continue;}
+     if(f.sd==='Left'&&LO&&!PG&&rlw<.3){if(!f.j){const n=f.b.name.replace(/^.*Hand/,'').slice(0,-1);wrapF(n,LO[2]+({Index:.024,Middle:0,Ring:-.021,Pinky:-.040}[n]||0),'Left');}continue;}
+     if(f.sd==='Left'&&GU&&!PG&&rlw<.3){if(!f.j)wrapU(f.b.name.replace(/^.*Hand/,'').slice(0,-1));continue;}
+     if(f.sd==='Right'){if(!f.j){const n=f.b.name.replace(/^.*Hand/,'').slice(0,-1);wrapF(n,{Middle:-.151,Ring:-.172,Pinky:-.192}[n]||-.17);}continue;}
      const chain=[f.b];{let b=f.b;while(b.children&&b.children.length){b=b.children.find(c=>c.position)||null;if(!b)break;chain.push(b);}}
      if(chain.length<2)continue;
      /* bend in small steps; stop at the step before any point (segment middle, joint or tip) newly touches the grip */
      let n0=touchN(chain);
      /* already touching before bending (hand a little off the grip): straighten the joint slightly until clear */
-     if(n0>0){let back=0;while(back<.4&&n0>0){_qd.setFromAxisAngle(f.ax,-.08);f.b.quaternion.multiply(_qd);f.b.updateMatrixWorld(true);back+=.08;n0=touchN(chain);}
+     if(n0>0){let back=0;while(back<(f.sd==='Right'?.9:.4)&&n0>0){_qd.setFromAxisAngle(f.ax,-.08);f.b.quaternion.multiply(_qd);f.b.updateMatrixWorld(true);back+=.08;n0=touchN(chain);}
       if(n0>0){_qd.setFromAxisAngle(f.ax,back);f.b.quaternion.multiply(_qd);f.b.updateMatrixWorld(true);n0=touchN(chain);}}
      let ang=0,prev=n0,done=false;const st0=.08;
      while(ang<MAXA[f.j]){_qd.setFromAxisAngle(f.ax,st0);f.b.quaternion.multiply(_qd);f.b.updateMatrixWorld(true);ang+=st0;
@@ -1319,15 +1372,19 @@ class Soldier{
      /* it started inside and never came clear: fall back to a plain grip bend */
      if(!done&&n0>0&&prev>=n0){_qd.setFromAxisAngle(f.ax,[.95,1.15,.8][f.j]-ang);f.b.quaternion.multiply(_qd);f.b.updateMatrixWorld(true);}
     }
+    noGd=0;
     /* thumb root (fixed to the palm) inside the grip? widen that hand's palm gap a little next frame */
     this.tpad=this.tpad||{Left:0,Right:0};
-    for(const sd of ['Left','Right']){const kt=NAME2K[sd+'HandThumb1'];if(kt===undefined)continue;const tp1=this.bones[kt].getWorldPosition(new THREE.Vector3());
-     const l=tp1.applyMatrix4(_gi),hw=gripHalf(sd==='Left'?GRIP_L:GRIP_R),need=(hw+.009*k/sc)-Math.abs(l.x);
+    for(const sd of ['Left']){const kt=NAME2K[sd+'HandThumb1'];if(kt===undefined)continue;const tp1=this.bones[kt].getWorldPosition(new THREE.Vector3());
+     const l=tp1.applyMatrix4(_gi),hw=gripHalf(sd==='Left'?GRIP_L:GRIP_R,HC),need=(hw+.009*k/sc)-Math.abs(l.x);
      this.tpad[sd]=Math.min(.02*k,Math.max(0,this.tpad[sd]+need*sc*.5));}
     /* thumbs: first swing back out of the grip, then wrap round the far (left) side of the grip, stopping at contact */
     for(const f of this.thumbs){
      if(f.sd==='Left'&&ro>.5)continue;
      if(f.sd==='Left'&&this.leftOpen&&rlw>.3)continue;
+     if(f.sd==='Left'&&LO&&!PG&&rlw<.3){const T=[[-.005,LO[2]+.035,LO[1]+.015],[LO[3]+.006,LO[2]+.036,LO[1]+.006],[LO[3]+.011,LO[2]+.034,LO[1]-.02]][f.j];aimF('Left','Thumb',f.j+1,T[0],T[1],T[2]);continue;}/* round the back of the front grip */
+     if(f.sd==='Left'&&GU&&!PG&&rlw<.3){const T=[[-UW-.012,GU[1]-.004,GU[2]-.030],[-UW-.011,GU[1]+.010,GU[2]-.060],[-UW-.010,GU[1]+.013,GU[2]-.095]][f.j];aimF('Left','Thumb',f.j+1,T[0],T[1],T[2]);continue;}/* the thumb along the other side of the pump */
+     if(f.sd==='Right'){const T=[[-.004,-.086,RO[2]+.016],[-RO[3]-.012,-.080,RO[2]-.008],[-RO[3]-.010,-.083,RO[2]-.036]][f.j];aimF('Right','Thumb',f.j+1,T[0],T[1],T[2]);continue;}/* round the back of the grip, along its left side */
      const chain=[f.b];{let b=f.b;while(b.children&&b.children.length){b=b.children.find(c=>c.position)||null;if(!b)break;chain.push(b);}}
      if(chain.length<2)continue;
      let n0=touchN(chain),back=0;
@@ -1490,7 +1547,7 @@ class Soldier{
  fpEnd(){if(this.lap0){this.B.LeftArm.position.copy(this.lap0);this.B.LeftForeArm.position.copy(this.lfp0);}}
 }
 
-return {Soldier,CLIPS,TUNE,capLid:(inner,model)=>{const L=LID[model];if(L&&L.make)makeCapLid(inner,L,false);}};
+return {Soldier,CLIPS,TUNE,slices:cellsOf,capLid:(inner,model)=>{const L=LID[model];if(L&&L.make)makeCapLid(inner,L,false);}};
 }
 
 /* ---------- textures: the soldier's own maps, trim recoloured per team (red #ff3b57 / blue #2fa8ff) ---------- */
@@ -1543,6 +1600,7 @@ function gunInner(detail,model){
  let inner;
  if(detail==='hi'||detail==='show')inner=A[model].scene.children[0].clone(true);
  else{const [near,far]=lightOf(model)||lightOf('mk_std'),f=far.clone(true),d=far.clone(true);inner=new THREE.LOD();inner.addLevel(near.clone(true),0);inner.addLevel(f,12);for(const q of [f,d])q.traverse(o=>{if(o.isMesh){o.userData.isLid=true;o.userData.far=1;}});inner.add(shadowOnly(d));}/* the far one keeps its hopper shut */
+ inner.userData.of=detail==='hi'||detail==='show'||lightOf(model)?model:'mk_std';/* what it really is: the standard marker stands in until a light model has come */
  inner.traverse(o=>{if(o.isMesh&&!o.customDepthMaterial){o.castShadow=detail==='show';o.receiveShadow=true;}});
  try{soldierLib().capLid(inner,model);}catch(e){}/* a built feed port is part of the marker from the start */
  return inner;
@@ -1553,7 +1611,7 @@ function gunForSoldier(detail,model='mk_std'){
  w.userData.inner=inner;w.userData.model=model;
  return w;
 }
-function swapGun(w,detail,model){const old=w.userData.inner,inner=gunInner(detail,model);old.parent.add(inner);old.parent.remove(old);old.traverse(o=>{if(o.userData.cast)dropCaster(o);});w.userData.inner=inner;w.userData.model=model;return inner;}
+function swapGun(w,detail,model){const old=w.userData.inner,inner=gunInner(detail,model);old.parent.add(inner);old.parent.remove(old);old.traverse(o=>{if(o.userData.cast)dropCaster(o);});w.userData.inner=inner;w.userData.model=model;try{soldierLib().slices(w);}catch(e){}/* its shape for the hands, now and not in the middle of play */return inner;}
 /* a finish and a charm on a marker. The first-person one has its own materials; the others share one dressed copy per finish */
 const _skinMats=new Map();
 /* far away a finish is just its average colour */

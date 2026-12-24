@@ -43,7 +43,7 @@ function parts(sg){
  /* spare paint in a rack on the left side */
  {m('black',bar(.012,.03,.1,.003,n),at(-.0415,-.066,-.075));const c=['pink','lime','blue','pink'];for(let i=0;i<4;i++){m(c[i],new THREE.CapsuleGeometry(.0088,.03,n>10?5:2,Math.max(6,n>>1)),at(-.0535,-.058,-.111+i*.0245));m('steel',new THREE.CylinderGeometry(.0094,.0094,.007,Math.max(6,n>>1)),at(-.0535,-.066,-.111+i*.0245));}}
  /* oak pump under the barrels: slides back after every shot */
- {const p=(k,g,x)=>P.push([k,g,x]);p('wood',grain(bar(.063,.05,.15,.016,n),6),at(0,Y-.05,-.315));if(n>10)for(let i=0;i<6;i++)p('black',bar(.0652,.0515,.0032,.0165,4),at(0,Y-.05,-.365+i*.02));for(const x of [-.027,.027])p('steel',new THREE.CylinderGeometry(.0045,.0045,.2,Math.max(5,n>>1)),at(x,Y-.018,-.31,-lay));}
+ {const p=(k,g,x)=>P.push([k,g,x]);p('wood',grain(bar(.063,.05,.15,.016,n),6),at(0,Y-.05,-.297));if(n>10)for(let i=0;i<6;i++)p('black',bar(.0652,.0515,.0032,.0165,4),at(0,Y-.05,-.347+i*.02));for(const x of [-.027,.027])p('steel',new THREE.CylinderGeometry(.0045,.0045,.2,Math.max(5,n>>1)),at(x,Y-.018,-.31,-lay));}
  return [L,P];}
 function build(list,M=mats(),skinned=k=>k==='steel'){const by={},g=new THREE.Group();for(const [k,g0,x] of list){const q=g0.index?g0.toNonIndexed():g0;if(x)q.applyMatrix4(x);(by[k]=by[k]||[]).push(q);}
  for(const k in by){const pos=[],nor=[],uv=[];for(const q of by[k]){pos.push(...q.attributes.position.array);nor.push(...q.attributes.normal.array);uv.push(...q.attributes.uv.array);}const o=new THREE.BufferGeometry();o.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));o.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));o.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
