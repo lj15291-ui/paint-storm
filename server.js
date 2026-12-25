@@ -7,7 +7,7 @@ const PORT=+process.env.PORT||8080,MAX=10,ROOT=__dirname;
 const rooms=new Map();   // code -> {code, peers: Map(id -> sock)}
 const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
  '.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.mp4':'video/mp4','.webm':'video/webm','.mp3':'audio/mpeg','.wav':'audio/wav',
- '.svg':'image/svg+xml','.ico':'image/x-icon','.glb':'model/gltf-binary','.bin':'application/octet-stream','.txt':'text/plain; charset=utf-8'};
+ '.svg':'image/svg+xml','.ico':'image/x-icon','.glb':'model/gltf-binary','.bin':'application/octet-stream','.txt':'text/plain; charset=utf-8','.xml':'application/xml; charset=utf-8'};
 const PRIVATE=/^(server\.js|package(-lock)?\.json|node_modules|\.git|data)/;
 
 /* one odd request or message must never take the whole site down for everybody */

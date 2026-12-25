@@ -33,6 +33,6 @@ export async function setLang(en){
  if(en){if(!D){const m=await import('./en.js');D=m.D;P=m.P;}LANG.en=true;walk(document.body);watch.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:ATT});}
  else{LANG.en=false;watch.disconnect();const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);for(let n;n=w.nextNode();){const o=was.get(n);if(o&&n.data===o[1])n.data=o[0];}
   for(const e of document.querySelectorAll('[title],[placeholder],[aria-label]')){const o=wasA.get(e);if(o)for(const a in o)if(e.getAttribute(a)===o[a][1])e.setAttribute(a,o[a][0]);}}
- R.lang=en?'en':'zh-Hant';R.classList.toggle('en',en);R.classList.remove('en0');document.title=en?'Paint Storm':'漆彈風暴';}
+ R.lang=en?'en':'zh-Hant';R.classList.toggle('en',en);R.classList.remove('en0');document.title=en?'Paint Storm 漆彈風暴 | Free 3D paintball browser game':'漆彈風暴 Paint Storm｜免費 3D 漆彈對戰網頁遊戲';}
 /* the stored choice counts from the very first screen on */
 {let en=false;try{en=JSON.parse(localStorage.getItem('ps2_set')||'{}').lang===1;}catch(e){}if(en)try{await setLang(true);}catch(e){document.documentElement.classList.remove('en0');console.warn('English',e);}}
