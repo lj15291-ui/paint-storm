@@ -55,7 +55,7 @@ function okSnap(s){if(!Array.isArray(s.f)||s.f.length>60)return null;
 
 /* ---------- connection ---------- */
 /* the game page and the room server share one address (the Render site); a preview page cannot reach it */
-const onServer=()=>!!location.host&&!/claude|anthropic|usercontent|localhost:87/i.test(location.host);
+const onServer=()=>!!location.host&&!/claude|anthropic|usercontent|github\.io|localhost:87/i.test(location.host);
 const wsURL=()=>(location.protocol==='https:'?'wss://':'ws://')+location.host;
 function send(d,to){if(NET.ws&&NET.ws.readyState===1)NET.ws.send(JSON.stringify({t:'msg',to:to===undefined?'all':to,d}));}
 function open(url){

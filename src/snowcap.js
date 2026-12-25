@@ -3,7 +3,7 @@
    slanted sides. It gets thinner toward both ends and rests on the corners, so it never floats beside the shape. Drawn once for each size. */
 const SRC='assets/ui/x_snow.webp',SW=1034,SH=165,LINE=50/SH;/* LINE: where in the strip the edge of the thing lies */
 let img=null;const waiting=[];
-function strip(f){if(img&&img.complete&&img.naturalWidth)return f();waiting.push(f);if(img)return;img=new Image();img.onload=()=>{for(const g of waiting.splice(0))g();};img.src=SRC;}
+function strip(f){if(img&&img.complete&&img.naturalWidth)return f();waiting.push(f);if(img)return;img=new Image();img.crossOrigin='anonymous';img.onload=()=>{for(const g of waiting.splice(0))g();};img.src=SRC;}
 /* the upper edge seen from above: how far below the top it is at each place. w,h size, r corner, k slant (sideways per px down, 0 = upright) */
 function edge(w,h,r,k,step){const P=[],X=(x,y)=>x+(h/2-y)*k,put=(x,y)=>P.push([X(x,y),y]);
  r=Math.min(r,w/2,h/2);for(let i=0;i<=24;i++){const a=Math.PI/2*(1-i/24)*.96;put(r-r*Math.sin(a),r-r*Math.cos(a));}for(let i=0;i<=24;i++){const a=Math.PI/2*i/24*.96;put(w-r+r*Math.sin(a),r-r*Math.cos(a));}

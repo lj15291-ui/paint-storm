@@ -2,7 +2,7 @@
    - serves the game (index.html, style.css, src/, assets/) from the same folder, so the page and the rooms share one address
    - WebSocket relay with rooms: one host (id 0) + up to 9 friends. The host's browser runs the match; this server only passes messages.
    Run:  node server.js        (PORT env var is honoured, default 8080) */
-const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
+const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),zlib=require('zlib');
 const PORT=+process.env.PORT||8080,MAX=10,ROOT=__dirname;
 const rooms=new Map();   // code -> {code, peers: Map(id -> sock)}
 const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
@@ -20,6 +20,16 @@ setInterval(()=>{const now=Date.now();for(const [k,b] of PURSE)if(now-b.t>6e5)PU
 /* cf-connecting-ip is written by the network in front of the site; the first part of x-forwarded-for can be made up by the visitor */
 const ipOf=req=>(String(req.headers['cf-connecting-ip']||'')||String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',')[0]).trim().slice(0,64);
 
+/* the heavy files (models, pictures, films: 50 MB and more a visit) come from the copy of this repository on GitHub Pages, which is free, so that
+   the small traffic allowance of this server is only spent on the page, the code and the rooms. ASSET_HOST = another address, or 0 = off.
+   Only while that copy answers: otherwise this server hands them out itself */
+const CDN=process.env.ASSET_HOST==='0'?'':(process.env.ASSET_HOST||'https://lj15291-ui.github.io/paint-storm/');let cdnUp=false;
+async function lookCDN(){if(!CDN)return;try{const r=await fetch(CDN+'assets/forest.json',{method:'HEAD',redirect:'follow',signal:AbortSignal.timeout(8000)});const ok=r.ok&&r.headers.get('access-control-allow-origin')==='*';if(ok!==cdnUp)console.log('assets from',ok?CDN:'here');cdnUp=ok;}catch(e){cdnUp=false;}}
+const firstLook=lookCDN();setInterval(lookCDN,3e5).unref();
+/* text travels packed (about a quarter of the size) and is only sent again when it has changed */
+const ZIP=new Map(),PACK=/^\.(html|js|mjs|css|json|svg|txt|xml)$/;
+function packed(f,st,cb){const k=f+st.mtimeMs+st.size,h=ZIP.get(k);if(h)return cb(null,h);fs.readFile(f,(e,b)=>{if(e)return cb(e);zlib.gzip(b,{level:9},(e2,z)=>{if(e2)return cb(e2);if(z.length<2e6)ZIP.set(k,z);cb(null,z);});});}
+
 const server=http.createServer((req,res)=>{
  res.on('error',()=>{});req.on('error',()=>{});res.setHeader('x-content-type-options','nosniff');
  let u;try{u=decodeURIComponent(new URL(req.url,'http://x').pathname);}catch(e){res.writeHead(400);return res.end();}
@@ -30,6 +40,11 @@ const server=http.createServer((req,res)=>{
  const rel=path.normalize(u).replace(/^([/\\])+/,'');
  const f=path.join(ROOT,rel);
  if(!f.startsWith(ROOT+path.sep)||PRIVATE.test(rel)){res.writeHead(404);return res.end('not found');}
+ if(/^assets[/\\]/.test(rel)&&CDN&&!cdnUp&&!lookCDN.once){lookCDN.once=1;return firstLook.then(()=>file(req,res,rel,f));}/* the very first visitors wait for the first look */
+ file(req,res,rel,f);
+});
+function file(req,res,rel,f){
+ if(cdnUp&&/^assets[/\\]/.test(rel)&&(req.method==='GET'||req.method==='HEAD')){res.writeHead(302,{location:CDN+rel.split(path.sep).map(encodeURIComponent).join('/'),'access-control-allow-origin':'*','cache-control':'public, max-age=86400','content-length':0});return res.end();}
  fs.stat(f,(e,st)=>{
   if(e||!st.isFile()){res.writeHead(404);return res.end('not found');}
   const ext=path.extname(f).toLowerCase(),html=ext==='.html';
@@ -38,11 +53,13 @@ const server=http.createServer((req,res)=>{
   const m=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range||'');
   if(m&&(m[1]||m[2])&&/^\.(mp4|webm|mp3|wav)$/.test(ext)){let a=m[1]?+m[1]:Math.max(0,st.size-+m[2]),b=m[1]&&m[2]?Math.min(+m[2],st.size-1):st.size-1;if(a>b||a>=st.size){res.writeHead(416,{'content-range':'bytes */'+st.size});return res.end();}
    res.writeHead(206,{'content-type':TYPES[ext],'content-length':b-a+1,'content-range':`bytes ${a}-${b}/${st.size}`,'accept-ranges':'bytes','cache-control':'public, max-age=3600'});if(req.method==='HEAD')return res.end();return pour(fs.createReadStream(f,{start:a,end:b}),res);}
-  res.writeHead(200,{'content-type':TYPES[ext]||'application/octet-stream','content-length':st.size,'cache-control':html?'no-cache':(rel.startsWith('assets')?'public, max-age=3600':'public, max-age=300')});
-  if(req.method==='HEAD')return res.end();
-  pour(fs.createReadStream(f),res);
+  const tag='W/"'+st.size.toString(36)+'-'+Math.round(st.mtimeMs).toString(36)+'"',H={'content-type':TYPES[ext]||'application/octet-stream',etag:tag,vary:'accept-encoding','cache-control':html?'no-cache':(rel.startsWith('assets')?'public, max-age=86400':'public, max-age=300')};
+  if(req.headers['if-none-match']===tag){res.writeHead(304,H);return res.end();}
+  const plain=()=>{res.writeHead(200,{...H,'content-length':st.size});if(req.method==='HEAD')return res.end();pour(fs.createReadStream(f),res);};
+  if(!PACK.test(ext)||!/\bgzip\b/.test(req.headers['accept-encoding']||''))return plain();
+  packed(f,st,(e,z)=>{if(e)return plain();res.writeHead(200,{...H,'content-encoding':'gzip','content-length':z.length});res.end(req.method==='HEAD'?undefined:z);});
  });
-});
+}
 function pour(st,res){st.on('error',()=>res.destroy());res.on('close',()=>st.destroy());st.pipe(res);}
 
 /* ---- leaderboards, Google sign-in and cloud saves ----
