@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import {titleName,worn} from './titles.js';
 import {G,HOOK,MODES,countdown,mvp,showPing,obeyPing,spawn,msg,feed,bodyOf,dab,newRound,stepPlayer,stepFlags,hud,bot,flashDmg,hitMarker,finish,css,playerKill,playerDied,teamKill,clutchCheck,roundStats,newStats,turned,saved} from './game.js';
-import {startDye,stepDye,changeSide} from './dye.js';
+import {startDye,stepDye,changeSide,dyeResult} from './dye.js';
 import {fire,updatePaint,resetPaint,setBallSize,setWind,WIND,TEAM_COL} from './paint.js';
 import {clearHud} from './hudx.js';
 import {freeze,stepSnow,thaw,clearSnow,SNOW_COL} from './snow.js';
@@ -49,9 +49,9 @@ function kit(d){d=d&&typeof d==='object'?d:{};let g=GUNS.find(q=>q.model===d.gun
 const spot=d=>({x:num(d.x,-HX,HX),y:num(d.y,0,3),z:num(d.z,-HZ,HZ),yaw:num(d.yaw,-1e6,1e6),pitch:num(d.pitch,-1.6,1.6),cr:num(d.cr,0,1),vx:num(d.vx,-12,12),vz:num(d.vz,-12,12),ad:d.ad?1:0,sl:d.sl?1:0,lh:d.lh?1:0,rl:num(d.rl,0,4),rf:num(d.rf,0,1)});
 /* everybody's state from the host */
 function okSnap(s){if(!Array.isArray(s.f)||s.f.length>60)return null;
- const f=s.f.map(a=>{a=arr(a);return [num(a[0],-HX,HX),num(a[1],0,4),num(a[2],-HZ,HZ),num(a[3],-1e6,1e6),num(a[4],-1.6,1.6),num(a[5],0,1),num(a[6],-12,12),num(a[7],-12,12),a[8]?1:0,a[9]?1:0,num(a[10],0,4),num(a[11],0,1),a[12]?1:0,num(a[13],-1,99,-1),a[14]?1:0,num(a[15],0,100,100),a[16]?1:0,num(a[17],0,999)|0];});
+ const f=s.f.map(a=>{a=arr(a);return [num(a[0],-HX,HX),num(a[1],0,4),num(a[2],-HZ,HZ),num(a[3],-1e6,1e6),num(a[4],-1.6,1.6),num(a[5],0,1),num(a[6],-12,12),num(a[7],-12,12),a[8]?1:0,a[9]?1:0,num(a[10],0,4),num(a[11],0,1),a[12]?1:0,num(a[13],-1,99,-1),a[14]?1:0,num(a[15],0,100,100),a[16]?1:0,num(a[17],0,999)|0,num(a[18],0,99999)];});
  const fl=Array.isArray(s.fl)?s.fl.slice(0,2).map(a=>{a=arr(a);return [num(a[0],0,2),idOf(a[1],f.length),num(a[2],-HX,HX),num(a[3],-HZ,HZ)];}):null,sc=arr(s.sc);
- return {f,fl,tm:num(s.tm,0,9999),sc:[num(sc[0],0,9999),num(sc[1],0,9999)],rd:num(s.rd,1,99,1),it:num(s.it,0,30),cd:s.cd==null?null:num(s.cd,0,9),fx:arr(s.fx).slice(0,120).filter(x=>Array.isArray(x)&&x.slice(0,7).every(Number.isFinite)),ev:arr(s.ev).slice(0,160).filter(e=>e&&typeof e==='object')};}
+ return {f,fl,cw:idOf(s.cw,f.length),tm:num(s.tm,0,9999),sc:[num(sc[0],0,9999),num(sc[1],0,9999)],rd:num(s.rd,1,99,1),it:num(s.it,0,30),cd:s.cd==null?null:num(s.cd,0,9),fx:arr(s.fx).slice(0,120).filter(x=>Array.isArray(x)&&x.slice(0,7).every(Number.isFinite)),ev:arr(s.ev).slice(0,160).filter(e=>e&&typeof e==='object')};}
 
 /* ---------- connection ---------- */
 /* the game page and the room server share one address (the Render site); a preview page cannot reach it */
@@ -144,7 +144,7 @@ function installHost(){
  HOOK.fire=(f,o,d,bal)=>{NET.fx.push([f.id,r3(o.x),r3(o.y),r3(o.z),r3(d.x),r3(d.y),r3(d.z),bal?bal.i:0]);};
  HOOK.hit=(f,a,P,ball,head,plate,safe)=>{const v=ball.v.clone().normalize();NET.ev.push({k:'h',v:f.id,a:a?a.id:-1,p:[r3(P.x),r3(P.y),r3(P.z)],d:[r3(v.x),r3(v.y),r3(v.z)],tm:ball.team,c:ball.col,h:head?1:0,pl:plate?1:0,hp:Math.round(f.hp),n:f.plates||0,z:safe?1:undefined});};
  HOOK.elim=(f,a,head)=>{NET.ev.push({k:'e',v:f.id,a:a?a.id:-1,h:head?1:0,x:r2(f.x),z:r2(f.z)});};
- HOOK.turn=(f,a,t)=>{NET.ev.push({k:'t',v:f.id,a:a?a.id:-1,tm:t});};
+ HOOK.turn=(f,a,t,q)=>{NET.ev.push({k:'t',v:f.id,a:a?a.id:-1,tm:t,q:q?1:undefined});};
  HOOK.feed=(html,col)=>{NET.ev.push({k:'f',html,col:col||null});};
  HOOK.round=n=>{NET.ev.push({k:'r',n});};
  HOOK.rend=w=>{NET.ev.push({k:'re',w});};
@@ -180,9 +180,9 @@ const gunId=bal=>bal&&GUNS[bal.i-1]?GUNS[bal.i-1].id:'std';
 function tick(dt){
  if(!host()||!NET.inMatch)return;
  NET.tickAt+=dt;if(NET.tickAt<.05)return;NET.tickAt=0;
- const f=G.fighters.map(f=>[r2(f.x),r2(f.y||0),r2(f.z),r3(f.yaw),r2(f.pitch),r2(f.cr||0),r2(f.vx||0),r2(f.vz||0),f.alive?1:0,f.aiming||f.ads>.5?1:0,r2(f.reload||0),r2(f.rlFrac||0),f.slide>0?1:0,f.frozen?r2(f.thaw||0):-1,f.lh?1:0,...(G.mode==='dye'?[r2(f.hp),f.team,f.st?f.st.c|0:0]:[])]);
+ const f=G.fighters.map(f=>[r2(f.x),r2(f.y||0),r2(f.z),r3(f.yaw),r2(f.pitch),r2(f.cr||0),r2(f.vx||0),r2(f.vz||0),f.alive?1:0,f.aiming||f.ads>.5?1:0,r2(f.reload||0),r2(f.rlFrac||0),f.slide>0?1:0,f.frozen?r2(f.thaw||0):-1,f.lh?1:0,...(G.mode==='dye'?[r2(f.hp),f.team,f.st?f.st.c|0:0,Math.round(f.pts||0)]:[])]);
  const fl=G.mode==='ctf'?G.flags.map(F=>[F.state==='home'?0:F.state==='carried'?1:2,F.carrier?F.carrier.id:-1,r2(F.pos.x),r2(F.pos.z)]):null;
- send({t:'s',f,fl,tm:r2(G.time),sc:G.score,rd:G.round,it:r2(G.inter),cd:r2(G.cd||0),fx:NET.fx,ev:NET.ev});
+ send({t:'s',f,fl,cw:G.mode==='dye'?G.crown:undefined,tm:r2(G.time),sc:G.score,rd:G.round,it:r2(G.inter),cd:r2(G.cd||0),fx:NET.fx,ev:NET.ev});
  NET.fx=[];NET.ev=[];
 }
 
@@ -241,7 +241,7 @@ function event(e){
   e.hp=num(e.hp,0,2000);e.n=num(e.n,0,9)|0;if(V===P){sfx.hurt();flashDmg(A,col,e.hp<=0?4:2);P.hp=e.hp;P.plates=e.n;if(e.pl)msg('護板擋下一發！剩 '+e.n+' 片','#ffd23f',1.4);}
   else if(V.s){V.hp=e.hp;paint();}
   if(A===P){hitMarker(e.pl?'p':e.hp<=0&&A.team!==V.team?'k':e.h?'h':'b');if(A.team!==V.team)G.stats.hits++;}}
- else if(e.k==='t'){if(V&&G.mode==='dye'&&V.team!==(e.tm?1:0))turned(V,A||null,e.tm?1:0);}
+ else if(e.k==='t'){if(V&&G.mode==='dye'&&V.team!==(e.tm?1:0)){if(e.q)changeSide(V,e.tm?1:0);else turned(V,A||null,e.tm?1:0);}}
  else if(e.k==='p'){const q=e.q;if(q&&typeof q==='object'&&q.team===P.team&&q.by!==P.id&&Number.isFinite(q.x)&&Number.isFinite(q.z))showPing({kind:q.kind==='foe'?'foe':'go',x:num(q.x,-HX,HX),z:num(q.z,-HZ,HZ),e:idOf(q.e,60),team:q.team,by:idOf(q.by,60),name:nm(q.name)});}
  else if(e.k==='e'){if(!V)return;V.alive=false;V.rt=0;V.hp=0;if(G.mode==='snow'){V.x=num(e.x,-HX,HX,V.x);V.z=num(e.z,-HZ,HZ,V.z);freeze(V);}if(V.st)V.st.d++;if(A&&A.st&&A.team!==V.team){A.st.k++;if(e.h)A.st.h++;}
   if(A===P){if(A.team===V.team)teamKill(V);else playerKill(V,e.h);}if(V===P)playerDied();clutchCheck();
@@ -249,9 +249,9 @@ function event(e){
  else if(e.k==='f')feed(plain(e.html),hue(e.col)||undefined,true);
  else if(e.k==='r'){G.round=num(e.n,1,99,1)|0;if(G.round>1)newRound();}
  else if(e.k==='re'){const w=e.w===0||e.w===1?e.w:-1;roundStats(w);const tn=w===0?'紅隊':'藍隊';msg(w<0?'這回合平手':tn+' 贏下第 '+G.round+' 回合',w<0?'#fff':w===0?'#ff6b7a':'#5cc0ff',2.6);}
- else if(e.k==='o'){const w=e.w===0||e.w===1?e.w:-1,win=w<0?0:(w===P.team?1:-1);
-  G.over={w,why:nm(e.why,40),win,mode:G.mode,score:G.score.slice(),stats:{...G.stats},mvp:mvp()};setTimeout(()=>win>0?sfx.win():win<0?sfx.lose():0,250);
-  msg(win>0?'勝利！':win<0?'落敗':'平手',win>0?'#ffd23f':win<0?'#ff6b7a':'#fff',2.2);NET.overT=2.2;}
+ else if(e.k==='o'){const w=e.w===0||e.w===1?e.w:-1,dr=G.mode==='dye'?dyeResult({}):null,win=dr?dr.win:w<0?0:(w===P.team?1:-1);
+  G.over={w,why:nm(e.why,40),win,mode:G.mode,...dr,score:G.score.slice(),stats:{...G.stats},mvp:dr?null:mvp()};setTimeout(()=>win>0?sfx.win():win<0?sfx.lose():0,250);
+  if(dr)msg(dr.rank===1?'你是冠軍！':'第 '+dr.rank+' 名',dr.rank===1?'#ffd23f':'#fff',2.2);else msg(win>0?'勝利！':win<0?'落敗':'平手',win>0?'#ffd23f':win<0?'#ff6b7a':'#fff',2.2);NET.overT=2.2;}
 }
 /* each frame on a friend's browser: my own player moves and shoots; everyone else glides to where the host says */
 function guestStep(dt){
@@ -268,7 +268,7 @@ function guestStep(dt){
   if(!f.alive)f.rt+=dt;}
   /* my own place only when the host moved me (round start, respawn) */
   const me=s.f[NET.me];if(me&&P.alive&&Math.hypot(me[0]-P.x,me[2]-P.z)>6&&G.inter>0){P.x=me[0];P.z=me[2];}}
- if(s&&G.mode==='dye'){G.fighters.forEach((f,i)=>{const a=s.f[i];if(!a)return;if(a[16]!==f.team)changeSide(f,a[16]);const h=f.hp;f.hp=a[15];if(f.st&&a[17]>f.st.c){if(f===P)for(let q=f.st.c;q<a[17];q++)saved();f.st.c=a[17];}if(f===P&&NET.me===i&&h-a[15]>1&&h<100)P.shake=Math.max(P.shake||0,.4);});stepDye(dt,false);}
+ if(s&&G.mode==='dye'){G.crown=s.cw;G.fighters.forEach((f,i)=>{const a=s.f[i];if(!a)return;f.pts=a[18];if(a[16]!==f.team)changeSide(f,a[16]);const h=f.hp;f.hp=a[15];if(f.st&&a[17]>f.st.c){if(f===P)for(let q=f.st.c;q<a[17];q++)saved();f.st.c=a[17];}if(f===P&&NET.me===i&&h-a[15]>1&&h<100)P.shake=Math.max(P.shake||0,.4);});stepDye(dt,false);}
  if(G.cd>0){G.cd=Math.max(0,G.cd-dt);countdown();}
  /* my own snowman: the host says when I am free */
  if(P.frozen&&s&&s.f[NET.me]){const a=s.f[NET.me];if(a[13]>=0)P.thaw=a[13];if(a[8]&&P.fz>.5)thaw(P,null);}

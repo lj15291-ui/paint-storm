@@ -266,18 +266,19 @@ Esc 暫停|Esc pause
 打到隊友，隊友不會受傷（房主決定）|Shots at teammates do not hurt them (set by the host)
 友方誤傷：關|Friendly fire is off
 染色大戰|Dye Battle
-5v5 · 被染就換隊|5v5 · Get dyed, switch sides
-沒有人會出局。漆噴到對手身上哪裡都算，噴在他旁邊也會濺到；整個人被染滿，就馬上變成你的隊友。對隊友噴，可以把他洗乾淨。人少的那隊漆彈更大、更快、更強。3 分鐘後人多的隊伍獲勝。|Nobody is ever out. Paint counts wherever it lands on an opponent, and balls that burst beside them splash too. Cover someone completely and they join your side at once. Shoot your teammates to wash them clean. The smaller side gets bigger, faster and stronger paintballs. After 3 minutes the bigger side wins.
-把對手染滿，他就變成你的隊友|Cover an opponent in your color and they join you
-所有人都變成紅隊了|Everybody is red now
-所有人都變成藍隊了|Everybody is blue now
-延長賽分出勝負|Decided in overtime
-時間到，紅隊人比較多|Time is up: more people on red
-時間到，藍隊人比較多|Time is up: more people on blue
-人數一樣！延長賽：下一個被染的決定勝負|All even! Overtime: the next one dyed decides it
-延長賽也沒有人被染，平手|Nobody was dyed in overtime either: a draw
+被染就換隊 · 搶第一名|Get dyed, switch sides · Be first
+大家都是為自己搶分數，3 分鐘後分數最高的人是冠軍。漆噴到對手身上哪裡都算，染滿了他就變成你的隊友，你拿 100 分，還搶走他一些分數。對隊友噴可以把他洗乾淨，也有 50 分。自己這隊人越多，分數加得越快。第一名有皇冠，染到他分數加倍。人少的那隊漆彈更強。|Everybody plays for points of their own, and whoever has the most after 3 minutes is the champion. Paint counts wherever it lands. Cover an opponent completely and they join your side: 100 points for you, plus some of theirs. Washing a teammate clean gives 50. The more people on your side, the faster your points grow. First place wears a crown and is worth double. The smaller side has stronger paintballs.
+搶第一名！染到人就有分數|Be first! Dye people for points
+全部同一隊！重新分隊|Everybody is on one side! New sides
+打紅色的人，繼續搶第一名|Shoot red and keep going for first place
+打藍色的人，繼續搶第一名|Shoot blue and keep going for first place
+你的分數最高|You have the most points
+你是冠軍！|You are the champion!
+冠軍！|Champion!
+冠軍|Champion
+把隊友洗乾淨了|Teammate washed clean
+你 拿到皇冠！染到他分數加倍|You have the crown! Dyeing you is worth double
 只剩你一個！你的漆彈變得超強|You are the last one! Your paintballs are super strong now
-洗乾淨隊友 +50|Teammate washed +50
 你是紅隊|You are red
 你是藍隊|You are blue
 打藍色的人|Shoot blue
@@ -812,7 +813,7 @@ export const P=[
 [/^找到 (\d+) 人$/,'$1 found'],[/^最近來過的 (\d+) 人$/,'the last $1 who were here'],[/^到 (\d+\/\d+ \d+:\d+)$/,'until $1'],[/^(\d+\/\d+ \d+:\d+) 更新$/,'updated $1'],[/^(\d+) 次$/,'$1 times'],[/^到 (\d+) 月 (\d+) 日 (\d+:\d+) 為止$/,'Until $1/$2, $3'],
 [/^載入中… (.+)$/,'Loading… $1'],
 [/^第 (\d+) 回合$/,'Round $1'],
-[/^個人 (\d+) 分$/,'$1 points of your own'],[/^個人 (\d+) 分 ·$/,'$1 points of your own ·'],[/^(\d+) 分$/,'$1 points'],[/^人少加強 ×(.+)$/,'Smaller side: ×$1'],[/^把 (.+) 洗乾淨 \+50$/,'~1 washed clean +50'],[/^人數 (\d+ : \d+)$/,'People $1'],[/^染到 (\d+) 人$/,'$1 dyed'],[/^洗回隊友 (\d+) 次$/,'$1 washes'],
+[/^個人 (\d+) 分$/,'$1 points of your own'],[/^個人 (\d+) 分 ·$/,'$1 points of your own ·'],[/^(\d+) 分$/,'$1 points'],[/^人少加強 ×(.+)$/,'Smaller side: ×$1'],[/^把 (.+) 洗乾淨了$/,'~1 washed clean'],[/^(.+) 拿到皇冠！染到他分數加倍$/,'~1 has the crown! Worth double'],[/^(.+) 的分數最高$/,'~1 has the most points'],[/^第 (\d+) 名$/,'Place $1'],[/^第 (\d+) – (\d+) 名$/,'Places $1 – $2'],[/^染到 (\d+) 人$/,'$1 dyed'],[/^洗回隊友 (\d+) 次$/,'$1 washes'],
 [/^第 (\d+) 回合 · 雪人$/,'Round $1 · Snowmen'],
 [/^第 (\d+) 回合 · 先贏 (\d+) 回合$/,'Round $1 · First to $2'],
 [/^第 (\d+) 回合 ·$/,'Round $1 ·'],

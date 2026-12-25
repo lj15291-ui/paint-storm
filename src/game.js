@@ -17,7 +17,7 @@ import {SKINS} from './cosmetics.js';
 import {matchTitle,killNotice} from './titles.js';
 import {sfx,listener,ambience} from './sound.js';
 import {initSnow,stepSnow,freeze,unfreezeQuiet,clearSnow,readySnow,rescue,SNOW_COL} from './snow.js';
-import {initDye,startDye,stopDye,stepDye,dyeing,dyeHit,changeSide,dyeOver,dyeTime,washing,sideOf,hunch,boost,points,mateAt} from './dye.js';
+import {initDye,startDye,stopDye,stepDye,dyeing,dyeHit,changeSide,dyeOver,dyeTime,washing,sideOf,hunch,boost,mateAt,gain,rankOf,crowned,dyeResult} from './dye.js';
 import {initHud,radarMap,hudStep,hitFrom,goggles,clearHud,crosshair,marker,big,addPing,PINGS,hex} from './hudx.js';
 import {RL,ammoAt,ballsOut,podCount} from './reload.js';
 import {NAME} from './lang.js';
@@ -28,7 +28,7 @@ const $=id=>document.getElementById(id);
 export const MODES={
  elim:{name:'淘汰賽',tag:'5v5 · 回合制',art:'official',info:'不會重生。把對方整隊淘汰就贏下一回合，先贏 3 回合的隊伍獲勝。'},
  ctf:{name:'奪旗賽',tag:'5v5 · 搶旗',art:'ctf',info:'一定要奪旗：搶到對方的旗子、跑回自己的旗台，才贏下這回合。把對方整隊淘汰不算贏，還是要去把旗子搶回來；時間到沒人奪旗就算平手。不會重生，先贏 3 回合獲勝（最多 5 回合）。'},
- dye:{name:'染色大戰',tag:'5v5 · 被染就換隊',art:'dye',info:'沒有人會出局。漆噴到對手身上哪裡都算，噴在他旁邊也會濺到；整個人被染滿，就馬上變成你的隊友。對隊友噴，可以把他洗乾淨。人少的那隊漆彈更大、更快、更強。3 分鐘後人多的隊伍獲勝。'},
+ dye:{name:'染色大戰',tag:'被染就換隊 · 搶第一名',art:'dye',info:'大家都是為自己搶分數，3 分鐘後分數最高的人是冠軍。漆噴到對手身上哪裡都算，染滿了他就變成你的隊友，你拿 100 分，還搶走他一些分數。對隊友噴可以把他洗乾淨，也有 50 分。自己這隊人越多，分數加得越快。第一名有皇冠，染到他分數加倍。人少的那隊漆彈更強。'},
  arcade:{name:'街機',tag:'5v5 · 即時重生',art:'arcade',info:'3 分鐘內不停重生，淘汰對手比較多的隊伍獲勝。'},
  snow:{name:'雪人大作戰',tag:'5v5 · 聖誕限定',art:'snow',info:'被雪球打中就會變成雪人。隊友站在旁邊 2 秒就能把你解凍，同一回合被打中越多次，解凍越久；整隊都變成雪人就輸掉這回合。先贏 3 回合獲勝。'},
  mis:{name:'故事任務',tag:'',art:'official',info:'',hidden:1},
@@ -99,7 +99,7 @@ export function initGame(scene,cam){
  G.player=makePlayer(scene);
  /* the 5v5 roster up front, so the first match starts without a hitch */
  for(let k=0;k<5;k++){bot(0,k);bot(1,k);}
- makeFlags(scene);initSnow(G,{thawed});initDye(G,{turned,saved,mark:hitMarker,end:endMatch,tname,say:t=>{msg(t,'#ffd23f',3);feed(t,'#ffd23f');}});initHud(G);radarMap(G.map);G.boardTitle=()=>MODES[G.mode]?MODES[G.mode].name+(G.mode==='giant'?'':' · '+DIFFS[G.diff].name)+(rounds()?' · 第 '+G.round+' 回合':''):'';
+ makeFlags(scene);initSnow(G,{thawed});initDye(G,{turned,saved,shift:(f,t)=>{HOOK.turn&&HOOK.turn(f,null,t,1);},mark:hitMarker,end:endMatch,tname,say:t=>{msg(t,'#ffd23f',3);feed(t,'#ffd23f');}});initHud(G);radarMap(G.map);G.boardTitle=()=>MODES[G.mode]?MODES[G.mode].name+(G.mode==='giant'?'':' · '+DIFFS[G.diff].name)+(rounds()?' · 第 '+G.round+' 回合':''):'';
 }
 /* another map: its bunkers are in place, so work out the cover spots again */
 export function mapChanged(){buildCover();radarMap(G.map);}
@@ -166,7 +166,7 @@ export function trialPaint(){
  return ()=>{for(const s of L){s.parent&&s.parent.remove(s);s.geometry.dispose();}};
 }
 /* what to do, in one line, under the countdown */
-const goalOf=()=>G.mode==='mis'?MISSION.cur.goalText:G.mode==='snow'?'把對面全部變成雪人，記得救隊友':G.mode==='elim'?'把對面整隊淘汰':G.mode==='ctf'?'搶對面的旗子，帶回自己的旗台':G.mode==='arcade'?'3 分鐘內淘汰越多越好':G.mode==='dye'?'把對手染滿，他就變成你的隊友':G.player.giant?'撐住，別讓他們打倒你':'大家一起集火打巨人';
+const goalOf=()=>G.mode==='mis'?MISSION.cur.goalText:G.mode==='snow'?'把對面全部變成雪人，記得救隊友':G.mode==='elim'?'把對面整隊淘汰':G.mode==='ctf'?'搶對面的旗子，帶回自己的旗台':G.mode==='arcade'?'3 分鐘內淘汰越多越好':G.mode==='dye'?'搶第一名！染到人就有分數':G.player.giant?'撐住，別讓他們打倒你':'大家一起集火打巨人';
 /* three, two, one: everyone can look around but not move or shoot yet. true while it runs */
 export function countdown(){
  const n=Math.ceil(G.cd);if(n===G.cdN)return;G.cdN=n;
@@ -295,13 +295,13 @@ function roundOver(w){
 function endMatch(w,why){
  if(G.over)return;
  HOOK.over&&HOOK.over(w,why);
- const P=G.player,win=w<0?0:(w===P.team?1:-1);setTimeout(()=>win>0?sfx.win():win<0?sfx.lose():0,250);
- G.over={w,why,win,mode:G.mode,map:G.map,mis:G.mode==='mis'?MISSION.cur.stars(win>0):null,score:G.score.slice(),stats:{...G.stats},mvp:G.mode==='mis'?null:mvp()};
- msg(win>0?'勝利！':win<0?'落敗':'平手',win>0?'#ffd23f':win<0?'#ff6b7a':'#fff',2.2);
+ const P=G.player,dr=G.mode==='dye'?dyeResult({}):null,win=dr?dr.win:w<0?0:(w===P.team?1:-1);setTimeout(()=>win>0?sfx.win():win<0?sfx.lose():0,250);
+ G.over={w,why,win,mode:G.mode,map:G.map,mis:G.mode==='mis'?MISSION.cur.stars(win>0):null,score:G.score.slice(),stats:{...G.stats},mvp:G.mode==='mis'||dr?null:mvp(),...dr};
+ if(dr)msg(dr.rank===1?'你是冠軍！':'第 '+dr.rank+' 名',dr.rank===1?'#ffd23f':'#fff',2.2);else msg(win>0?'勝利！':win<0?'落敗':'平手',win>0?'#ffd23f':win<0?'#ff6b7a':'#fff',2.2);
  G.inter=2.2;/* a moment on the field, then the result */
 }
 /* the best player on the field: eliminations count most, then flags, then staying in */
-export function mvp(){let b=null,bs=-1;for(const f of G.fighters){const s=f.st;if(!s)continue;const v=G.mode==='dye'?points(s)/50+.01:s.k*3+s.c*5+s.h-s.d;if((s.k||s.c)&&v>bs){bs=v;b=f;}}return b?{name:b.name,me:b===G.player,team:b.team,k:b.st.k,h:b.st.h,c:b.st.c}:null;}
+export function mvp(){let b=null,bs=-1;for(const f of G.fighters){const s=f.st;if(!s)continue;const v=s.k*3+s.c*5+s.h-s.d;if((s.k||s.c)&&v>bs){bs=v;b=f;}}return b?{name:b.name,me:b===G.player,team:b.team,k:b.st.k,h:b.st.h,c:b.st.c}:null;}
 function finish(){G.state='over';G.onOver&&G.onOver(G.over);}
 
 /* ---------------- capture the flag ---------------- */
@@ -399,7 +399,7 @@ function playerKill(V,head,dye){const s=G.stats,n=performance.now()/1000;s.elims
  const t=matchTitle(s.elims),nt=t&&t!==s.mt?t:'';if(nt)s.mt=t;
  killNotice(V.name||'',css(V.team),!!head,s.streak,nt,ace?'kace':s.mk>3?'k4':s.mk>1?'k'+s.mk:head?'khead':s.streak>4?'kfire':G.mode==='snow'?'ksnow':'k1',dye?'染到':undefined);}
 /* 染色大戰: somebody is covered all over and changes sides */
-export function turned(f,by,t){HOOK.turn&&HOOK.turn(f,by,t);
+export function turned(f,by,t){HOOK.turn&&HOOK.turn(f,by,t);if(!HOOK.guest)gain(by,f);
  if(f.st)f.st.d++;if(by&&by.st&&by!==f)by.st.k++;
  if(by&&by.isPlayer&&by!==f)playerKill({name:f.name,team:f.team},false,true);if(f.isPlayer)playerDied();
  if(!HOOK.guest)feed(`<b style="color:${css(t)}">${by?by.name:'?'}</b>${KILL_I(false)}<b style="color:${css(f.team)}">${f.name}</b> 變成<b style="color:${css(t)}">${tname(t)}</b>`);
@@ -407,7 +407,7 @@ export function turned(f,by,t){HOOK.turn&&HOOK.turn(f,by,t);
  const P=G.player,n=G.score[P.team];if(!f.isPlayer&&n===1&&f.team!==P.team)msg('只剩你一個！你的漆彈變得超強','#ffd23f',2.6);
  if(!HOOK.guest)dyeOver(t);}
 /* half a person's worth of paint washed off team-mates */
-export function saved(f){/* a friend's browser hears only that it counted */G.stats.saves=(G.stats.saves|0)+1;msg(f?'把 '+f.name+' 洗乾淨 +50':'洗乾淨隊友 +50','#52e05a',1.2);}
+export function saved(f){/* a friend's browser hears only that it counted */G.stats.saves=(G.stats.saves|0)+1;msg(f?'把 '+f.name+' 洗乾淨了':'把隊友洗乾淨了','#52e05a',1.2);}
 /* a snowman set free: credit to whoever stood by it */
 function thawed(f,by){if(by){feed(`<b style="color:${css(by.team)}">${by.name}</b> 救出 <b style="color:${css(f.team)}">${f.name}</b>`,'#bfe9ff');if(by.isPlayer){G.stats.saves=(G.stats.saves|0)+1;msg('救出 '+f.name+'！','#9fe0ff',1.4);}}if(f.isPlayer)msg('解凍了！快躲好','#9fe0ff',1.6);HOOK.thaw&&HOOK.thaw(f,by);}
 export {thawed};
@@ -570,7 +570,7 @@ function seeing(f,e){
  if((e.cr||0)>.5)v*=.6;
  if(Math.hypot(e.vx||0,e.vz||0)>3.5)v*=1.35;
  const sh=(e.shotAt||-99)-G.time;if(sh>=0&&sh<.5)v*=1.7;
- if(e.giant)v*=3;
+ if(e.giant)v*=3;if(crowned(e))v*=1.6;
  return v;
 }
 /* a shot is heard by the other side nearby: they learn roughly where, not exactly, and look that way */
@@ -870,11 +870,12 @@ function updTags(){
  if(G.state==='play'&&!CUSTOM[G.mode])for(const f of G.fighters){
   if(f.isPlayer||!f.alive)continue;const real=f.net!=null||f.htag;
   const top=f.s&&f.s.S&&f.s.S.hitTop?f.s.S.hitTop:(f.y||0)+1.8*(f.scale||1);
-  const mate=f.team===P.team;if(!mate&&!real)continue;if(!mate&&blocked(P.x,P.z,f.x,f.z,Math.min(top-.3,1.2)))continue;
+  const mate=f.team===P.team,cw=crowned(f);if(!mate&&!real&&!cw)continue;if(!mate&&!cw&&blocked(P.x,P.z,f.x,f.z,Math.min(top-.3,1.2)))continue;
   _tv.set(f.x,top+.28,f.z).project(cam);if(_tv.z>1||Math.abs(_tv.x)>1.1||Math.abs(_tv.y)>1.1)continue;
   let el=TAGS.get(f);if(!el){el=document.createElement('div');el.className='ntag';box.appendChild(el);TAGS.set(f,el);}
-  const d=Math.hypot(f.x-P.x,f.z-P.z),txt=(f.title?f.title+' · ':'')+(f.name||'');if(el._t!==txt)el.textContent=el._t=txt;
+  const d=Math.hypot(f.x-P.x,f.z-P.z),txt=(f.title?f.title+' · ':'')+(f.name||'');if(el._t!==txt){el.textContent=el._t=txt;el._c=null;}
   el.classList.toggle('ai',!real);el.classList.toggle('r',f.team===0);el.classList.toggle('b',f.team===1);
+  if(el._c!==cw){el._c=cw;el.classList.toggle('cw',cw);if(cw){const q=document.createElement('i');q.className='kb kace cwn';el.prepend(q);}else{const q=el.querySelector('.cwn');if(q)q.remove();}}
   {const w=dyeing()&&mate&&f.hp<99?Math.round(f.hp/5)*5:-1;if(el._w!==w){el._w=w;el.classList.toggle('dy',w>=0);if(w>=0)el.style.setProperty('--w',w+'%');}}
   el.style.transform=`translate(${((_tv.x+1)/2*W).toFixed(1)}px,${((1-_tv.y)/2*H).toFixed(1)}px) translate(-50%,-100%) scale(${Math.max(.7,Math.min(1.1,9/(d+3))).toFixed(2)})`;
   el.hidden=false;seen.add(f);}
@@ -904,7 +905,7 @@ function modeLine(){
   return `第 ${G.round} 回合 · <b class="r">紅旗</b>${st(G.flags[0])} · <b class="b">藍旗</b>${st(G.flags[1])}`;}
  if(CUSTOM[M])return CUSTOM[M].line();
  if(M==='mis')return '';
- if(M==='dye'){const P=G.player,b=boost(P.team);return `<span class="tm ${P.team?'b':'r'}">你是${tname(P.team)} · 打${P.team?'紅':'藍'}色的人</span><b>${points(P.st||{})} 分</b>`+(b.r?`<b class="up">人少加強 ×${b.k.toFixed(1)}</b>`:'');}
+ if(M==='dye'){const P=G.player,b=boost(P.team);return `<b class="rk${crowned(P)?' cr':''}">第 ${rankOf(P)} 名</b><b>${Math.floor(P.pts||0)} 分</b><span class="tm ${P.team?'b':'r'}">你是${tname(P.team)} · 打${P.team?'紅':'藍'}色的人</span>`+(b.r?`<b class="up">人少加強 ×${b.k.toFixed(1)}</b>`:'');}
  if(M==='giant')return `隊友重生剩 <b>${G.lives}</b> 次 · 巨人血量 <b class="b">${$('sb').textContent}</b>`;
  return '';
 }

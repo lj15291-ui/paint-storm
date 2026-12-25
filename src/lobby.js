@@ -182,12 +182,12 @@ export function hidePause(){$('pause').hidden=true;}
 export function showResult(r,ex={}){
  const m=MODES[r.mode];
  $('resK').textContent=(ex.story?ex.story.title+' · ':'')+(ex.story?'':m.name+' · ')+DIFFS[G.diff].name;
- const t=$('resT');t.textContent=r.win>0?'勝利':r.win<0?'落敗':'平手';t.className=r.win>0?'win':r.win<0?'lose':'';
+ const t=$('resT');t.textContent=r.win>0?'勝利':r.win<0?'落敗':'平手';t.className=r.win>0?'win':r.win<0?'lose':'';if(r.rank){t.textContent=r.rank===1?'冠軍！':`第 ${r.rank} 名`;t.className=r.rank===1?'win':'';}
  $('resWhy').textContent=r.why;
- const sc=r.mode==='elim'||r.mode==='ctf'||r.mode==='snow'?`回合 ${r.score[0]} : ${r.score[1]}`:r.mode==='arcade'?`淘汰 ${r.score[0]} : ${r.score[1]}`:r.mode==='dye'?`人數 ${r.score[0]} : ${r.score[1]}`:'';
+ const sc=r.mode==='elim'||r.mode==='ctf'||r.mode==='snow'?`回合 ${r.score[0]} : ${r.score[1]}`:r.mode==='arcade'?`淘汰 ${r.score[0]} : ${r.score[1]}`:'';
  $('resS').innerHTML=(sc?`<div class="res-sc"><b class="r">紅隊</b> ${sc} <b class="b">藍隊</b></div>`:'')+
-  (r.mode==='dye'?`<div class="res-st"><span><b>${r.stats.elims}</b>染到</span><span><b>${r.stats.saves|0}</b>洗回</span><span><b>${r.stats.deaths|0}</b>被染</span><span><b>${r.stats.elims*100+(r.stats.saves|0)*50}</b>分數</span></div>`:`<div class="res-st"><span><b>${r.stats.elims}</b>淘汰</span><span><b>${r.stats.heads|0}</b>爆頭</span><span><b>${r.stats.shots?Math.min(100,Math.round(100*r.stats.hits/r.stats.shots)):0}%</b>命中率</span>${r.mode==='ctf'?`<span><b>${r.stats.caps}</b>奪旗</span>`:r.mode==='snow'?`<span><b>${r.stats.saves|0}</b>救隊友</span>`:`<span><b>${r.stats.far?Math.round(r.stats.far)+'m':'–'}</b>最遠淘汰</span>`}</div>`)+
-  (r.mvp?`<div class="res-mvp ${r.mvp.team?'b':'r'}"><em>MVP</em><b>${esc(r.mvp.name)}</b><span>${r.mode==='dye'?r.mvp.k*100+r.mvp.c*50+' 分':r.mvp.k+' 淘汰'+(r.mvp.c?' · '+r.mvp.c+' 奪旗':'')}</span></div>`:'');
+  (r.mode==='dye'?`<div class="res-st"><span><b>${r.stats.elims}</b>染到</span><span><b>${r.stats.saves|0}</b>洗回</span><span><b>${r.stats.deaths|0}</b>被染</span><span><b>${r.pts}</b>分數</span></div>`+`<div class="res-top">${r.top.map((q,i)=>`<div class="${q.team?'b':'r'}${q.me?' me':''}"><em>${i+1}</em><b>${esc(q.name)}</b><span>${q.p} 分</span></div>`).join('')}</div>`:`<div class="res-st"><span><b>${r.stats.elims}</b>淘汰</span><span><b>${r.stats.heads|0}</b>爆頭</span><span><b>${r.stats.shots?Math.min(100,Math.round(100*r.stats.hits/r.stats.shots)):0}%</b>命中率</span>${r.mode==='ctf'?`<span><b>${r.stats.caps}</b>奪旗</span>`:r.mode==='snow'?`<span><b>${r.stats.saves|0}</b>救隊友</span>`:`<span><b>${r.stats.far?Math.round(r.stats.far)+'m':'–'}</b>最遠淘汰</span>`}</div>`)+
+  (r.mvp?`<div class="res-mvp ${r.mvp.team?'b':'r'}"><em>MVP</em><b>${esc(r.mvp.name)}</b><span>${r.mvp.k+' 淘汰'+(r.mvp.c?' · '+r.mvp.c+' 奪旗':'')}</span></div>`:'');
  /* coins: the match, plus a story chapter's stars */
  const rows=(ex.coins?ex.coins.rows:[]).slice();if(ex.story&&ex.story.gain)rows.push([`故事獎勵 ${'★'.repeat(ex.story.stars)}`,ex.story.gain]);
  const tot=rows.reduce((a,b)=>a+b[1],0);

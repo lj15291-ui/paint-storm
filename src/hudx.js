@@ -108,10 +108,11 @@ let tapBoard=false,boardT=0,boardKey='';
 function board(dt,held){
  const el=$('sbd');if(!el)return;const on=(held||tapBoard)&&G.state==='play';if(el.hidden===on){el.hidden=!on;document.body.classList.toggle('boardon',on);}if(!on){boardKey='';return;}
  boardT-=dt;if(boardT>0&&boardKey)return;boardT=.4;
- const ctf=G.mode==='ctf',dy=G.mode==='dye',row=f=>{const s=f.st||{};return `<tr class="${f.isPlayer?'me':''}${f.alive?'':' out'}"><td><i style="background:${CSS(f.team)}"></i>${esc(f.name||'')}${f.isPlayer||f.net!=null&&f.net>=0||f.htag?'<em>玩家</em>':''}</td><td>${s.k|0}</td><td>${s.d|0}</td><td>${dy?s.c|0:s.h|0}</td>${ctf?`<td>${s.c|0}</td>`:dy?`<td>${(s.k|0)*100+(s.c|0)*50}</td>`:''}</tr>`;};
+ const ctf=G.mode==='ctf',dy=G.mode==='dye',row=f=>{const s=f.st||{};return `<tr class="${f.isPlayer?'me':''}${f.alive?'':' out'}"><td><i style="background:${CSS(f.team)}"></i>${esc(f.name||'')}${f.isPlayer||f.net!=null&&f.net>=0||f.htag?'<em>玩家</em>':''}</td><td>${s.k|0}</td><td>${s.d|0}</td><td>${dy?s.c|0:s.h|0}</td>${ctf?`<td>${s.c|0}</td>`:dy?`<td>${Math.floor(f.pts||0)}</td>`:''}</tr>`;};
  const tab=t=>{const L=G.fighters.filter(f=>f.team===t).sort((a,b)=>((b.st||{}).k|0)-((a.st||{}).k|0)||((a.st||{}).d|0)-((b.st||{}).d|0));
-  return `<div class="sbt ${t?'b':'r'}"><h4>${t?'藍隊':'紅隊'}<b>${G.score[t]}</b></h4><table><tr><th>名字</th>${dy?'<th>染到</th><th>被染</th><th>洗回</th><th>分數</th>':'<th>淘汰</th><th>出局</th><th>爆頭</th>'}${ctf?'<th>奪旗</th>':''}</tr>${L.map(row).join('')}</table></div>`;};
- const h=`<div class="sbh">${esc(G.boardTitle?G.boardTitle():'')}</div><div class="sbw">${tab(0)}${tab(1)}</div>`;if(h!==boardKey){boardKey=h;el.innerHTML=h;}
+  return `<div class="sbt ${t?'b':'r'}"><h4>${t?'藍隊':'紅隊'}<b>${G.score[t]}</b></h4><table><tr><th>名字</th><th>淘汰</th><th>出局</th><th>爆頭</th>${ctf?'<th>奪旗</th>':''}</tr>${L.map(row).join('')}</table></div>`;};
+ const half=q=>{const A=G.fighters.slice().sort((a,b)=>(b.pts||0)-(a.pts||0)),n=Math.ceil(A.length/2),o=q?n:0,L=A.slice(o,o+n);return `<div class="sbt pl"><h4>第 ${o+1} – ${o+L.length} 名</h4><table><tr><th>名字</th><th>染到</th><th>被染</th><th>洗回</th><th>分數</th></tr>${L.map(row).join('')}</table></div>`;};
+ const h=`<div class="sbh">${esc(G.boardTitle?G.boardTitle():'')}</div><div class="sbw">${dy?half(0)+half(1):tab(0)+tab(1)}</div>`;if(h!==boardKey){boardKey=h;el.innerHTML=h;}
 }
 
 /* ---------- every frame ---------- */

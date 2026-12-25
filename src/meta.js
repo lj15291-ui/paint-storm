@@ -96,7 +96,8 @@ export function claimDaily(){const d=dailyInfo();if(!d.can)return 0;SAVE.login={
 /* coins after a match: taking part, the result, eliminations, flags */
 export function matchReward(r){
  const rows=[['參賽',20]];
- if(r.win>0)rows.push(['勝利',40]);else if(r.win===0)rows.push(['平手',15]);
+ if(r.mode==='dye'){if(r.rank<=3)rows.push([r.rank===1?'冠軍':`第 ${r.rank} 名`,[50,30,15][r.rank-1]]);}
+ else if(r.win>0)rows.push(['勝利',40]);else if(r.win===0)rows.push(['平手',15]);
  if(r.stats.elims)rows.push([`${r.mode==='dye'?'染到':'淘汰'} ${r.stats.elims} 人`,r.stats.elims*5]);
  if(r.stats.caps)rows.push([`奪旗 ${r.stats.caps} 次`,r.stats.caps*10]);
  if(r.mode==='dye'&&r.stats.saves)rows.push([`洗回隊友 ${r.stats.saves} 次`,r.stats.saves*3]);
