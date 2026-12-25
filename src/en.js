@@ -278,10 +278,14 @@ Esc 暫停|Esc pause
 延長賽也沒有人被染，平手|Nobody was dyed in overtime either: a draw
 只剩你一個！你的漆彈變得超強|You are the last one! Your paintballs are super strong now
 洗乾淨隊友 +50|Teammate washed +50
-你被染成紅隊了！現在幫紅隊打|You were dyed red! Fight for red now
-你被染成藍隊了！現在幫藍隊打|You were dyed blue! Fight for blue now
 你是紅隊|You are red
 你是藍隊|You are blue
+打藍色的人|Shoot blue
+打紅色的人|Shoot red
+你現在是紅隊|You are RED now
+你現在是藍隊|You are BLUE now
+隊友|Teammate
+噴他洗乾淨|spray to wash
 變成|joins
 染到|Dyed
 被染|Got dyed

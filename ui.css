@@ -435,3 +435,17 @@ html.en.dyx .dyem #hp::after,html.en .dyem #hp::after{content:"YOUR COLOR"}
 .mc-dye{--bg:linear-gradient(115deg,#5a1036,#1b6fa8)}#modes .mc-dye{grid-column:1/-1}#pick .mc-dye{aspect-ratio:9.3/1}.mc-dye .mbg{background-position:50% 40%}
 #modes .mc-dye::after{content:"獨家玩法";position:absolute;right:14px;top:12px;font-size:13px;font-weight:900;color:#1a1204;background:var(--ac);border-radius:7px;padding:3px 10px}html.en #modes .mc-dye::after{content:"ONLY HERE"}
 @media (max-width:760px){#pick .mc-dye{aspect-ratio:3/1}}@media (max-width:480px){#modes .mc-dye::after{font-size:10px;padding:2px 7px;right:8px;top:8px}}
+/* 染色大戰: which side you are on right now, always and everywhere on the screen */
+#dyf{display:none}.dyem #dyf{display:block;position:absolute;inset:0;border:clamp(5px,.9vmin,9px) solid var(--dyO);box-shadow:inset 0 0 9vmin -3vmin var(--dyO);transition:border-color .3s}
+.dyem #minfo{display:flex;align-items:center;gap:10px;font-size:15px;padding:4px 14px 4px 5px}.dyem #minfo[hidden]{display:none}.dyem #minfo .tm{color:#fff;font-weight:900;padding:4px 12px;border-radius:7px;background:var(--dyO);text-shadow:0 1px 2px #0007}
+.dyem #minfo .tm.r,.dyem #minfo .tm.b{color:#fff}
+#dyb{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.15em;color:#fff;text-align:center;font-weight:900;padding-bottom:36vh}#dyb[hidden]{display:none}
+#dyb::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--c)}#dyb.r{--c:var(--red)}#dyb.b{--c:var(--blue)}
+#dyb b{font-size:clamp(34px,8vmin,84px);letter-spacing:.04em;text-shadow:0 4px 0 #0005,0 0 24px #0006}#dyb span{font-size:clamp(20px,4.200vmin,42px);background:#0a0e18d9;border-radius:10px;padding:.2em .8em}#dyb.r span{color:#6cd2ff}#dyb.b span{color:#ff8db8}
+#dyb.go{animation:dybo 2.5s linear forwards}#dyb.go::before{animation:dybg 2.5s ease-out forwards}#dyb.go b{animation:dybt .38s cubic-bezier(.2,1.5,.4,1)}
+@keyframes dybg{0%{opacity:.95;clip-path:circle(0 at 50% 60%)}14%{opacity:.9;clip-path:circle(120% at 50% 60%)}40%{opacity:.3}100%{opacity:0;clip-path:circle(120% at 50% 60%)}}@keyframes dybo{0%,82%{opacity:1}100%{opacity:0}}@keyframes dybt{0%{transform:scale(1.7)}100%{transform:none}}
+#dym{position:absolute;left:50%;top:50%;transform:translate(-50%,30px);font-size:15px;font-weight:900;color:#fff;background:var(--dyO);border-radius:7px;padding:2px 10px;white-space:nowrap}#dym:empty{display:none}
+.dyem #cross.hot{--xc:var(--dyT)}.dyem #cross.mate{--xc:#52e05a}
+.dyem .ntag.ai{font-size:14px}.dyem .ntag.ai::after{border-width:9px;border-top-width:11px;margin-bottom:-3px}
+@media (prefers-reduced-motion:reduce){#dyb.go::before{animation:none;opacity:.35}#dyb.go b{animation:none}}
+@media (max-width:760px),(max-height:460px){.dyem #minfo{font-size:12px;gap:7px}.dyem #minfo .tm{padding:3px 8px}}

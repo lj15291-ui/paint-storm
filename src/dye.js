@@ -19,7 +19,7 @@ export function boost(t){if(!dyeing())return NONE;const n=count(t),m=count(1-t),
 const UP=new THREE.Vector3(0,1,0),_v=new THREE.Vector3();
 export function startDye(){G.ot=0;SIZE[0]=SIZE[1]=1;LAND.fn=null;document.body.classList.toggle('dyem',dyeing());if(!dyeing())return;
  for(const f of G.fighters)f.dye={wa:0,q:99,w:null,t:0,side:f.team};G.score=[count(0),count(1)];if(!(G.net&&G.net.guest))LAND.fn=landed;}
-export function stopDye(){LAND.fn=null;SIZE[0]=SIZE[1]=1;document.body.classList.remove('dyem');}
+export function stopDye(){clearTimeout(bt);{const e=document.getElementById('dyb');if(e)e.hidden=true;}LAND.fn=null;SIZE[0]=SIZE[1]=1;document.body.classList.remove('dyem');}
 const live=()=>!(G.inter>0)&&!(G.cd>0)&&!G.over;
 /* a ball on somebody (the game has already put its paint on the suit). Returns 'wash' | 'dye' | 'turn' | '' */
 export function dyeHit(f,att,ball,head){return cover(f,att,ball.team,(ball.team===f.team?WASH:head?HEAD:BODY)*(ball.dmg||1));}
@@ -34,25 +34,32 @@ function cover(f,att,t,n){
  if(t===f.team){if(f.hp>=100)return '';const g=Math.min(100-f.hp,n);f.hp+=g;wipe(f,1);if(att&&!att.dye)att=null;
   if(att&&att.st&&att!==f){att.dye.wa+=g;while(att.dye.wa>=50){att.dye.wa-=50;att.st.c++;if(att.isPlayer)H.saved(f);}}return 'wash';}
  const gear=f.isPlayer&&G.gear?G.gear.arm.dmg:f.dmgK||1;
- f.hp-=n*gear*boost(t).k*boost(f.team).take;f.dye.q=0;if(f.hp>0)return 'dye';
+ f.hp-=n*gear*boost(t).k*boost(f.team).take*(f.dye&&f.dye.safe>0?.5:1);f.dye.q=0;if(f.hp>0)return 'dye';
  f.hp=0;H.turned(f,att,t);return 'turn';}
 /* the oldest foreign paint comes off the suit */
 function wipe(f,n){while(n-->0&&f.splats&&f.splats.length){const m=f.splats.shift();m.parent&&m.parent.remove(m);m.geometry.dispose();}}
+/* the whole screen in your new colour for a moment, with what to do now */
+let bt=0;function banner(t){const e=document.getElementById('dyb');if(!e)return;const n=q=>q?'藍':'紅';e.className=t?'b':'r';e.innerHTML=`<b>你現在是${n(t)}隊</b><span>打${n(1-t)}色的人</span>`;e.hidden=false;void e.offsetWidth;e.classList.add('go');clearTimeout(bt);bt=setTimeout(()=>{e.hidden=true;},2500);}
+/* a team-mate under the crosshair */
+export function mateAt(p,cam){if(!dyeing())return null;const cp=Math.cos(p.pitch),fx=-Math.sin(p.yaw)*cp,fy=Math.sin(p.pitch),fz=-Math.cos(p.yaw)*cp;
+ for(const m of G.fighters){if(m===p||m.team!==p.team||!m.alive)continue;const dx=m.x-p.x,dz=m.z-p.z,d=Math.hypot(dx,dz);if(d>30||d<.5||dx*fx+dz*fz<=0)continue;
+  const o=Math.abs(dx*fz-dz*fx)/Math.max(.05,cp),y=cam.position.y+fy/Math.max(.05,cp)*d;if(o<.34&&y>.1&&y<1.95-.45*(m.cr||0)&&!blocked(p.x,p.z,m.x,m.z,1.2))return m;}
+ return null;}
 /* f belongs to the other side from now on: colours, thoughts, scores (host and friends' browsers alike) */
 export function changeSide(f,t){
- if(f.team===t)return;f.team=t;f.hp=100;f.inv=1.6;f.dye={wa:0,q:99,w:null,t:0,side:t};
+ if(f.team===t)return;const man=f.isPlayer||f.net!=null;f.team=t;f.hp=100;f.inv=man?2.6:1.6;f.dye={wa:0,q:99,w:null,t:0,side:t,safe:man?10:0};/* people get a moment to look round, and then some seconds in which paint sticks less: not one colour after the other */
  if(f.s){wipe(f,99);f.s.setTeam(t);}else f.arms.setTeam(t);
  if(f.ai){const a=f.ai;a.tgt=a.mem=a.goal=a.via=a.route=null;a.rkey=null;a.peek=false;a.spot={};a.bad=[];a.recent=[];a.think=.35;a.burst=0;a.order=0;}
  for(const m of G.fighters){if(m.dye&&m.dye.w===f)m.dye.w=null;if(m.ai){if(m.ai.tgt===f)m.ai.tgt=null;if(m.ai.spot)m.ai.spot[f.id]=0;}}
  const c=TEAM_COL[t];for(const y of [.45,1,1.5]){_v.set(f.x,y,f.z);burst(_v,UP,c,14,3.6);}
  sfx.dye&&sfx.dye(f.isPlayer?null:{x:f.x,y:1,z:f.z});
- if(f.isPlayer){goggles(hex(c),9,2.1);f.shake=1;}
+ if(f.isPlayer){banner(t);f.shake=.8;}
  G.score=[count(0),count(1)];}
 /* every frame, for everybody */
 export function stepDye(dt,decide){
  const c=document.body.classList,b=G.player.team===1;if(c.contains('sideb')!==b||c.contains('sider')===b){c.toggle('sideb',b);c.toggle('sider',!b);}
  for(const t of [0,1])SIZE[t]=boost(t).big;
- if(decide&&live())for(const f of G.fighters){f.dye.q+=dt;/* left alone for a while, paint dries and flakes off slowly */if(f.dye.q>5&&f.hp<100&&f.alive)f.hp=Math.min(100,f.hp+4*dt);}}
+ if(decide&&live())for(const f of G.fighters){f.dye.q+=dt;if(f.dye.safe>0)f.dye.safe-=dt;/* left alone for a while, paint dries and flakes off slowly */if(f.dye.q>5&&f.hp<100&&f.alive)f.hp=Math.min(100,f.hp+4*dt);}}
 /* true when the match is over with this change of sides */
 export function dyeOver(t){const n=count(1-t);if(!n){H.end(t,'所有人都變成'+H.tname(t)+'了');return true;}if(G.ot){const a=count(0),b=count(1);if(a!==b){H.end(a>b?0:1,'延長賽分出勝負');return true;}}return false;}
 export function dyeTime(){const a=count(0),b=count(1);if(a!==b)H.end(a>b?0:1,'時間到，'+H.tname(a>b?0:1)+'人比較多');else if(!G.ot){G.ot=1;G.time=OVER;H.say('人數一樣！延長賽：下一個被染的決定勝負');sfx.horn();}else H.end(-1,'延長賽也沒有人被染，平手');}

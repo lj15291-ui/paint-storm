@@ -17,7 +17,7 @@ import {SKINS} from './cosmetics.js';
 import {matchTitle,killNotice} from './titles.js';
 import {sfx,listener,ambience} from './sound.js';
 import {initSnow,stepSnow,freeze,unfreezeQuiet,clearSnow,readySnow,rescue,SNOW_COL} from './snow.js';
-import {initDye,startDye,stopDye,stepDye,dyeing,dyeHit,changeSide,dyeOver,dyeTime,washing,sideOf,hunch,boost,points} from './dye.js';
+import {initDye,startDye,stopDye,stepDye,dyeing,dyeHit,changeSide,dyeOver,dyeTime,washing,sideOf,hunch,boost,points,mateAt} from './dye.js';
 import {initHud,radarMap,hudStep,hitFrom,goggles,clearHud,crosshair,marker,big,addPing,PINGS,hex} from './hudx.js';
 import {RL,ammoAt,ballsOut,podCount} from './reload.js';
 import {NAME} from './lang.js';
@@ -403,8 +403,7 @@ export function turned(f,by,t){HOOK.turn&&HOOK.turn(f,by,t);
  if(f.st)f.st.d++;if(by&&by.st&&by!==f)by.st.k++;
  if(by&&by.isPlayer&&by!==f)playerKill({name:f.name,team:f.team},false,true);if(f.isPlayer)playerDied();
  if(!HOOK.guest)feed(`<b style="color:${css(t)}">${by?by.name:'?'}</b>${KILL_I(false)}<b style="color:${css(f.team)}">${f.name}</b> 變成<b style="color:${css(t)}">${tname(t)}</b>`);
- changeSide(f,t);
- if(f.isPlayer)msg('你被染成'+tname(t)+'了！現在幫'+tname(t)+'打',css(t),3);
+ changeSide(f,t);if(f.isPlayer)infoT=0;
  const P=G.player,n=G.score[P.team];if(!f.isPlayer&&n===1&&f.team!==P.team)msg('只剩你一個！你的漆彈變得超強','#ffd23f',2.6);
  if(!HOOK.guest)dyeOver(t);}
 /* half a person's worth of paint washed off team-mates */
@@ -493,6 +492,7 @@ function stepPlayer(p,dt){
  const a=p.ads;p.vmPos.set(.22-.16*a+Math.sin(p.bob*.5)*.004*(1-a)+p.swx*(1-.75*a),-.31+.06*a+Math.sin(p.bob)*.006*(1-a)+p.swy*(1-.75*a)-Math.sin((p.dip||0)*Math.PI)*.02+p.kick*.006,-.62+.07*a+p.kick*.045);
  if(p.sww>0){const w=p.sww;p.vmPos.x*=1-.6*w;p.vmPos.y-=.7*w;p.vmPos.z+=.12*w;}/* on its way to the other hand */
  crosshair(p.reload>0?16:5+sp*1.5*(1-.5*a)+p.kick*7*(1-.4*a)*(GN.spr||1)+(p.y>0?9:0)-3*p.cr-2.5*a,!!(tg&&tg.on));
+ {const m=!(tg&&tg.on)&&mateAt(p,cam),c=$('cross'),k=m?(m.hp<99?'隊友 · 噴他洗乾淨':'隊友'):'';if(c._m!==k){c._m=k;c.classList.toggle('mate',!!k);$('dym').textContent=k;}}
  if(window.__vm)p.vmPos.fromArray(window.__vm);/* test hook */
  cam.updateMatrixWorld(true);p.arms.setVisible(true);p.arms.update(dt,p,cam,p.vmPos);if(scoped)p.arms.setVisible(false);/* looking through the scope: no marker in view (after posing, which shows it again) */
  /* shooting */
@@ -904,7 +904,7 @@ function modeLine(){
   return `第 ${G.round} 回合 · <b class="r">紅旗</b>${st(G.flags[0])} · <b class="b">藍旗</b>${st(G.flags[1])}`;}
  if(CUSTOM[M])return CUSTOM[M].line();
  if(M==='mis')return '';
- if(M==='dye'){const P=G.player,b=boost(P.team);return `<b class="${P.team?'b':'r'}">你是${tname(P.team)}</b> · 個人 ${points(P.st||{})} 分`+(b.r?` · <b class="up">人少加強 ×${b.k.toFixed(1)}</b>`:'');}
+ if(M==='dye'){const P=G.player,b=boost(P.team);return `<span class="tm ${P.team?'b':'r'}">你是${tname(P.team)} · 打${P.team?'紅':'藍'}色的人</span><b>${points(P.st||{})} 分</b>`+(b.r?`<b class="up">人少加強 ×${b.k.toFixed(1)}</b>`:'');}
  if(M==='giant')return `隊友重生剩 <b>${G.lives}</b> 次 · 巨人血量 <b class="b">${$('sb').textContent}</b>`;
  return '';
 }
