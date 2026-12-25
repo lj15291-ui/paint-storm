@@ -457,3 +457,5 @@ html.en.dyx .dyem #hp::after,html.en .dyem #hp::after{content:"YOUR COLOR"}
 .ntag .cwn{display:none}.ntag.cw .cwn{display:block;width:40px;height:40px;margin:0 auto 1px;filter:drop-shadow(0 0 6px #ffc21a)}
 .sbt.pl h4{background:linear-gradient(180deg,#3d4a68,#28324a)}
 .res-top{display:grid;gap:5px;margin-top:9px}.res-top div{display:flex;align-items:center;gap:12px;padding:7px 14px;border-radius:8px;background:rgba(255,255,255,.07);border-left:5px solid var(--red)}.res-top .b{border-color:var(--blue)}.res-top em{font:italic 800 22px/1 var(--num);color:#ffd23f}.res-top b{flex:1;text-align:left}.res-top .me{box-shadow:inset 0 0 0 1.5px #ffd23f}
+/* 染色大戰: while the "you are now blue" banner is up, no other big message over it */
+body:has(#dyb:not([hidden])) #msg{visibility:hidden}
