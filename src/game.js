@@ -17,6 +17,7 @@ import {SKINS} from './cosmetics.js';
 import {matchTitle,killNotice} from './titles.js';
 import {sfx,listener,ambience} from './sound.js';
 import {initSnow,stepSnow,freeze,unfreezeQuiet,clearSnow,readySnow,rescue,SNOW_COL} from './snow.js';
+import {initDye,startDye,stopDye,stepDye,dyeing,dyeHit,changeSide,dyeOver,dyeTime,washing,sideOf,hunch,boost,points} from './dye.js';
 import {initHud,radarMap,hudStep,hitFrom,goggles,clearHud,crosshair,marker,big,addPing,PINGS,hex} from './hudx.js';
 import {RL,ammoAt,ballsOut,podCount} from './reload.js';
 import {NAME} from './lang.js';
@@ -27,6 +28,7 @@ const $=id=>document.getElementById(id);
 export const MODES={
  elim:{name:'淘汰賽',tag:'5v5 · 回合制',art:'official',info:'不會重生。把對方整隊淘汰就贏下一回合，先贏 3 回合的隊伍獲勝。'},
  ctf:{name:'奪旗賽',tag:'5v5 · 搶旗',art:'ctf',info:'一定要奪旗：搶到對方的旗子、跑回自己的旗台，才贏下這回合。把對方整隊淘汰不算贏，還是要去把旗子搶回來；時間到沒人奪旗就算平手。不會重生，先贏 3 回合獲勝（最多 5 回合）。'},
+ dye:{name:'染色大戰',tag:'5v5 · 被染就換隊',art:'dye',info:'沒有人會出局。漆噴到對手身上哪裡都算，噴在他旁邊也會濺到；整個人被染滿，就馬上變成你的隊友。對隊友噴，可以把他洗乾淨。人少的那隊漆彈更大、更快、更強。3 分鐘後人多的隊伍獲勝。'},
  arcade:{name:'街機',tag:'5v5 · 即時重生',art:'arcade',info:'3 分鐘內不停重生，淘汰對手比較多的隊伍獲勝。'},
  snow:{name:'雪人大作戰',tag:'5v5 · 聖誕限定',art:'snow',info:'被雪球打中就會變成雪人。隊友站在旁邊 2 秒就能把你解凍，同一回合被打中越多次，解凍越久；整隊都變成雪人就輸掉這回合。先贏 3 回合獲勝。'},
  mis:{name:'故事任務',tag:'',art:'official',info:'',hidden:1},
@@ -35,7 +37,7 @@ export const MODES={
 /* computer players: aim spread, reaction time, rest between bursts, turn speed */
 /* lead: how much of a runner's movement they aim ahead for (a ball takes a quarter of a second to cross 20 m) */
 export const DIFFS=[{name:'新手',err:2.4,think:.6,rest:2.3,turn:3.2,react:.9,lead:.15},{name:'標準',err:1.12,think:.3,rest:1.05,turn:6,react:.45,lead:.6},{name:'地獄',err:.52,think:.15,rest:.55,turn:9,react:.22,lead:.95}];
-const TIME={snow:150,elim:120,ctf:150,arcade:180,giant:180};
+const TIME={snow:150,elim:120,ctf:150,arcade:180,giant:180,dye:180};
 /* match rules (the round modes play like real paintball): one hit and you're out; armour plates stop a hit or two.
    Arcade and Giant keep health. Reloading is endless everywhere (a pods: n entry here would limit it again). */
 const RULES={elim:{oneHit:1},ctf:{oneHit:1},snow:{oneHit:1,freeze:1}};
@@ -73,7 +75,9 @@ function makeBot(team,name,giant){
  return {id:0,team,isPlayer:false,nz:name,name:NAME(name),s,giant:!!giant,scale:giant?GIANT:1,x:0,z:0,y:0,vx:0,vz:0,yaw:0,pitch:0,hp:100,maxHp:100,alive:true,ammo:9999,cd:0,cr:0,rt:0,
   ai:{goal:null,wait:0,think:0,tgt:null,burst:0,stuck:0,det:0,role:'def'},splats:[]};
 }
-function bot(team,k){while(POOL[team].length<=k){const n=POOL[team].length,N=NAMES[team];POOL[team].push(makeBot(team,N[n%N.length]+(n<N.length?'':1+(n/N.length|0))));}return POOL[team][k];}
+/* everybody who is asked for comes in the colours of the side they are asked for (a match of 染色大戰 may have left them in the other ones) */
+const home=(b,t)=>{if(b.team!==t){b.team=t;b.s.setTeam(t);}return b;};
+function bot(team,k){while(POOL[team].length<=k){const n=POOL[team].length,N=NAMES[team];POOL[team].push(makeBot(team,N[n%N.length]+(n<N.length?'':1+(n/N.length|0))));}return home(POOL[team][k],team);}
 function giantBot(){if(!GIANT_BOT)GIANT_BOT=makeBot(1,'巨人',true);return GIANT_BOT;}
 
 /* cover spots: just behind each bunker as seen from the enemy end, for each team */
@@ -95,7 +99,7 @@ export function initGame(scene,cam){
  G.player=makePlayer(scene);
  /* the 5v5 roster up front, so the first match starts without a hitch */
  for(let k=0;k<5;k++){bot(0,k);bot(1,k);}
- makeFlags(scene);initSnow(G,{thawed});initHud(G);radarMap(G.map);G.boardTitle=()=>MODES[G.mode]?MODES[G.mode].name+(G.mode==='giant'?'':' · '+DIFFS[G.diff].name)+(rounds()?' · 第 '+G.round+' 回合':''):'';
+ makeFlags(scene);initSnow(G,{thawed});initDye(G,{turned,saved,mark:hitMarker,end:endMatch,tname,say:t=>{msg(t,'#ffd23f',3);feed(t,'#ffd23f');}});initHud(G);radarMap(G.map);G.boardTitle=()=>MODES[G.mode]?MODES[G.mode].name+(G.mode==='giant'?'':' · '+DIFFS[G.diff].name)+(rounds()?' · 第 '+G.round+' 回合':''):'';
 }
 /* another map: its bunkers are in place, so work out the cover spots again */
 export function mapChanged(){buildCover();radarMap(G.map);}
@@ -146,7 +150,7 @@ export function startMatch(){tapped('ShiftLeft');tapped('ShiftRight');tapped('Ke
  G.fighters=list;
  G.score=[0,0];G.round=1;G.inter=0;G.over=null;G.stats=newStats();G.lives=LIVES;
  for(const F of G.flags){flagHome(F);F.g.visible=M==='ctf';F.ring.visible=M==='ctf';F.ring.position.y=.02+SN.deep*1.35;}
- G.cd=0;G.slow=0;
+ G.cd=0;G.slow=0;P.arms.setTeam(P.team);if(M==='dye'){P.col=null;}startDye();
  if(C){watchStop();G.time=0;C.start&&C.start();return;}
  /* the bots learn from the people in real matches (the host's browser watches everyone in a room) */
  if(['elim','ctf','arcade','snow'].includes(M)&&!(G.net&&G.net.guest))watchStart();else watchStop();
@@ -162,7 +166,7 @@ export function trialPaint(){
  return ()=>{for(const s of L){s.parent&&s.parent.remove(s);s.geometry.dispose();}};
 }
 /* what to do, in one line, under the countdown */
-const goalOf=()=>G.mode==='mis'?MISSION.cur.goalText:G.mode==='snow'?'把對面全部變成雪人，記得救隊友':G.mode==='elim'?'把對面整隊淘汰':G.mode==='ctf'?'搶對面的旗子，帶回自己的旗台':G.mode==='arcade'?'3 分鐘內淘汰越多越好':G.player.giant?'撐住，別讓他們打倒你':'大家一起集火打巨人';
+const goalOf=()=>G.mode==='mis'?MISSION.cur.goalText:G.mode==='snow'?'把對面全部變成雪人，記得救隊友':G.mode==='elim'?'把對面整隊淘汰':G.mode==='ctf'?'搶對面的旗子，帶回自己的旗台':G.mode==='arcade'?'3 分鐘內淘汰越多越好':G.mode==='dye'?'把對手染滿，他就變成你的隊友':G.player.giant?'撐住，別讓他們打倒你':'大家一起集火打巨人';
 /* three, two, one: everyone can look around but not move or shoot yet. true while it runs */
 export function countdown(){
  const n=Math.ceil(G.cd);if(n===G.cdN)return;G.cdN=n;
@@ -176,7 +180,7 @@ function armBots(){
  INTEL[0].clear();INTEL[1].clear();
  for(const f of G.fighters){if(f.isPlayer||f.giant||f.net!=null)continue;
   let r=Math.random(),gn=GUNS[0];for(const g of GUNS){r-=BOT_GUN_W[g.id]||0;if(r<=0){gn=g;break;}}if(G.mode==='snow'&&Math.random()<.3)gn=dressed(GUNS[0],'xmas');if(f.mgun)gn=GUNS.find(q=>q.id===f.mgun)||gn;
-  f.gun=gn;f.s.setOutfit(season()&&G.mode!=='mis'&&Math.random()<(G.mode==='snow'?.5:.2)?'santa':'none',f.team);const lk=Math.random()<.45?SKINS[1+Math.random()*16|0].id:'none';const put=()=>{if(f.gun===gn&&f.net==null){f.s.setGun(gn.model,gn.gripL||null);f.s.setLook(lk,'none');}};
+  f.gun=gn;f.s.setOutfit(season()&&G.mode!=='mis'&&G.mode!=='dye'&&Math.random()<(G.mode==='snow'?.5:.2)?'santa':'none',f.team);const lk=Math.random()<.45?SKINS[1+Math.random()*16|0].id:'none';const put=()=>{if(f.gun===gn&&f.net==null){f.s.setGun(gn.model,gn.gripL||null);f.s.setLook(lk,'none');}};
   if(lightOf(gn.model))put();else{f.s.setGun('mk_std',null);loadLight(gn.model).then(put).catch(()=>{});}}
 }
 function newRound(){
@@ -233,7 +237,7 @@ export function step(dt){
  for(const f of G.fighters)if(!f.isPlayer)stepBot(f,dt);
  apart(dt);
  if(G.inter<=0&&!(G.cd>0))watch(dt,G.fighters.filter(f=>f.isPlayer||f.net!=null));
- if(G.mode==='ctf')stepFlags(dt);if(G.mode==='snow')stepSnow(dt,true);
+ if(G.mode==='ctf')stepFlags(dt);if(G.mode==='snow')stepSnow(dt,true);if(G.mode==='dye')stepDye(dt,true);
  const bodies=G.fighters.map(bodyOf);
  updatePaint(dt,bodies,onHit);
  for(const f of G.fighters)if(f.s){const vis=f.alive||f.rt<2.5&&!f.frozen;f.s.setVisible(vis);if(vis)f.s.update(dt,f,G.cam);}/* the body places itself at f.x, f.z facing f.yaw */
@@ -262,6 +266,7 @@ function timeUp(){
  const M=G.mode;
  if(M==='ctf'){msg('時間到，沒有人奪旗','#fff',1.6);roundOver(-1);}/* capture the flag is won only by a capture */
  else if(M==='mis')MISSION.cur.timeUp();
+ else if(M==='dye')dyeTime();
  else if(rounds()){const a=alive(0),b=alive(1);roundOver(a>b?0:b>a?1:-1);}
  else if(M==='giant')endMatch(1,'時間到，巨人撐下來了');
  else endMatch(G.score[0]>G.score[1]?0:G.score[1]>G.score[0]?1:-1,'時間到');
@@ -296,7 +301,7 @@ function endMatch(w,why){
  G.inter=2.2;/* a moment on the field, then the result */
 }
 /* the best player on the field: eliminations count most, then flags, then staying in */
-export function mvp(){let b=null,bs=-1;for(const f of G.fighters){const s=f.st;if(!s)continue;const v=s.k*3+s.c*5+s.h-s.d;if((s.k||s.c)&&v>bs){bs=v;b=f;}}return b?{name:b.name,me:b===G.player,team:b.team,k:b.st.k,h:b.st.h,c:b.st.c}:null;}
+export function mvp(){let b=null,bs=-1;for(const f of G.fighters){const s=f.st;if(!s)continue;const v=G.mode==='dye'?points(s)/50+.01:s.k*3+s.c*5+s.h-s.d;if((s.k||s.c)&&v>bs){bs=v;b=f;}}return b?{name:b.name,me:b===G.player,team:b.team,k:b.st.k,h:b.st.h,c:b.st.c}:null;}
 function finish(){G.state='over';G.onOver&&G.onOver(G.over);}
 
 /* ---------------- capture the flag ---------------- */
@@ -349,6 +354,10 @@ function onHit(ball,body,head,P){
  const dir=ball.v.clone().normalize();
  if(CUSTOM[G.mode]){dab(f,P,dir,ball.col,head);
   if(att&&att.isPlayer)hitMarker(head?'h':'b');CUSTOM[G.mode].hit(f,head,att,ball);return;}
+ if(G.mode==='dye'){const own=ball.team===f.team,r=dyeHit(f,att,ball,head);if(r!=='turn')dab(f,P,dir,ball.col,head,16);
+  if(f.isPlayer&&r==='wash')sfx.wash();else if(f.isPlayer&&r==='dye'){sfx.hurt();flashDmg(att,ball.col,1);}
+  if(att&&att.isPlayer){if(!own)G.stats.hits++;if(r)hitMarker(r==='wash'?'w':r==='turn'?'k':head?'h':'b');}
+  if(r!=='turn'){HOOK.hit&&HOOK.hit(f,att,P,ball,head,false);if(!own)alarmed(f,att);}return;}
  /* friendly fire switched off in the room: a ball on a teammate leaves its paint on the suit, nothing more */
  if(!G.ff&&att&&att!==f&&att.team===f.team){dab(f,P,dir,ball.col,head,8);HOOK.hit&&HOOK.hit(f,att,P,ball,head,false,true);return;}
  const R=ruleOf(G.mode);
@@ -383,12 +392,23 @@ function onHit(ball,body,head,P){
 const KILL_I=head=>`<i class="kb ${head?'khead':G.mode==='snow'?'ksnow':'k1'}"></i>`;
 const css=t=>t===0?'#ff6b8f':'#5cc8ff';
 /* your eliminations: the notice with head badges, the streak, the match titles */
-function playerKill(V,head){const s=G.stats,n=performance.now()/1000;s.elims++;if(head)s.heads++;s.streak=(s.streak|0)+1;s.best=Math.max(s.best|0,s.streak);
+function playerKill(V,head,dye){const s=G.stats,n=performance.now()/1000;s.elims++;if(head)s.heads++;s.streak=(s.streak|0)+1;s.best=Math.max(s.best|0,s.streak);
  /* one after another within four and a half seconds, in one life */
  s.mk=s.streak>1&&n-(s.lk||-9)<4.5?(s.mk||1)+1:1;s.lk=n;s.multi=Math.max(s.multi||1,s.mk);let ace=false;
  if(rounds()){s.rk=(s.rk|0)+1;const foes=G.fighters.filter(f=>f.team!==G.player.team).length;if(foes>=5&&s.rk>=foes){s.ace=(s.ace|0)+1;ace=true;}}
  const t=matchTitle(s.elims),nt=t&&t!==s.mt?t:'';if(nt)s.mt=t;
- killNotice(V.name||'',css(V.team),!!head,s.streak,nt,ace?'kace':s.mk>3?'k4':s.mk>1?'k'+s.mk:head?'khead':s.streak>4?'kfire':G.mode==='snow'?'ksnow':'k1');}
+ killNotice(V.name||'',css(V.team),!!head,s.streak,nt,ace?'kace':s.mk>3?'k4':s.mk>1?'k'+s.mk:head?'khead':s.streak>4?'kfire':G.mode==='snow'?'ksnow':'k1',dye?'染到':undefined);}
+/* 染色大戰: somebody is covered all over and changes sides */
+export function turned(f,by,t){HOOK.turn&&HOOK.turn(f,by,t);
+ if(f.st)f.st.d++;if(by&&by.st&&by!==f)by.st.k++;
+ if(by&&by.isPlayer&&by!==f)playerKill({name:f.name,team:f.team},false,true);if(f.isPlayer)playerDied();
+ if(!HOOK.guest)feed(`<b style="color:${css(t)}">${by?by.name:'?'}</b>${KILL_I(false)}<b style="color:${css(f.team)}">${f.name}</b> 變成<b style="color:${css(t)}">${tname(t)}</b>`);
+ changeSide(f,t);
+ if(f.isPlayer)msg('你被染成'+tname(t)+'了！現在幫'+tname(t)+'打',css(t),3);
+ const P=G.player,n=G.score[P.team];if(!f.isPlayer&&n===1&&f.team!==P.team)msg('只剩你一個！你的漆彈變得超強','#ffd23f',2.6);
+ if(!HOOK.guest)dyeOver(t);}
+/* half a person's worth of paint washed off team-mates */
+export function saved(f){/* a friend's browser hears only that it counted */G.stats.saves=(G.stats.saves|0)+1;msg(f?'把 '+f.name+' 洗乾淨 +50':'洗乾淨隊友 +50','#52e05a',1.2);}
 /* a snowman set free: credit to whoever stood by it */
 function thawed(f,by){if(by){feed(`<b style="color:${css(by.team)}">${by.name}</b> 救出 <b style="color:${css(f.team)}">${f.name}</b>`,'#bfe9ff');if(by.isPlayer){G.stats.saves=(G.stats.saves|0)+1;msg('救出 '+f.name+'！','#9fe0ff',1.4);}}if(f.isPlayer)msg('解凍了！快躲好','#9fe0ff',1.6);HOOK.thaw&&HOOK.thaw(f,by);}
 export {thawed};
@@ -484,7 +504,7 @@ function stepPlayer(p,dt){
  /* auto-fire: shoots by itself when the crosshair is on an opponent (always, or only while aiming) */
  const autoF=ST.af&&tg&&tg.on&&(ST.af===2||p.ads>.5);
  if(live&&(mouse.fire||autoF)&&p.cd<=0&&p.reload<=0&&!(p.swT>.07)&&p.ammo>0&&!hold){/* firing works while sliding too */
-  p.cd=1/(p.giant?14:ROF*GG().gun.rof);const np=p.giant?1:GN.n||1;p.ammo=Math.max(0,p.ammo-np);if(np>1){p.pumpT=0;setTimeout(()=>{if(G.state==='play'&&p.alive)sfx.pump();},210);}{const rc=ST.recoil==null?1:ST.recoil;p.kick=Math.min(1.5,p.kick*.35+rc*(GN.scope||np>1?1.5:1));p.kr=(Math.random()-.5)*rc;}sfx.shoot(1,p.giant?'giant':GN.id);
+  p.cd=1/(p.giant?14:ROF*GG().gun.rof*boost(p.team).rof);const np=p.giant?1:GN.n||1;p.ammo=Math.max(0,p.ammo-np);if(np>1){p.pumpT=0;setTimeout(()=>{if(G.state==='play'&&p.alive)sfx.pump();},210);}{const rc=ST.recoil==null?1:ST.recoil;p.kick=Math.min(1.5,p.kick*.35+rc*(GN.scope||np>1?1.5:1));p.kr=(Math.random()-.5)*rc;}sfx.shoot(1,p.giant?'giant':GN.id);
   cam.updateMatrixWorld(true);
   _d.set(0,0,-1).applyQuaternion(cam.quaternion);
   /* through the scope a shot goes almost exactly where the crosshair is (moving still spoils it a little) */
@@ -609,16 +629,16 @@ const reach=g=>g.scope?99:g.rng*1.5,likes=g=>g.scope?28:g.rng*.75;
 function persona(f){const g=f.gun&&!f.giant?f.gun:null,r=Math.random(),ru=!g?.3:g.rng<20?.6:g.rng>30?.1:.3,k=g&&g.scope?'anchor':r<ru?'rush':r<ru+.45?'bal':'anchor';/* close-range markers push, long ones hang back */
  /* lean toward how people push and hold (learned): more of it the more matches have been watched */
  const P=Object.assign({k},PERSONA[k]),st=styleOf();P.push*=st.push;P.hold=P.hold.map(v=>v*st.hold);return P;}
-const learnedSpot=(f,c)=>spotValue(f.team,c.x,c.z)*[.5,1,1.3][G.diff|0];
+const learnedSpot=(f,c)=>dyeing()?0:spotValue(f.team,c.x,c.z)*[.5,1,1.3][G.diff|0];
 function threats(f){const out=[],T=now(),ai=f.ai;
  if(ai.tgt&&ai.tgt.alive)out.push({x:ai.tgt.x,z:ai.tgt.z});
- for(const [id,v] of INTEL[f.team]){if(T-v.t>6){INTEL[f.team].delete(id);continue;}const e=G.fighters.find(x=>x.id===id);if(!e||!e.alive||e===ai.tgt)continue;out.push(v);}
+ for(const [id,v] of INTEL[f.team]){if(T-v.t>6){INTEL[f.team].delete(id);continue;}const e=G.fighters.find(x=>x.id===id);if(!e||!e.alive||e===ai.tgt||e.team===f.team)continue;out.push(v);}
  if(ai.mem)out.push(ai.mem);
  /* no sighting at all: expect them where people usually are (learned) */
- if(!out.length){const g=likelyFoe(f.team,f);if(g)out.push(g);}
+ if(!out.length){const g=dyeing()?hunch(f):likelyFoe(f.team,f);if(g)out.push(g);}
  return out.slice(0,4);}
 function peekPoint(f,ai){const g=ai.goal,o=g.o;if(!o||o.h<1.15)return {x:g.x,z:g.z};/* a low bunker: just stand up */
- const th=threats(f)[0]||{x:g.x,z:g.z-(f.team===0?10:-10)};let dx=th.x-g.x,dz=th.z-g.z;const d=Math.hypot(dx,dz)||1;dx/=d;dz/=d;
+ const th=threats(f)[0]||{x:g.x,z:g.z-(sideOf(f)===0?10:-10)};let dx=th.x-g.x,dz=th.z-g.z;const d=Math.hypot(dx,dz)||1;dx/=d;dz/=d;
  const hw=Math.max(o.w||0,o.d||0,(o.r||0)*2,1.2)/2,sd=ai.pside||(ai.pside=Math.random()<.5?1:-1);
  if(Math.random()<.3)ai.pside=-sd;
  let px=o.x+(-dz)*sd*(hw+.55)-dx*.35,pz=o.z+dx*sd*(hw+.55)-dz*.35;
@@ -646,7 +666,7 @@ function roam(f,ai,th,mates,deep,sg,gn){
 }
 function plan(f,dt,D){G.clk=now();
  const ai=f.ai,P=ai.P||(ai.P=persona(f));ai.hurtT=(ai.hurtT==null?99:ai.hurtT)+dt;
- const sg=f.team===0?1:-1,TH=threats(f),mates=G.fighters.filter(m=>m!==f&&m.alive&&m.team===f.team);
+ const SD=sideOf(f),sg=SD===0?1:-1,TH=threats(f),mates=G.fighters.filter(m=>m!==f&&m.alive&&m.team===f.team);
  const foes=G.fighters.filter(e=>e.alive&&e.team!==f.team).length,lead=mates.length+1-foes;
  const vis=ai.tgt?G.fighters.filter(e=>e.alive&&e.team!==f.team&&Math.hypot(e.x-f.x,e.z-f.z)<25&&seeing(f,e)>0).length:0;
  const gn=f.net==null&&!f.giant?f.gun:null,far=!!(gn&&TH[0]&&Math.hypot(TH[0].x-f.x,TH[0].z-f.z)>reach(gn));
@@ -673,7 +693,7 @@ function plan(f,dt,D){G.clk=now();
  if(mode!==ai.mode)ai.modeT=0;
  if(ai.lane==null||Math.random()<.15)ai.lane=(Math.random()*3|0)-1;
  /* past the opponents it knows of: forward is back towards them, and the good side of a bunker is the other one */
- const lx=ai.lane*HX*.55,deep=G.mode==='ctf'&&ai.role==='def'?4:-99,th0=TH[0],turn=!!th0&&!th0.guess&&sg*(f.z-th0.z)<-3,list=COVER[turn?1-f.team:f.team];
+ const lx=ai.lane*HX*.55,deep=G.mode==='ctf'&&ai.role==='def'?4:-99,th0=TH[0],turn=!!th0&&!th0.guess&&sg*(f.z-th0.z)<-3,list=COVER[turn?1-SD:SD];
  let best=null,bs=-1e9;const top=[];
  for(const c of list){
   const d=Math.hypot(c.x-f.x,c.z-f.z);if(d<(bored?4.5:1.5)||d>(caught?9:16))continue;if(sg*c.z<deep||taken(c,mates))continue;
@@ -721,6 +741,7 @@ function stepBot(f,dt){
  ai.think-=dt;ai.tt=(ai.tt||0)+dt;
  /* the target slips behind a bunker: stop at once and remember where it was (no tracking through cover) */
  ai.los=(ai.los||0)-dt;
+ if(ai.tgt&&ai.tgt.team===f.team)ai.tgt=null;
  if(ai.tgt&&ai.los<=0){ai.los=.1;const t=ai.tgt;if(!t.alive||!seeing(f,t)){if(t.alive)ai.mem={x:t.x,z:t.z,t:2+Math.random()*1.5};ai.tgt=null;}}
  if(ai.think<=0){const el=ai.tt;ai.tt=0;ai.think=D.think*(.8+Math.random()*.5);
   /* spotting takes a moment: faster for someone straight ahead, close, running or shooting; slower at the edge of
@@ -736,6 +757,7 @@ function stepBot(f,dt){
   if(ai.tgt)seen(f.team,ai.tgt);
  }
  if(ai.mem){ai.mem.t-=dt;if(ai.mem.t<=0)ai.mem=null;}
+ const wash=washing(f,dt),aim=ai.tgt||wash;/* 染色大戰: a team-mate to wash, when there is nobody to shoot at */
  /* where to go: a flag job, the giant's push, or the next cover spot */
  const job=flagGoal(f);if(job||f.giant||ai.adv)ai.peek=false;/* an errand ends a look round the corner (it used to go on for ever, and the errand was never run) */
  if(job){ai.goal={x:job.x,z:job.z,job:true};ai.wait=0;}
@@ -799,25 +821,25 @@ function stepBot(f,dt){
  if(!ai.goal){f.aiming=false;return;}
  /* face: target if any, else where we run */
  let want=f.yaw;
- if(ai.tgt){const t=ai.tgt;want=Math.atan2(-(t.x-f.x),-(t.z-f.z));const dy=(1.3-.45*t.cr)*(t.scale||1)-1.35*(f.scale||1),dist=Math.hypot(t.x-f.x,t.z-f.z);f.pitch+=(Math.atan2(dy,dist)-f.pitch)*Math.min(1,6*dt);}
+ if(aim){const t=aim;want=Math.atan2(-(t.x-f.x),-(t.z-f.z));const dy=(1.3-.45*t.cr)*(t.scale||1)-1.35*(f.scale||1),dist=Math.hypot(t.x-f.x,t.z-f.z);f.pitch+=(Math.atan2(dy,dist)-f.pitch)*Math.min(1,6*dt);}
  else if(ai.mem){want=Math.atan2(-(ai.mem.x-f.x),-(ai.mem.z-f.z));f.pitch*=1-Math.min(1,4*dt);}/* watch where it last saw or heard someone */
  else if(gd>.4){want=Math.atan2(-gx,-gz);f.pitch*=1-Math.min(1,4*dt);}
  else if(f.carry&&!ai.goal.job)want=f.yaw;/* a short stop on the way home with the flag: no turning round */
  else{/* in cover: look toward where people usually come from (learned), else out toward the other side, scanning a little */
-  if(!ai.gT||G.clk-ai.gT>2){ai.gT=G.clk;ai.guess=likelyFoe(f.team,f);}
-  want=ai.guess?Math.atan2(-(ai.guess.x-f.x),-(ai.guess.z-f.z)):f.team===0?0:Math.PI;want+=Math.sin(G.time*.6+f.id*1.7)*(ai.guess?.45:.7);}
+  if(!ai.gT||G.clk-ai.gT>2){ai.gT=G.clk;ai.guess=dyeing()?hunch(f):likelyFoe(f.team,f);}
+  want=ai.guess?Math.atan2(-(ai.guess.x-f.x),-(ai.guess.z-f.z)):sideOf(f)===0?0:Math.PI;want+=Math.sin(G.time*.6+f.id*1.7)*(ai.guess?.45:.7);}
  let da=((want-f.yaw)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;if(!isFinite(da))da=0;f.yaw+=THREE.MathUtils.clamp(da,-D.turn*dt,D.turn*dt);
- f.aiming=!!(ai.tgt&&Math.abs(da)<.6);/* marker up to the eye while a target is in front */
+ f.aiming=!!(aim&&Math.abs(da)<.6);/* marker up to the eye while a target is in front */
  /* shoot in bursts when facing the target */
  f.cd-=dt;ai.burst-=dt;
  /* the crowd test (every map has to run smoothly with it): everybody shoots all the time, at the nearest opponent, seen or not */
- let sh=ai.tgt;if(G.mad){ai.burst=1;f.reload=0;f.dry=false;f.rsp=.4;if(!sh){let bd=1e9;for(const e of G.fighters)if(e.alive&&e.team!==f.team){const d=Math.hypot(e.x-f.x,e.z-f.z);if(d<bd){bd=d;sh=e;}}}}
+ let sh=aim;if(G.mad){ai.burst=1;f.reload=0;f.dry=false;f.rsp=.4;if(!sh){let bd=1e9;for(const e of G.fighters)if(e.alive&&e.team!==f.team){const d=Math.hypot(e.x-f.x,e.z-f.z);if(d<bd){bd=d;sh=e;}}}}
  /* a reload now and then (the pod pour is animated): no shots meanwhile */
  if(f.reload>0){f.reload-=dt;if(f.reload<=0)f.reload=0;return;}
  if(sh&&(G.mad||Math.abs(da)<.25)&&!f.dry&&!(f.s.sw>.3)){/* not while the marker changes hands */
   if(ai.burst<=-(1.2+Math.random()*1.5)*D.rest*(f.giant?.5:1))ai.burst=(f.giant?1.1:.5)+Math.random()*.6;
   const bg=!f.giant&&f.net==null&&f.gun||null,bal=bg?balOf(bg):null,td=Math.hypot(sh.x-f.x,sh.z-f.z);
-  if(ai.burst>0&&f.cd<=0&&(!bal||G.mad||td<reach(bg))){/* too far for this marker: no wasted paint, it moves up instead (plan) */f.cd=f.giant?1/12:1/8/(bg?bg.rof:1);
+  if(ai.burst>0&&f.cd<=0&&(!bal||G.mad||td<reach(bg))){/* too far for this marker: no wasted paint, it moves up instead (plan) */f.cd=f.giant?1/12:1/8/((bg?bg.rof:1)*boost(f.team).rof);
    const t=sh,dist=Math.hypot(t.x-f.x,t.z-f.z),ts=t.scale||1;
    f.s.muzzle(_v);
    const err=(.035+dist*.0025)*D.err*(bg?bg.spr:1);
@@ -829,7 +851,7 @@ function stepBot(f,dt){
     return;}
    ai.blk=0;
    /* a teammate in the line of fire: no shot, nobody hits their own people in the back */
-   if(!G.mad&&mateAhead(f,_v,_d,dist,bal)){f.cd=.1;return;}
+   if(!G.mad&&sh!==wash&&mateAhead(f,_v,_d,dist,bal)){f.cd=.1;return;}
    {const nb=bg&&bg.n||1,x=_d.x,y=_d.y,z=_d.z;for(let q=0;q<nb;q++){if(q){const c=bg.cone;_d.set(x+(Math.random()-.5)*c*2,y+(Math.random()-.5)*c*1.6,z+(Math.random()-.5)*c*2).normalize();}fire(f.team,f.id,_v,_d,null,bal,f.col);HOOK.fire&&HOOK.fire(f,_v,_d,bal);}if(nb>1)f.shots=(f.shots||0)+nb-1;}heard(f);
    sfx.shoot(.62,f.giant?'giant':bg?bg.id:'std',_v);
    f.shots=(f.shots||0)+1;const bm=bg?bg.mag:MAG;if(!f.giant&&f.shots>=bm*(.45+Math.random()*.3)){f.rlFrac=Math.max(0,1-f.shots/bm);f.shots=0;ai.burst=-1;
@@ -853,6 +875,7 @@ function updTags(){
   let el=TAGS.get(f);if(!el){el=document.createElement('div');el.className='ntag';box.appendChild(el);TAGS.set(f,el);}
   const d=Math.hypot(f.x-P.x,f.z-P.z),txt=(f.title?f.title+' · ':'')+(f.name||'');if(el._t!==txt)el.textContent=el._t=txt;
   el.classList.toggle('ai',!real);el.classList.toggle('r',f.team===0);el.classList.toggle('b',f.team===1);
+  {const w=dyeing()&&mate&&f.hp<99?Math.round(f.hp/5)*5:-1;if(el._w!==w){el._w=w;el.classList.toggle('dy',w>=0);if(w>=0)el.style.setProperty('--w',w+'%');}}
   el.style.transform=`translate(${((_tv.x+1)/2*W).toFixed(1)}px,${((1-_tv.y)/2*H).toFixed(1)}px) translate(-50%,-100%) scale(${Math.max(.7,Math.min(1.1,9/(d+3))).toFixed(2)})`;
   el.hidden=false;seen.add(f);}
  for(const [f,el] of TAGS)if(!seen.has(f))el.hidden=true;
@@ -869,7 +892,7 @@ function hud(dt){
   const R=ruleOf(G.mode),hd=$('hp');if(TX.oh!==!!R.oneHit){TX.oh=!!R.oneHit;hd.classList.toggle('oh',!!R.oneHit);}
   if(R.oneHit){const k=(R.freeze?'s':'')+p.plates+'/'+p.platesMax;if(hd.dataset.k!==k){hd.dataset.k=k;$('hpl').innerHTML='<b>'+(R.freeze?'打中變雪人':'一擊出局')+'</b>'+(p.platesMax?Array.from({length:p.platesMax},(_,i)=>`<i class="pl${i<p.plates?'':' x'}"></i>`).join('')+'<small>護板</small>':'');}}
   const pk=isFinite(p.pods)?p.pods:-1,pe=$('pods');if(pe.dataset.k!=pk){pe.dataset.k=pk;pe.hidden=pk<0;pe.innerHTML=pk<0?'':Array.from({length:3},(_,i)=>`<i class="${i<pk?'':'x'}"></i>`).join('')+'<small>彈管</small>';}}
- const hp=Math.round(100*Math.max(0,p.hp)/(p.maxHp||100));if(TX.hp!==hp){TX.hp=hp;setT('hpn',hp);$('hpbar').style.width=hp+'%';$('hpbar').style.background=hp>60?'#52e05a':hp>30?'#ffb347':'#ff4d5e';}
+ const hp=Math.round(100*Math.max(0,p.hp)/(p.maxHp||100));if(TX.hp!==hp||TX.hpd!==dyeing()){TX.hp=hp;TX.hpd=dyeing();setT('hpn',hp);$('hpbar').style.width=hp+'%';$('hpbar').style.background=dyeing()?'':hp>60?'#52e05a':hp>30?'#ffb347':'#ff4d5e';}
  infoT-=dt;if(infoT<=0){infoT=.2;const h=modeLine();if(TX.mi!==h){TX.mi=h;$('minfo').innerHTML=h;$('minfo').hidden=!h;}}
  fpsAcc+=dt;fpsN++;if(fpsAcc>.5){setT('fps',G.S&&G.S.fps?(fpsN/fpsAcc).toFixed(0)+' fps':'');fpsAcc=0;fpsN=0;}
 }
@@ -881,13 +904,14 @@ function modeLine(){
   return `第 ${G.round} 回合 · <b class="r">紅旗</b>${st(G.flags[0])} · <b class="b">藍旗</b>${st(G.flags[1])}`;}
  if(CUSTOM[M])return CUSTOM[M].line();
  if(M==='mis')return '';
+ if(M==='dye'){const P=G.player,b=boost(P.team);return `<b class="${P.team?'b':'r'}">你是${tname(P.team)}</b> · 個人 ${points(P.st||{})} 分`+(b.r?` · <b class="up">人少加強 ×${b.k.toFixed(1)}</b>`:'');}
  if(M==='giant')return `隊友重生剩 <b>${G.lives}</b> 次 · 巨人血量 <b class="b">${$('sb').textContent}</b>`;
  return '';
 }
 function feed(html,col,remote){if(!remote&&HOOK.feed)HOOK.feed(html,col);const d=document.createElement('div');d.innerHTML=html;if(col)d.style.color=col;const fd=$('feed');fd.prepend(d);while(fd.children.length>5)fd.lastChild.remove();setTimeout(()=>d.remove(),5500);}
 let msgT=0;function msg(t,col,sec){const m=$('msg');if(m._t!==t||!m.firstChild)m.textContent=m._t=t;m.style.color=col||'#fff';clearTimeout(msgT);if(sec)msgT=setTimeout(()=>{if(m._t===t)m.textContent=m._t='';},sec*1000);}
 /* your ball on someone: the mark round the crosshair and its sound (b body, h head, p armour plate, k out) */
-function hitMarker(k='b'){marker(k);if(k!=='k')sfx.hit(k);else sfx.hit('b');}
+function hitMarker(k='b'){marker(k);if(k==='w')sfx.wash();else if(k!=='s')sfx.hit(k==='k'?'b':k);}
 /* paint on you: the screen's edge, the way it came from, paint on the goggles, a shake */
 function flashDmg(att,col,n=2){const P=G.player;if(P)P.shake=Math.max(P.shake||0,.8);const c=hex(col||TEAM_COL[P?1-P.team:1]);const d=$('dmg');d.style.setProperty('--c',c);d.style.opacity=.6;setTimeout(()=>{d.style.opacity=0;},120);
  if(att&&att!==P)hitFrom(att.x,att.z,c);goggles(c,n,n>3?1.5:1);if(document.body.classList.contains('touch')&&navigator.vibrate)try{navigator.vibrate(n>3?90:35);}catch(e){}}
@@ -896,5 +920,5 @@ export function clearField(){
  for(const b of [...POOL[0],...POOL[1],GIANT_BOT])if(b)b.s.setVisible(false);
  if(G.player)G.player.arms.setVisible(false);
  for(const F of G.flags||[]){F.g.visible=false;F.ring.visible=false;}
- resetPaint();clearSnow();setBallSize(1);clearHud();$('msg').textContent='';$('feed').innerHTML='';{const g=$('goal');if(g)g.textContent='';}
+ stopDye();resetPaint();clearSnow();setBallSize(1);clearHud();$('msg').textContent='';$('feed').innerHTML='';{const g=$('goal');if(g)g.textContent='';}
 }

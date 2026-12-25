@@ -1714,7 +1714,7 @@ export class Body{
  constructor(team,scene,H=1.8,field=false){
   const L=soldierLib();this.L=L;
   this.gun=gunForSoldier('lod');scene.add(this.gun);/* the rig places the marker in world space */
-  this.S=new L.Soldier(soldierMat(team,field),()=>this.gun,H);if(field)this.S.team=team;
+  const mat0=soldierMat(team,field);this.mats=[];this.mats[team?1:0]=mat0;this.S=new L.Soldier(mat0,()=>this.gun,H);if(field)this.S.team=team;
   /* on the field: whoever is out of view is not drawn, and a light double of body and marker casts the shadow */
   if(field){const S=this.S,m=S.mesh,q=m.geometry.userData.lod;S.field=true;m.frustumCulled=true;m.castShadow=false;
    if(q.length>1){const d=new THREE.SkinnedMesh(q[3]||q[q.length-1],m.material);d.position.copy(m.position);d.quaternion.copy(m.quaternion);d.scale.copy(m.scale);d.bind(S.skel,m.bindMatrix);d.frustumCulled=false;d.userData.noTint=1;shadowOnly(d);d.layers.mask=m.layers.mask;m.parent.add(d);this.dbl=d;}}
@@ -1726,6 +1726,10 @@ export class Body{
  /* chest armour: loads the model if needed, then puts it on (if nothing else was asked for meanwhile) */
  setArmor(model,detail='lod'){this.wantArmor=model;if(this.fit&&model&&outfitOf(this.fit).vest&&A[outfitOf(this.fit).vest]){const v=outfitOf(this.fit).vest;if(this.S.armorModel!==v)this.S.setArmor(v,detail);return;}if(!model){this.S.setArmor(null);return;}
   loadModel(model).then(()=>{if(this.wantArmor===model&&this.S.armorModel!==model)this.S.setArmor(model,detail);}).catch(e=>console.warn('armour',e));}
+ /* the other side's colours: suit, vest, outfit, hat and the balls in the pod */
+ setTeam(t){const S=this.S;if(S.team===t)return;const vest=S.armorModel;if(S.setKnit){S.setKnit(null);S.setKnit=null;}S.team=t;S.mesh.material=this.mats[t]||(this.mats[t]=soldierMat(t,!!S.field));
+  this.S.pod.userData.ballMat.color.set(t===0?0xff2a86:0x1fc4ff);if(this.hat){this.hat.parent&&this.hat.parent.remove(this.hat);this.hat=null;if(this.hatOn&&!this.fit)this.setHat(true);}
+  if(vest)S.setArmor(vest);if(this.fit)this.setOutfit(this.fit,t);}
  /* f: {vx,vz,cr,alive,pitch,slide}; cam for the level of detail */
  update(dt,f,cam){
   const S=this.S,st=this.st,sp=Math.hypot(f.vx||0,f.vz||0),C=this.L.CLIPS;
@@ -1835,7 +1839,7 @@ export class FPArms{
  constructor(scene){
   const L=soldierLib();this.L=L;
   this.gun=gunForSoldier('hi');this.gun.userData.fp=true;scene.add(this.gun);
-  const mat=soldierMat(0);
+  const mat=soldierMat(0);this.mats=[mat];this.team=0;
   this.S=new L.Soldier(mat,()=>this.gun,1.8);
   this.root=new THREE.Group();this.root.rotation.order='YXZ';this.root.add(this.S.place);scene.add(this.root);this.root.matrixWorldAutoUpdate=false;/* placed by update() */
   this.root.add(this.S.pod,this.S.pod.userData.stream);this.S.pod.traverse(o=>{if(o.isMesh){if(o!==this.S.pod.userData.balls)o.material=o.material.clone();vmDepth(o);}});/* the paint pod of a reload, drawn like the arms */
@@ -1922,6 +1926,9 @@ export class FPArms{
  setGun(model,gripL){if(this.gun.userData.model===model){this.st.gripL=gripL||null;return;}const inner=swapGun(this.gun,'hi',model);
   inner.traverse(o=>{if(o.isMesh)fpOwn(o);});this.st.gripL=gripL||null;this.hook(model);if(this.look)dressGun(this.gun,...this.look,true);}
  setLook(skin,charm){this.look=[skin,charm];dressGun(this.gun,skin,charm,true);}
+ /* your own sleeves and gloves in the colours of your side */
+ setTeam(t){if(this.team===t)return;const S=this.S;if(S.setKnit){S.setKnit(null);S.setKnit=null;}this.team=t;if(!this.mats[t]){this.arms.material=this.mats[t]=soldierMat(t);vmDepth(this.arms);}else this.arms.material=this.mats[t];
+  S.pod.userData.ballMat.color.set(t===0?0xff2a86:0x1fc4ff);if(S.outfitId&&S.outfitId!=='none')this.setOutfit(S.outfitId,t);}
  setOutfit(id,team=0){const S=this.S;if(!S.setKnit){const base=this.arms.material;S.setKnit=(o,cool)=>{this.arms.material=o?knitMat(base,o,cool,S.meshInv0.clone().invert(),S.hu,handJoints(S)):base;};}
   return wear(S,id,{team,fp:true}).then(()=>{for(const h of S.outfitParts||[])h.traverse(o=>{if(o.isMesh&&!o.userData.vm){o.userData.vm=1;o.material=o.material.clone();vmDepth(o);}});});}
  /* the train's wheels: a push with every shot, and they roll along slowly as you walk */

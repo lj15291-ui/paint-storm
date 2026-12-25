@@ -50,11 +50,11 @@ export function checkPerm(r,c){
 const $=id=>document.getElementById(id);
 const WHAT={khead:'爆頭',k2:'雙殺',k3:'三殺',k4:'四殺',kace:'一人團滅！',kfire:'停不下來',ksnow:'變雪人'};
 let killT=0;const dots=[];
-export function killNotice(name,col,head,streak,title,kind='k1'){
+export function killNotice(name,col,head,streak,title,kind='k1',verb='淘汰'){
  const el=$('kill');if(!el)return;clearTimeout(killT);const own=kind!=='kmate';
  if(streak<=1)dots.length=0;if(own)dots.push(head?1:0);while(dots.length>Math.min(10,Math.max(1,streak)))dots.shift();
  const w=kind==='k4'&&streak>4?'連殺 ×'+streak:WHAT[kind]||'';
- el.innerHTML=`<i class="kb ${kind}"></i><div class="kt">${own?(w?`<em>${w}</em>`:'')+'淘汰':'<em>誤傷隊友</em>'} <b style="color:${col}">${esc(name)}</b>${own&&streak>1&&!/×/.test(w)?` <span>連殺 ×${streak}</span>`:''}${own?'':title?` <span>${esc(title)}</span>`:''}</div>`+
+ el.innerHTML=`<i class="kb ${kind}"></i><div class="kt">${own?(w?`<em>${w}</em>`:'')+verb:'<em>誤傷隊友</em>'} <b style="color:${col}">${esc(name)}</b>${own&&streak>1&&!/×/.test(w)?` <span>連殺 ×${streak}</span>`:''}${own?'':title?` <span>${esc(title)}</span>`:''}</div>`+
   (own&&streak>1?`<div class="kp">${dots.map(h=>`<i${h?' class="h"':''}></i>`).join('')}</div>`:'')+(own&&title?`<div class="ktt">${esc(title)}</div>`:'');
  el.hidden=false;el.classList.remove('go');void el.offsetWidth;el.classList.add('go');
  if(own)sfx.elim&&sfx.elim(head,!!title);

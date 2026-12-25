@@ -423,3 +423,15 @@ body.touch.tutm #hp,body.touch.tutm #ammo{display:none}
 @media (max-width:520px){.adm-f{grid-template-columns:1fr auto!important}}
 
 .st-about a{color:#8cc8ff}
+
+/* 染色大戰: how much of your own colour is left; theirs shows behind it */
+.dyem #hp .hic{display:none}.dyem #hp::after{content:"自己的顏色";order:-1;font-size:12px;font-weight:800;line-height:1.15;width:3em;text-align:center;color:#fff}
+.dyem #hp div{background:var(--dyT,var(--blue))}.dyem #hpbar{background:var(--dyO,var(--red))}.dyem.sideb{--dyO:var(--blue);--dyT:var(--red)}.dyem.sider{--dyO:var(--red);--dyT:var(--blue)}
+html.en.dyx .dyem #hp::after,html.en .dyem #hp::after{content:"YOUR COLOR"}
+#minfo .up{color:#ffd23f}
+.ntag.dy{padding-bottom:16px!important}.ntag.dy::before{content:"";position:absolute;left:50%;bottom:9px;width:46px;height:5px;margin-left:-23px;border-radius:3px;background:linear-gradient(90deg,var(--own) 0 var(--w),var(--oth) var(--w));box-shadow:0 0 0 1px #000a}
+.ntag.r{--own:var(--red);--oth:var(--blue)}.ntag.b{--own:var(--blue);--oth:var(--red)}
+#hitm.w{--mk:#52e05a}#hitm.s{--mk:#ffffff9c}
+.mc-dye{--bg:linear-gradient(115deg,#5a1036,#1b6fa8)}#modes .mc-dye{grid-column:1/-1}#pick .mc-dye{aspect-ratio:9.3/1}.mc-dye .mbg{background-position:50% 40%}
+#modes .mc-dye::after{content:"獨家玩法";position:absolute;right:14px;top:12px;font-size:13px;font-weight:900;color:#1a1204;background:var(--ac);border-radius:7px;padding:3px 10px}html.en #modes .mc-dye::after{content:"ONLY HERE"}
+@media (max-width:760px){#pick .mc-dye{aspect-ratio:3/1}}@media (max-width:480px){#modes .mc-dye::after{font-size:10px;padding:2px 7px;right:8px;top:8px}}

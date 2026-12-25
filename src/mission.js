@@ -62,7 +62,7 @@ function base(o){return Object.assign({time:240,goalText:'',rule:{},lives:3,used
  resp(f){if(f.isPlayer)return this.used<this.lives;return this.back?this.back(f):true;},
  step(dt){const P=G.player;if(!M)return;
   if(!P.alive&&!P.cnt){P.cnt=1;this.used++;if(this.used>=this.lives){endMatch(1,'復活次數用完了');return;}}
-  if(P.alive){P.cnt=0;/* health comes back when nobody has hit you for a while */P.calm=P.hp<(P.lh||100)?0:(P.calm||0)+dt;P.lh=P.hp;if(P.calm>3.5&&P.hp<P.maxHp){P.hp=Math.min(P.maxHp,P.hp+22*dt);P.lh=P.hp;}}
+  if(P.alive){P.cnt=0;/* health comes back when nobody has hit you for a while */P.calm=P.hp<(P.hpl||100)?0:(P.calm||0)+dt;P.hpl=P.hp;if(P.calm>3.5&&P.hp<P.maxHp){P.hp=Math.min(P.maxHp,P.hp+22*dt);P.hpl=P.hp;}}
   this.tick(dt,P);},
  goal(){return null;},timeUp(){endMatch(1,'時間到了');},
  left(){return `剩 ${Math.max(0,this.lives-this.used)} 次機會`;},

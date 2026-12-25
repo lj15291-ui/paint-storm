@@ -38,6 +38,8 @@ export function blobURL(seed){const c=document.createElement('canvas');c.width=c
 let ballIM=null,streakIM=null,trail=null,page=null,drops=null;
 const _c=new THREE.Color(),_mm=new THREE.Matrix4(),_qq=new THREE.Quaternion(),_ss=new THREE.Vector3(),_zz=new THREE.Vector3(0,0,1),_dv=new THREE.Vector3();
 const lin=new Map();const colOf=hex=>{let c=lin.get(hex);if(!c){c=new THREE.Color(hex);lin.set(hex,c);}return c;};
+/* 染色大戰: the size of each side's balls, and who wants to know where a ball burst */
+export const SIZE=[1,1],LAND={fn:null};
 let ballK=1;export function setBallSize(k){ballK=k;}/* snowballs are bigger */
 const TRN=7;
 export function initPaint(sc){
@@ -127,7 +129,7 @@ export function fire(team,owner,o,d,inherit,bal,col){
  /* the side a tired ball is pushed to comes from its direction, so everyone in an online room sees the same thing */
  let w=null;if(bal&&bal.w){const h=n=>{const q=Math.sin(n)*43758.5453;return (q-Math.floor(q))*2-1;},n=Math.round(d.x*1000)*12.9898+Math.round(d.y*1000)*78.233+Math.round(d.z*1000)*37.719;w=[h(n)*bal.w,h(n+1.7)*bal.w*.6];}
  if(balls.length>=MAXB)balls.shift();
- const nb={team,owner,p:o.clone(),o:o.clone(),v,tp,t:0,g:bal&&bal.g||1,dmg:bal&&bal.dmg||1,r:bal&&bal.r||0,k:bal&&bal.k||1,w,x:0,col:col||TEAM_COL[team]};balls.push(nb);
+ const nb={team,owner,p:o.clone(),o:o.clone(),v,tp,t:0,g:bal&&bal.g||1,dmg:bal&&bal.dmg||1,r:bal&&bal.r||0,k:bal&&bal.k||1,w,x:0,big:SIZE[team]||1,col:col||TEAM_COL[team]};balls.push(nb);
  puff(o,d);return nb;
 }
 
@@ -170,7 +172,7 @@ export function updatePaint(dt,bodies,onHit){
   if(hit){
    const P=_p0.clone().addScaledVector(_d,best);if(b.fx&&BFX.hit)BFX.hit(b,P,_d);
    if(hit.kind==='body'){_dv.copy(_d).negate();burst(P,_dv,b.col,12,2.2);onHit&&onHit(b,hit.body,hit.head,P);}
-   else{splat(b.col,hit,P,_d);const dd=EAR.distanceTo(P);if(dd<25)sfx.splat(P);}
+   else{splat(b.col,hit,P,_d,b.big);if(LAND.fn)LAND.fn(b,P);const dd=EAR.distanceTo(P);if(dd<25)sfx.splat(P);}
    balls.splice(i,1);continue;
   }
   if(b.t>3||b.p.y<-1){balls.splice(i,1);continue;}
@@ -184,7 +186,7 @@ let bAny=0;
 function drawBalls(){
  const n=balls.length;if(!n&&!bAny)return;bAny=n;
  const tp=trail.geometry.attributes.position.array,tc=trail.geometry.attributes.color.array;let q=0;
- for(let i=0;i<n;i++){const b=balls[i],d=EAR.distanceTo(b.p),k=(1+Math.min(1.7,d/16))*ballK,C=colOf(b.col);
+ for(let i=0;i<n;i++){const b=balls[i],d=EAR.distanceTo(b.p),k=(1+Math.min(1.7,d/16))*ballK*(b.big||1),C=colOf(b.col);
   _mm.makeScale(k,k,k);_mm.setPosition(b.p);ballIM.setMatrixAt(i,_mm);ballIM.setColorAt(i,C);
   _dv.copy(b.v).normalize();_qq.setFromUnitVectors(_zz,_dv);const L=Math.min(1.5,Math.max(.01,b.o.distanceTo(b.p)-.25));_ss.set(k,k,L);_mm.compose(b.p,_qq,_ss);streakIM.setMatrixAt(i,_mm);streakIM.setColorAt(i,C);
   for(let j=0;j<TRN-1;j++)for(const e of [j,j+1]){tp[q*3]=b.tp[e*3];tp[q*3+1]=b.tp[e*3+1];tp[q*3+2]=b.tp[e*3+2];tc[q*4]=C.r;tc[q*4+1]=C.g;tc[q*4+2]=C.b;tc[q*4+3]=.55*(1-e/(TRN-1));q++;}}
@@ -192,8 +194,8 @@ function drawBalls(){
  trail.geometry.setDrawRange(0,q);if(q)for(const k of ['position','color']){const a=trail.geometry.attributes[k];a.clearUpdateRanges();a.addUpdateRange(0,q*a.itemSize);a.needsUpdate=true;}
 }
 
-function splat(col,hit,P,dir){
- const k=Math.random()*4|0,s=.32+Math.random()*.22;
+function splat(col,hit,P,dir,big=1){
+ const k=Math.random()*4|0,s=(.32+Math.random()*.22)*big;
  if(hit.kind==='bunker'){
   const o=hit.obj,q=soup(o),i=q.I[hit.at],j=q.I[hit.at+1],l=q.I[hit.at+2];_v1.fromArray(q.P,i*3);_n.fromArray(q.P,j*3).sub(_v1).cross(_v2.fromArray(q.P,l*3).sub(_v1)).normalize();_m3.getNormalMatrix(o.matrixWorld);
   if(_n.dot(dir)>0)_n.negate();/* _n: the surface at the hit, facing the shooter */

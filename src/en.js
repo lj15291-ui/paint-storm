@@ -265,6 +265,29 @@ Esc 暫停|Esc pause
 打到隊友，隊友也會受傷（房主決定）|Shots at teammates hurt them too (set by the host)
 打到隊友，隊友不會受傷（房主決定）|Shots at teammates do not hurt them (set by the host)
 友方誤傷：關|Friendly fire is off
+染色大戰|Dye Battle
+5v5 · 被染就換隊|5v5 · Get dyed, switch sides
+沒有人會出局。漆噴到對手身上哪裡都算，噴在他旁邊也會濺到；整個人被染滿，就馬上變成你的隊友。對隊友噴，可以把他洗乾淨。人少的那隊漆彈更大、更快、更強。3 分鐘後人多的隊伍獲勝。|Nobody is ever out. Paint counts wherever it lands on an opponent, and balls that burst beside them splash too. Cover someone completely and they join your side at once. Shoot your teammates to wash them clean. The smaller side gets bigger, faster and stronger paintballs. After 3 minutes the bigger side wins.
+把對手染滿，他就變成你的隊友|Cover an opponent in your color and they join you
+所有人都變成紅隊了|Everybody is red now
+所有人都變成藍隊了|Everybody is blue now
+延長賽分出勝負|Decided in overtime
+時間到，紅隊人比較多|Time is up: more people on red
+時間到，藍隊人比較多|Time is up: more people on blue
+人數一樣！延長賽：下一個被染的決定勝負|All even! Overtime: the next one dyed decides it
+延長賽也沒有人被染，平手|Nobody was dyed in overtime either: a draw
+只剩你一個！你的漆彈變得超強|You are the last one! Your paintballs are super strong now
+洗乾淨隊友 +50|Teammate washed +50
+你被染成紅隊了！現在幫紅隊打|You were dyed red! Fight for red now
+你被染成藍隊了！現在幫藍隊打|You were dyed blue! Fight for blue now
+你是紅隊|You are red
+你是藍隊|You are blue
+變成|joins
+染到|Dyed
+被染|Got dyed
+洗回|Washed
+分數|Points
+連線目前支援：染色大戰、淘汰賽、奪旗賽、街機、雪人大作戰|Online play has: Dye Battle, Elimination, Capture the Flag, Arcade and Snowmen
 管理員|Admin
 管理員密碼|Admin password
 輸入後，槍、造型、稱號和劇情全部解鎖|Opens all guns, looks, titles and the story
@@ -785,6 +808,7 @@ export const P=[
 [/^找到 (\d+) 人$/,'$1 found'],[/^最近來過的 (\d+) 人$/,'the last $1 who were here'],[/^到 (\d+\/\d+ \d+:\d+)$/,'until $1'],[/^(\d+\/\d+ \d+:\d+) 更新$/,'updated $1'],[/^(\d+) 次$/,'$1 times'],[/^到 (\d+) 月 (\d+) 日 (\d+:\d+) 為止$/,'Until $1/$2, $3'],
 [/^載入中… (.+)$/,'Loading… $1'],
 [/^第 (\d+) 回合$/,'Round $1'],
+[/^個人 (\d+) 分$/,'$1 points of your own'],[/^個人 (\d+) 分 ·$/,'$1 points of your own ·'],[/^(\d+) 分$/,'$1 points'],[/^人少加強 ×(.+)$/,'Smaller side: ×$1'],[/^把 (.+) 洗乾淨 \+50$/,'~1 washed clean +50'],[/^人數 (\d+ : \d+)$/,'People $1'],[/^染到 (\d+) 人$/,'$1 dyed'],[/^洗回隊友 (\d+) 次$/,'$1 washes'],
 [/^第 (\d+) 回合 · 雪人$/,'Round $1 · Snowmen'],
 [/^第 (\d+) 回合 · 先贏 (\d+) 回合$/,'Round $1 · First to $2'],
 [/^第 (\d+) 回合 ·$/,'Round $1 ·'],

@@ -86,6 +86,10 @@ export const sfx={
  lose(){for(const [f,k,d] of [[392,0,.22],[349,.18,.22],[294,.36,.6]])tone(f,f*.985,d,.15,'triangle',k,true);},
  flag(good){if(good){tone(660,660,.1,.16,'square');tone(990,990,.2,.14,'square',.1,true);}else{tone(440,440,.14,.16,'square');tone(330,330,.24,.16,'square',.14,true);}},
  freeze(P){const to=P?at(P,8,60):master;if(!to)return;noise(.22,5200,1800,.4,'bandpass',1.4,true,to);for(const [f,d] of [[2637,0],[3136,.05],[3951,.1]])tone(f,f*.98,.3,.1,'sine',d,true,to);tone(180,70,.16,.3,'triangle',0,false,to);},
+ /* somebody changes colour: a big wet splash and a slide up */
+ dye(P){const to=P?at(P,9,60):master;if(!to)return;noise(.34,900,240,.55,'lowpass',.9,true,to);noise(.2,3200,900,.3,'bandpass',1,true,to,.05);tone(180,720,.24,.2,'sine',.03,false,to);tone(523,784,.2,.12,'triangle',.18,true,to);},
+ /* paint coming off a team-mate */
+ wash(){noise(.07,2600,4200,.16,'bandpass',1.4,false);tone(988,1319,.07,.08,'sine');},
  thaw(P){const to=P?at(P,8,60):master;if(!to)return;noise(.16,2400,5200,.3,'bandpass',1.2,true,to);for(const [f,d] of [[784,0],[988,.06],[1319,.12]])tone(f,f,.22,.13,'triangle',d,true,to);},
  ping(P){const to=P?at(P,14,90):master;if(!to)return;tone(1480,1480,.09,.18,'sine',0,true,to);tone(1976,1976,.16,.16,'sine',.09,true,to);},
  /* menus */
