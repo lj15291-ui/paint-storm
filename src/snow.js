@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {SN} from './snowfeet.js';
 import {burst} from './paint.js';
 import {HX,HZ} from './layout.js';
-import {collide} from './physics.js';
+import {collide,blocked} from './physics.js';
 import {sfx} from './sound.js';
 import {A,lodObject,modelBounds} from './assets.js';
 import {moving} from './gfx.js';
@@ -36,7 +36,7 @@ const man=f=>{let g=men.get(f);if(g&&(g.userData.team!==f.team||A.xm_snowman&&!g
 /* one snowman of each side stands ready (unseen) before the match */
 export function readySnow(L){for(const t of [0,1]){const f=L.find(q=>q.team===t);if(f)man(f);}}
 /* f turns into a snowman where it stands */
-export function freeze(f){f.frozen=true;f.thaw=0;f.tz=(f.tz||0)+1;/* every time takes a little longer to thaw */f.fz=0;f.vx=f.vz=0;
+export function freeze(f){f.frozen=true;f.thaw=0;f.tz=(f.tz||0)+1;f.frT=performance.now()/1000;f.traps=0;{const R=f.ai&&f.ai.res;if(R&&(R.st==='go'||R.st==='help')){R.m.traps=(R.m.traps||0)+1;R.m.trT=f.frT;}if(f.ai)f.ai.res=f.ai.guard=null;}/* an ambush: whoever comes next is more careful *//* every time takes a little longer to thaw */f.fz=0;f.vx=f.vz=0;
  const g=man(f);
  g.position.set(f.x,0,f.z);g.rotation.y=(f.yaw||0)+Math.PI;g.visible=true;g.scale.setScalar(.01);
  _v.set(f.x,1,f.z);for(let i=0;i<3;i++)burst(_v,UP,0xeef6ff,12,3.4);sfx.freeze&&sfx.freeze({x:f.x,y:1,z:f.z});}
@@ -55,13 +55,46 @@ export function stepSnow(dt,decide){
    f.thaw=n?f.thaw+dt/(THAW+.8*Math.min(5,Math.max(0,(f.tz||1)-1)))*(1+.35*(n-1)):Math.max(0,f.thaw-dt*.4);if(f.thaw>=1){thaw(f,by);continue;}}
   g.userData.fill.scale.setScalar(Math.max(.001,f.thaw));}
 }
-/* a computer player's errand: free the nearest frozen team-mate, one helper each (two when it is quiet) */
+/* a computer player and a frozen team-mate. Nobody just runs there any more, straight into whoever froze him:
+   wait = the place is watched: take cover near it (game.js plan(), ai.guard) and fight back until nobody has been seen there for a while;
+   go   = it looks clear, or somebody covers, or there is no time left: from cover to cover, then the last stretch at a run;
+   help = beside him: down on the side the danger cannot see, eyes on the danger, shooting back; off again when it gets too hot.
+   One helper each, the others nearby may cover him. */
+const PATIENCE={rush:[2,4],bal:[4,7],anchor:[6,10]},CALM={rush:.6,bal:1.4,anchor:2.2};
+const rr=(a,b)=>a+Math.random()*(b-a),hy=Math.hypot;
+/* the opponents this side knows of who can see that place: [{x,z,age}] */
+function watchers(team,x,z){return H.known(team).filter(e=>e.age<3.5&&hy(e.x-x,e.z-z)<30&&!blocked(e.x,e.z,x,z,1.15));}
+function spotBy(f,m,W){let b=null,bs=-1e9;for(let k=0;k<8;k++){const a=k*.785+(f.slot||0)*.3,q={x:m.x+Math.cos(a)*1.15,z:m.z+Math.sin(a)*1.15},x=q.x,z=q.z;collide(q,.5);const off=hy(q.x-x,q.z-z);if(hy(q.x-m.x,q.z-m.z)>REACH-.25)continue;
+  let s=-off*4-hy(q.x-f.x,q.z-f.z)*.12;for(const e of W)s+=blocked(e.x,e.z,q.x,q.z,.9)?3:hy(e.x-q.x,e.z-q.z)*.03;if(s>bs){bs=s;b=q;}}return b||{x:m.x,z:m.z};}
 export function rescue(f){
- if(f.ai.tgt&&Math.hypot(f.ai.tgt.x-f.x,f.ai.tgt.z-f.z)<14)return null;let best=null,bd=24;
- for(const m of G.fighters){if(!m.frozen||m.team!==f.team)continue;const d=Math.hypot(m.x-f.x,m.z-f.z);if(d>=bd)continue;
-  let closer=0;for(const q of G.fighters)if(q!==f&&q.alive&&q.ai&&q.team===f.team&&Math.hypot(q.x-m.x,q.z-m.z)<d)closer++;if(closer>0)continue;bd=d;best=m;}
- if(!best)return null;/* a fixed place beside it, so the way there is worked out once and not every frame */
- /* on its own side of it if somebody can stand there, else the next free side round it (never inside a bunker) */
- const a0=(f.slot||0)*1.26;let q=null;for(let k=0;k<8;k++){const a=a0+(k%2?1:-1)*Math.ceil(k/2)*.785;q={x:best.x+Math.cos(a)*.95,z:best.z+Math.sin(a)*.95};const x=q.x,z=q.z;collide(q,.62);if(Math.hypot(q.x-x,q.z-z)<.02)break;}
- return {x:q.x,z:q.z};
+ const ai=f.ai,P=(ai.P&&ai.P.k)||'bal',T=performance.now()/1000;let R=ai.res;ai.guard=null;
+ if(R&&(!R.m.frozen||R.m.team!==f.team))R=ai.res=null;
+ if(!R||T>R.pick){let best=null,bd=26,cover=null,cd=16;
+  for(const m of G.fighters){if(!m.frozen||m.team!==f.team)continue;const d=hy(m.x-f.x,m.z-f.z);let closer=false;
+   for(const q of G.fighters)if(q!==f&&q.alive&&q.ai&&q.net==null&&!q.isPlayer&&q.team===f.team&&(q.ai.res&&q.ai.res.m===m&&q.ai.res.st!=='cover'||!q.ai.res&&hy(q.x-m.x,q.z-m.z)<d-1)){closer=true;break;}
+   if(closer){if(d<cd){cd=d;cover=m;}}else if(d<bd){bd=d;best=m;}}
+  const m=best||cover;if(!m){ai.res=null;return null;}
+  if(!R||R.m!==m||(R.st==='cover')!==!best){R=ai.res={m,st:best?'wait':'cover',t0:T,end:T+rr(...PATIENCE[P]),hot:T,at:null};if(best&&!watchers(f.team,m.x,m.z).length&&T-(m.frT||-9)>1.5)R.hot=T-9;}
+  R.pick=T+1.2;}
+ const m=R.m,d=hy(m.x-f.x,m.z-f.z);
+ if(!(T<R.chk)){R.chk=T+.25+Math.random()*.1;R.W=watchers(f.team,m.x,m.z);if(R.W.length)R.hot=T;
+  /* keep an eye on where the danger was */
+  if(!ai.tgt&&!ai.mem&&R.W.length){const e=R.W.reduce((a,b)=>a.age<b.age?a:b);ai.mem={x:e.x,z:e.z,t:1.6};}
+  const us=G.fighters.filter(q=>q.team===f.team&&q.alive),them=G.fighters.filter(q=>q.team!==f.team&&q.alive).length,last=us.length===1;
+  /* a team-mate close by who is busy with them right now, so somebody can go */
+  const covered=us.some(q=>q!==f&&hy(q.x-m.x,q.z-m.z)<16&&(q.isPlayer||q.net!=null?q.shotAt!=null&&q.shotAt-G.time>=0&&q.shotAt-G.time<1.2:q.ai&&q.ai.tgt));
+  const trap=Math.min(3,m.traps||0),clear=!R.W.length&&T-R.hot>CALM[P]*(last?1.6:1)+trap*1.5&&T-(m.trT||-9)>trap*2,late=G.time<22||T>R.end&&!last;
+  if(R.st==='wait'){if(clear||covered&&R.W.length<=1&&T-R.t0>1.5+trap*2&&Math.random()<.3||late&&R.W.length<=1||T>R.end+4&&(covered||R.W.length<=1)||G.time<14){R.st='go';R.g0=T;}}
+  else if(R.st==='go'){/* somebody shows up on the way: back behind cover, unless he is nearly there */
+   const now=R.W.filter(e=>e.age<.8).length,near=ai.tgt&&hy(ai.tgt.x-f.x,ai.tgt.z-f.z)<11;
+   if(d>4&&G.time>14&&(ai.hurtT<.8||now>(covered||late?1:0)||near)){R.st='wait';R.hot=T;R.end=Math.max(R.end,T+rr(1.5,4));}
+   else if(d<REACH)R.st='help';}
+  else if(R.st==='help'){if(d>REACH+.6)R.st='go';
+   /* hit, or two at once and not nearly done: away from here, and wait for a better moment */
+   else if((ai.hurtT<.8||R.W.filter(e=>e.age<.5).length>=2&&!covered)&&m.thaw<.55&&G.time>10){R.st='wait';R.hot=T;R.end=T+rr(2,5);R.at=null;}}
+ }
+ if(R.st==='wait'||R.st==='cover'){R.at=null;ai.guard=m;return null;}
+ if(d>9&&R.st==='go'){ai.adv={x:m.x,z:m.z};return null;}
+ if(!R.at)R.at=spotBy(f,m,R.W||[]);
+ return {x:R.at.x,z:R.at.z,low:R.st==='help'};
 }

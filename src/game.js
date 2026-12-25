@@ -99,7 +99,7 @@ export function initGame(scene,cam){
  G.player=makePlayer(scene);
  /* the 5v5 roster up front, so the first match starts without a hitch */
  for(let k=0;k<5;k++){bot(0,k);bot(1,k);}
- makeFlags(scene);initSnow(G,{thawed});initDye(G,{turned,saved,shift:(f,t)=>{HOOK.turn&&HOOK.turn(f,null,t,1);},mark:hitMarker,end:endMatch,tname,say:t=>{msg(t,'#ffd23f',3);feed(t,'#ffd23f');}});initHud(G);radarMap(G.map);G.boardTitle=()=>MODES[G.mode]?MODES[G.mode].name+(G.mode==='giant'?'':' · '+DIFFS[G.diff].name)+(rounds()?' · 第 '+G.round+' 回合':''):'';
+ makeFlags(scene);initSnow(G,{thawed,known:t=>{const T=now(),o=[];for(const [id,v] of INTEL[t]){const e=G.fighters.find(q=>q.id===id);if(e&&e.alive&&e.team!==t)o.push({x:v.x,z:v.z,age:T-v.t});}return o;}});initDye(G,{turned,saved,shift:(f,t)=>{HOOK.turn&&HOOK.turn(f,null,t,1);},mark:hitMarker,end:endMatch,tname,say:t=>{msg(t,'#ffd23f',3);feed(t,'#ffd23f');}});initHud(G);radarMap(G.map);G.boardTitle=()=>MODES[G.mode]?MODES[G.mode].name+(G.mode==='giant'?'':' · '+DIFFS[G.diff].name)+(rounds()?' · 第 '+G.round+' 回合':''):'';
 }
 /* another map: its bunkers are in place, so work out the cover spots again */
 export function mapChanged(){buildCover();radarMap(G.map);}
@@ -196,7 +196,7 @@ function spawn(f,fresh){
  if(f.frozen)unfreezeQuiet(f);
  const sg=f.team===0?1:-1;
  if(f.giant){f.x=(Math.random()-.5)*4;f.z=sg*(HZ-3.2);}
- else{const n=f.nTeam||5,gap=Math.min(4.2,38/Math.max(1,n-1));f.x=(f.slot-(n-1)/2)*gap+(Math.random()-.5)*Math.min(2.4,gap*.6);if(f.ai){const a=f.ai;a.lane=null;a.via=null;a.peek=false;a.hurtT=99;a.stand=0;a.goal=null;a.mode=null;a.want=null;a.modeT=0;a.recent=[];a.bad=[];a.route=null;a.rkey=null;a.stk=0;a.seed=(Math.random()*1e9)|0;}f.z=sg*(HZ-2.2);}
+ else{const n=f.nTeam||5,gap=Math.min(4.2,38/Math.max(1,n-1));f.x=(f.slot-(n-1)/2)*gap+(Math.random()-.5)*Math.min(2.4,gap*.6);if(f.ai){const a=f.ai;a.lane=null;a.via=null;a.peek=false;a.hurtT=99;a.stand=0;a.goal=null;a.res=null;a.guard=null;a.mode=null;a.want=null;a.modeT=0;a.recent=[];a.bad=[];a.route=null;a.rkey=null;a.stk=0;a.seed=(Math.random()*1e9)|0;}f.z=sg*(HZ-2.2);}
  f.yaw=f.team===0?0:Math.PI;f.pitch=0;
  f.maxHp=f.giant?1500:100;f.hp=f.maxHp;f.alive=true;f.vx=f.vz=0;f.cr=0;f.rt=0;f.ammo=f.isPlayer?PMAG():9999;f.inv=1.5;f.carry=null;
  f.reload=0;f.shots=0;
@@ -372,7 +372,7 @@ function onHit(ball,body,head,P){
  if(f.isPlayer){sfx.hurt();flashDmg(att,ball.col,f.hp<=0?4:2);}
  if(att&&att.isPlayer){hitMarker(f.hp<=0&&att.team!==f.team?'k':head?'h':'b');if(att.team!==f.team){G.stats.hits++;const d=Math.hypot(f.x-att.x,f.z-att.z);if(f.hp<=0&&d>(G.stats.far||0))G.stats.far=d;}}
  HOOK.hit&&HOOK.hit(f,att,P,ball,head,false);alarmed(f,att);
- if(f.hp<=0){f.alive=false;f.rt=0;if(R.freeze&&!f.giant)freeze(f);HOOK.elim&&HOOK.elim(f,att,head);
+ if(f.hp<=0){f.alive=false;f.rt=0;if(R.freeze&&!f.giant){freeze(f);if(att&&att.team!==f.team)seen(f.team,att);/* his side has noticed where that came from */}HOOK.elim&&HOOK.elim(f,att,head);
   /* taking out your own teammate scores for the other side */
   const tk=!!att&&att!==f&&att.team===f.team;
   if(f.st)f.st.d++;if(att&&!tk&&att.st){att.st.k++;if(head)att.st.h++;}
@@ -688,7 +688,8 @@ function plan(f,dt,D){G.clk=now();
  const caught=ai.tgt&&!arrived&&ai.goal&&!ai.goal.dive&&P.k!=='rush'&&Math.hypot(ai.goal.x-f.x,ai.goal.z-f.z)>4;
  if(far&&arrived&&mode!=='ret')ai.hold-=dt*2;/* nobody within range of its marker: do not sit here long */
  else if((!TH.length||TH[0].guess)&&arrived&&!ai.tgt)ai.hold-=dt*1.3;/* nobody about (only a guess where they might be): move on sooner */
- const need=!ai.goal||ai.goal.job||bored||(arrived&&ai.hold<=0&&!ai.peek)||(mode==='ret'&&ai.mode!=='ret')||(mode==='flank'&&ai.mode!=='flank')||caught;
+ const GD=ai.guard,stray=!!GD&&!!ai.goal&&!ai.goal.dive&&Math.hypot(ai.goal.x-GD.x,ai.goal.z-GD.z)>15&&ai.modeT>1.5;/* 雪人大作戰: stay near the frozen team-mate, behind something */
+ const need=!ai.goal||ai.goal.job||stray||bored||(arrived&&ai.hold<=0&&!ai.peek)||(mode==='ret'&&ai.mode!=='ret')||(mode==='flank'&&ai.mode!=='flank')||caught;
  if(!need)return;
  if(mode!==ai.mode)ai.modeT=0;
  if(ai.lane==null||Math.random()<.15)ai.lane=(Math.random()*3|0)-1;
@@ -713,6 +714,7 @@ function plan(f,dt,D){G.clk=now();
   s-=Math.abs(c.x-lx)/HX*2.2+d*.12;
   if(ai.goal&&c.x===ai.goal.x&&c.z===ai.goal.z)s-=mode==='ret'?0:3;
   s+=rnd01(ai.seed,c.k)*P.rand+Math.random()*.6;/* a liking for some spots that lasts the whole life, plus a little chance */
+  if(GD){const g=Math.hypot(c.x-GD.x,c.z-GD.z);s-=Math.max(0,g-10)*.9+Math.max(0,3-g)*1.5;}
   s+=learnedSpot(f,c,mode);
   top.push({c,s});}
  /* the best few by that score, checked again with the real walking distance round the bunkers (a spot just across the
@@ -760,7 +762,7 @@ function stepBot(f,dt){
  const wash=washing(f,dt),aim=ai.tgt||wash;/* 染色大戰: a team-mate to wash, when there is nobody to shoot at */
  /* where to go: a flag job, the giant's push, or the next cover spot */
  const job=flagGoal(f);if(job||f.giant||ai.adv)ai.peek=false;/* an errand ends a look round the corner (it used to go on for ever, and the errand was never run) */
- if(job){ai.goal={x:job.x,z:job.z,job:true};ai.wait=0;}
+ if(job){ai.goal={x:job.x,z:job.z,job:true,low:job.low};ai.wait=0;}
  else if(f.giant){if(!ai.goal||ai.goal.job||ai.wait<=0){const tg=G.fighters.filter(e=>e.team!==f.team&&e.alive);const e=tg[Math.random()*tg.length|0];
    ai.goal=e?{x:THREE.MathUtils.clamp(e.x+(Math.random()-.5)*6,-HX+2,HX-2),z:THREE.MathUtils.clamp(e.z+(f.team===0?4:-4),-HZ+2,HZ-2)}:{x:0,z:0};ai.wait=2.5+Math.random()*2;}}
  else if(ai.adv){if(!ai.goal||ai.goal.job||ai.wait<=0){
@@ -802,7 +804,7 @@ function stepBot(f,dt){
   /* at cover: crouched behind it; now and then lean / step out to look and shoot, then back */
   const low=ai.goal.o&&ai.goal.o.h<1.15;
   if(ai.up>0)ai.up-=dt;
-  const up=f.giant||ai.goal.job||ai.up>0||ai.peek&&!low||(ai.tgt&&ai.burst>0&&low);
+  const up=f.giant||ai.goal.job&&!ai.goal.low||ai.goal.low&&ai.tgt&&ai.burst>0||ai.up>0||ai.peek&&!low||(ai.tgt&&ai.burst>0&&low);
   f.cr+=((up?0:1)-f.cr)*Math.min(1,6*dt);}
  if(!f.giant&&!ai.goal.job&&!ai.adv&&ai.P){const atC=Math.hypot(ai.goal.x-f.x,ai.goal.z-f.z)<(ai.room>0?1.1:.6)||ai.peek;
   if(atC){ai.peekT-=dt;if(ai.peekT<=0){ai.peek=!ai.peek;
