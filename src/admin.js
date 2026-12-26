@@ -1,6 +1,7 @@
 /* the two passwords in the settings and what they open; saying hello to the game's server now and then; the page somebody sees who has been
    banned. The passwords are checked by the server (server.js, "the two passwords") and are nowhere in these files: all that is kept here is the
    signed pass the server gives for a right one */
+import {sawBefore} from './sorry.js';
 import {ADM,SAVE,GUNS,ARMORS,LOOKS,persist} from './meta.js';
 import {SKINS,CHARMS} from './cosmetics.js';
 import {OUTFITS} from './outfit.js';
@@ -60,11 +61,11 @@ function switchTo(j){try{if(j)localStorage.setItem('ps2_adm',JSON.stringify({t:j
 export async function openDesk(){if(!MYH)hello();try{const m=await import('./desk.js');$('settings').hidden=true;m.showDesk({pass:deskPass,lock:lockDesk,toast:H.toast,me:()=>MYH});}catch(e){console.warn('desk',e);H.toast('後台載入失敗，再試一次');}}
 
 /* ---------- hello ---------- */
-let MYH=null,last=-1e9,timer=0,banned=null;
+let toldTr=0,MYH=null,last=-1e9,timer=0,banned=null;
 export async function hello(){
  const c=await cfg();if(!c.ok)return;last=performance.now();let j=null;
  try{const r=await fetch('api/hi',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...ident(),n:SET.nick,dv:document.body.classList.contains('touch')?'phone':'pc',md:G.state==='play'||G.state==='pause'?G.mode:'',mp:G.state==='play'||G.state==='pause'?G.map:'',adm:admPass()||undefined,dk:deskPass()||undefined})});if(!r.ok)return;j=await r.json();}catch(e){return;}
- if(j.me){MYH=j.me;setMe(j.me);}
+ if(j.me){MYH=j.me;setMe(j.me);}if(j.vet)sawBefore();if(j.tr&&j.tr.b>j.tr.of/2&&!toldTr){toldTr=1;setTimeout(()=>H.toast(`注意：伺服器這個月的流量已經用了 ${Math.round(j.tr.b/j.tr.of*100)}%`,9000),2500);}
  /* another password was set on the server since: back to the ordinary game */
  if(j.adm===false&&admPass()){drop(LS,'ps2_adm');drop(SS,'ps2_desk');try{sessionStorage.setItem('ps2_say','管理員密碼換過了，請重新輸入');}catch(e){}if(H.busy())paint();else location.reload();}
  showBan(j.ban||null);

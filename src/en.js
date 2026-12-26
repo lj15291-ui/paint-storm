@@ -221,6 +221,42 @@ Esc 暫停|Esc pause
 等房主開戰|Waiting for the host
 連線要在遊戲網站上玩（lj15291-ui.github.io/paint-storm），這個預覽頁連不出去。|Online play only works on the game's website (lj15291-ui.github.io/paint-storm), not on this preview page.
 連線中…|Connecting…
+風暴元老|Storm Veteran
+傳奇造型|Legendary outfit
+親愛的玩家：|Dear players,
+漆彈風暴製作團隊|The Paint Storm team
+對不起，這次是我們的錯|We are sorry. This was our mistake
+12 月 25 日晚上，漆彈風暴突然打不開了。有人正在玩，有人正要和同學開房間，就這樣被打斷。我們想把整件事說清楚，也想好好跟你道歉。|On the evening of 25 December, Paint Storm suddenly would not open. Some of you were in the middle of a match, some were about to open a room with friends. We want to explain exactly what happened, and to say sorry properly.
+發生了什麼事|What happened
+遊戲原本放在一台免費的主機上，每個月最多只能傳出 5 GB 的資料。12 月 25 日晚上，這個月的 5 GB 用完了，主機公司就把網站停掉，要到 2027 年 1 月 1 日才會重新打開。|The game ran on a free server that may send out at most 5 GB of data a month. On the evening of 25 December the 5 GB for this month were used up, so the hosting company stopped the site until 1 January 2027.
+為什麼會用完|Why it ran out
+漆彈風暴的模型和圖片很大，每打開一次，主機就要傳出 56 MB 以上，不到 100 次就會把整個月的量用光。這件事我們應該在一開始就算好，但是我們沒有算，也沒有設提醒，等到發現的時候網站已經停了。不是你的網路或電腦有問題，是我們沒有做好。|The models and pictures of Paint Storm are large. Each time the game was opened the server sent out 56 MB or more, so fewer than 100 visits used up the whole month. We should have worked this out at the start. We did not, and we had no warning set, so we only noticed when the site was already down. Nothing was wrong with your network or your computer. We did not do our job well.
+對你造成的影響|What this meant for you
+原本的網址到 1 月 1 日之前都打不開，要換網址才玩得到。|The first address does not open until 1 January, and you need another address to play.
+排行榜、Google 登入和雲端存檔都停了。|The rankings, Google sign-in and cloud saves stopped.
+從 25 日晚上到 26 日早上，完全不能和同學連線。|From the evening of the 25th to the morning of the 26th you could not play with friends at all.
+換了網址以後，看不到你之前的金幣、槍和稱號。|At the new address you do not see your earlier coins, markers and titles.
+你原本的存檔沒有刪掉，還在原本的網址，等它重新打開就看得到。|Your earlier save has not been deleted. It is still at the first address, and you will see it when that opens again.
+我們改了什麼|What we changed
+大檔案搬到別的地方，不再用那台主機傳。|The large files moved somewhere else and are no longer sent by that server.
+遊戲檔案只下載一次，之後打開就不用再下載。|The game files are downloaded once. After that, opening the game downloads nothing.
+連線改成玩家的電腦直接互連，大部分時候不用靠伺服器也能一起玩。|Players' computers now connect to each other directly, so most of the time you can play together without the server.
+1 月 1 日以後，你在新網址得到的東西可以搬回原本的存檔，兩邊會加在一起，這幾天不會白玩。|After 1 January you can carry what you earned at the new address back to your earlier save. The two are added together, so these days do not count for nothing.
+主機的流量用到一半，我們就會收到提醒，不會再等到停掉才知道。|We now get a warning when half of the server's allowance is used, instead of finding out when it stops.
+一點心意|A small thank-you
+我們做了一套傳奇造型「風暴元老」，送給這次受影響的每一位玩家。它不能買，也抽不到，以後不會再發。它補不回你被打斷的那場比賽，只是想讓你知道，我們記得你在這裡。|We made a legendary outfit, Storm Veteran, for every player who was affected. It cannot be bought or drawn from a box, and it will not be given out again. It does not bring back the match that was cut short. We only want you to know that we remember you were here.
+再說一次，對不起。謝謝你還願意打開漆彈風暴。|Once more: we are sorry. Thank you for still opening Paint Storm.
+2026 年 12 月 26 日|26 December 2026
+原本的網址回來了|The first address is back
+你在這裡得到的金幣、物品、稱號和成績，可以搬回原本的存檔，兩邊會加在一起。搬過去以後，請在原本的網址玩，那裡有排行榜和雲端存檔。|You can carry the coins, items, titles and results you earned here back to your earlier save. The two are added together. After that, please play at the first address, where the rankings and cloud saves are.
+帶著進度回去|Go back with my progress
+先留在這裡|Stay here for now
+這些進度已經搬回來過了|This progress has been carried over already
+這個月的流量|Sent this month
+領取造型|Claim the outfit
+回到大廳|Back to the lobby
+拿到傳奇造型「風暴元老」，已經幫你穿上了！|You got the legendary outfit Storm Veteran, and you are wearing it now!
+黑鋼護甲、閃電紋披掛，背上有一顆會發光的風暴核心。送給 2026 年 12 月伺服器停機時還在的玩家，不會再發。紅隊是紅布，藍隊是藍布。只改外觀。|Black steel armour with lightning lines and a glowing storm core on the back. For the players who were here when the server stopped in December 2026; never given out again. Red cloth for the red team, blue for the blue team. Looks only.
 換另一條路試試…最多要等 1 分鐘|Trying another way… this can take up to a minute
 找到房間了，但你們的網路不讓兩台電腦直接連。換家裡的 Wi-Fi 或手機熱點再試試|The room is there, but your networks do not let the two computers connect. Try home Wi-Fi or a phone hotspot
 現在連不上，可能是這裡的網路擋住了。換一個網路再試試|Cannot connect right now. This network may be blocking it. Try a different network
@@ -808,7 +844,7 @@ const one='([^ ·\\u3400-\\u9fff]+|空白鍵|左鍵|中鍵|右鍵|(?:右|數字�
 const key=w=>new RegExp('^((?:(?:右|數字區|側鍵) )?[^ ·]+(?: [^ ·]+){0,3}) '+w+'$');
 export const P=[
 /* the creator's desk */
-[/^開著 1 個房間$/,'1 room open'],[/^開著 (\d+) 個房間$/,'$1 rooms open'],[/^昨天 ([\d,]+) (?:人|場)$/,'yesterday $1'],[/^今天新來 ([\d,]+) 人$/,'$1 new today'],[/^今天連線 ([\d,]+) 場$/,'$1 online today'],[/^打過比賽的 ([\d,]+) 人$/,'$1 have played a match'],
+[/^進度搬回來了：金幣 \+(\d+)$/,'Your progress is here: coins +$1'],[/^雪花 \+(\d+)$/,'snowflakes +$1'],[/^物品和稱號 \+(\d+)$/,'items and titles +$1'],[/^([\d,]+) MB（上限 5000 MB）$/,'$1 MB (limit 5000 MB)'],[/^注意：伺服器這個月的流量已經用了 (\d+)%$/,'Careful: the server has used $1% of its traffic for this month'],[/^開著 1 個房間$/,'1 room open'],[/^開著 (\d+) 個房間$/,'$1 rooms open'],[/^昨天 ([\d,]+) (?:人|場)$/,'yesterday $1'],[/^今天新來 ([\d,]+) 人$/,'$1 new today'],[/^今天連線 ([\d,]+) 場$/,'$1 online today'],[/^打過比賽的 ([\d,]+) 人$/,'$1 have played a match'],
 [/^最近 (\d+) 天$/,'last $1 days'],[/^1 個人$/,'1 player'],[/^([\d,]+) 個人$/,'$1 players'],[/^1 場$/,'1 match'],[/^([\d,]+) 場$/,'$1 matches'],[/^(\d+\/\d+) ([\d,]+ (?:個人|場))$/,'$1: @2'],
 ...['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((e,i)=>[new RegExp('^(\\d+/\\d+)（'+'日一二三四五六'[i]+'）$'),'$1 ('+e+')']),
 [/^(\d+) 分鐘前$/,'$1 min ago'],[/^(\d+) 小時前$/,'$1 h ago'],[/^1 天前$/,'1 day ago'],[/^(\d+) 天前$/,'$1 days ago'],[/^(.+)封的$/,'banned @1'],[/^(\d+) 分鐘$/,'$1 min'],[/^(\d+) 小時$/,'$1 h'],[/^(\d+) 天$/,'$1 days'],[/^開了 (.+)$/,'open for @1'],

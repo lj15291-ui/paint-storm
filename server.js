@@ -134,6 +134,11 @@ async function pass(req,res){const b=await body(req,3000),r=b.r==='c'?'c':'a',p=
  PURSE.get(mine).n++;PURSE.get('pw all').n++;/* a right one costs nothing */
  const e=Date.now()+(r==='a'?30*864e5:12*36e5);return json(res,200,{t:seal({r,e,v:ver(r)}),e});}
 
+/* ---- how much this server has sent this month ----
+   The free plan stops the site when 5 GB are used up (that happened on 25 December 2026). Counted here, so the creator hears of it in time */
+const LINES=new Set();let sent=0;server.on('connection',s=>{s.cnt=0;LINES.add(s);s.on('close',()=>{sent+=s.bytesWritten-s.cnt;LINES.delete(s);});});
+function traffic(){for(const s of LINES){const b=s.bytesWritten;sent+=b-s.cnt;s.cnt=b;}const m=dayOf(Date.now()).slice(0,7);if(!DB.tr||DB.tr.m!==m)DB.tr={m,b:0};if(sent){DB.tr.b+=sent;sent=0;soon();}return {b:DB.tr.b,of:5e9};}
+setInterval(traffic,60000).unref();
 /* ---- numbers per day ---- */
 const dayOf=t=>new Date(t+288e5).toISOString().slice(0,10);   // the day in Taiwan
 function day(){const d=dayOf(Date.now()),A=DB.d||(DB.d={});if(!A[d]){A[d]={v:0,n:0,ph:0,m:0,o:0,s:0,md:{},mp:{},g:{}};DB.v={};for(const k of Object.keys(A).sort().slice(0,-60))delete A[k];}if(!DB.v)DB.v={};return A[d];}
@@ -143,7 +148,8 @@ const SEEN=new Map();
 async function hello(req,res){if(!turn('hi '+ipOf(req),1,150))return json(res,429,{e:'slow'});
  const b=await body(req,6000),w=await who(b);if(!w)return json(res,400,{e:'id'});const out={me:hid(w.id),ban:null},now=Date.now();if(b.adm!==undefined)out.adm=may(b.adm,'a');
  const bn=may(b.dk,'c')?null:banOf(w);if(bn){if(w.dev&&w.dev!==w.id&&!DB.x[w.dev]){DB.x[w.dev]={...bn,of:w.id};dirty=true;}SEEN.delete(w.id);out.ban={u:bn.u,w:bn.w,g:w.id===w.dev?0:1};return json(res,200,out);}
- const old=DB.p[w.id];if(!old&&!turn('new '+ipOf(req),.05,80))return json(res,200,out);
+ if(may(b.dk,'c'))out.tr=traffic();const old=DB.p[w.id];if(!old&&!turn('new '+ipOf(req),.05,80))return json(res,200,out);
+ if(old&&(!old.f||old.f<Date.UTC(2026,11,25,16)))out.vet=1;/* was here before the server stood still */
  const r=rec(w.id),phone=b.dv==='phone',D=day(),h=hid(w.id).slice(0,8);r.n=clean(b.n,12)||(old&&old.n)||'玩家';r.at=now;mine(r,w);
  if(!Object.prototype.hasOwnProperty.call(DB.v,h)&&Object.keys(DB.v).length<5000){DB.v[h]=1;D.v++;if(phone)D.ph++;if(!old)D.n++;}
  SEEN.set(w.id,{t:now,dv:phone?'phone':'pc',md:tag(b.md),mp:tag(b.mp)});soon();return json(res,200,out);}
@@ -166,7 +172,7 @@ function desk(){const now=Date.now(),all=Object.values(DB.p),name=id=>(DB.p[id]|
   days:Object.entries(DB.d).sort((a,b)=>a[0]<b[0]?-1:1).slice(-30).map(([d,v])=>({d,...v})),
   tot:{all:all.length,played:all.filter(r=>r.m>0).length,m:all.reduce((a,r)=>a+(r.m|0),0)},
   bans:Object.entries(DB.x||{}).filter(([,b])=>!b.of&&!(b.u&&b.u<now)).sort((a,b)=>b[1].at-a[1].at).map(([id,b])=>({h:hid(id),n:b.n,g:id[0]==='g'?1:0,u:b.u,w:b.w,at:b.at})),
-  sys:{up:Math.round(process.uptime()),db:UP?'upstash':'disk',ok:SAVED.ok,at:SAVED.at,kb:SAVED.kb||Math.ceil(JSON.stringify(DB).length/1024)}};}
+  sys:{tr:traffic(),up:Math.round(process.uptime()),db:UP?'upstash':'disk',ok:SAVED.ok,at:SAVED.at,kb:SAVED.kb||Math.ceil(JSON.stringify(DB).length/1024)}};}
 function players(q){q=String(q||'').trim().toLowerCase().slice(0,20);const now=Date.now(),X=DB.x||{};
  return Object.entries(DB.p).filter(([id,r])=>!q||String(r.n).toLowerCase().includes(q)||hid(id).startsWith(q)).sort((a,b)=>(b[1].at||0)-(a[1].at||0)).slice(0,100)
   .map(([id,r])=>{const b=X[id],s=SEEN.get(id);return {h:hid(id),n:r.n,t:r.t||'',g:id[0]==='g'?1:0,k:r.k|0,w:r.w|0,m:r.m|0,hi:r.hi|0,sh:r.sh|0,at:r.at||0,f:r.f||0,on:s&&now-s.t<36e4?1:0,b:b&&!(b.u&&b.u<now)?{u:b.u,w:b.w}:null};});}

@@ -48,9 +48,10 @@ function tidy(j){const d=def(),s=Object.assign({},d,obj(j)),o=obj(s.own),e=obj(s
  {const t=obj(s.st2);s.st2={...t,c:num(t.c,0,99),s:(Array.isArray(t.s)?t.s:[]).slice(0,20).map(x=>num(x,0,3))};}
  {const t=obj(s.st);s.st={...t};for(const k of ['m','w','k','h'])s.st[k]=num(t[k],0,1e8);}
  if(s.sea!==undefined){s.sea={...obj(s.sea)};if('n' in s.sea)s.sea.n=num(s.sea.n,0,1e6);if('p' in s.sea)s.sea.p=num(s.sea.p,0,24);}
- s.titles=strs(s.titles);s.title=typeof s.title==='string'?s.title:'';s.tut=s.tut?1:0;return s;}
+ if('t0' in s)s.t0=num(s.t0,1,4e12);s.titles=strs(s.titles);s.title=typeof s.title==='string'?s.title:'';s.tut=s.tut?1:0;return s;}
 export let SAVE=def();
-try{const j=JSON.parse(localStorage.getItem(KEY)||ADM&&localStorage.getItem(MINE)||'null');if(j&&j.v===1)SAVE=tidy(j);}catch(e){SAVE=def();}
+try{const j=JSON.parse(localStorage.getItem(KEY)||ADM&&localStorage.getItem(MINE)||'null');if(j&&j.v===1){SAVE=tidy(j);if(!SAVE.t0)SAVE.t0=1;}}catch(e){SAVE=def();}
+if(!SAVE.t0)SAVE.t0=Date.now();/* when this save began; 1 = before saves had a date */
 /* progress from the old version (v1.x, saved as pb_save1 on the same site) comes across once: coins, markers and vests,
    the daily streak, story stars and stats. Markers that no longer exist and the old cosmetic parts are paid back in coins.
    The old save itself is left alone. */
@@ -76,7 +77,7 @@ try{
 }catch(e){}
 if(!GUNS.some(g=>g.id===SAVE.eq.gun))SAVE.eq.gun='std';if(!ARMORS.some(a=>a.id===SAVE.eq.arm))SAVE.eq.arm='std';
 /* progress from the cloud (signed in with Google) replaces this browser's, field by field */
-export function replaceSave(o){if(!o||typeof o!=='object'||o.v!==1)return false;const t=tidy(o);for(const k of Object.keys(SAVE))delete SAVE[k];Object.assign(SAVE,t);persist();return true;}
+export function replaceSave(o){if(!o||typeof o!=='object'||o.v!==1)return false;const t=tidy(o);t.t0=Math.min(t.t0||1,SAVE.t0||4e12);for(const k of Object.keys(SAVE))delete SAVE[k];Object.assign(SAVE,t);persist();return true;}
 export function persist(){try{localStorage.setItem(KEY,JSON.stringify(SAVE));}catch(e){}}
 const coinListeners=[];export function onCoins(fn){coinListeners.push(fn);fn(SAVE.coins);}
 export function addCoins(n){SAVE.coins=Math.max(0,Math.round(SAVE.coins+n));persist();for(const fn of coinListeners)fn(SAVE.coins);}

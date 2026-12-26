@@ -1,6 +1,8 @@
 /* Paint Storm, new engine: start-up, quality settings, render loop */
-import {keepFiles} from './keep.js';
 import './lang.js';
+import {keepFiles} from './keep.js';
+import {initSorry,offerLetter} from './sorry.js';
+import {initMove,offerMove} from './move.js';
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {checkPerm} from './titles.js';
@@ -100,6 +102,8 @@ loadAll((g,t)=>{$('lbar').style.width=(100*g/t).toFixed(1)+'%';$('ltxt').textCon
  initShop({toast,show:g=>setShowGun(g||gear().gun),look:(s,c)=>{const g=gear();setShowLook(s||g.skin,c||g.charm);},showArm:a=>setShowArmor((a||gear().arm).model),fit:id=>setShowFit(id||gear().fit),stand:setStandItem,shopping:setShopping,equip:applyGear});
  initStory({play:()=>start(true)/* after the scene the match always follows: nothing else is on the screen */,useMap,hide:()=>{audioOn();surface(G.map==='arena'?'arena':G.map==='snow'?'snow':'forest');ambience(G.map);hideLobby();for(const id of ['result','daily','net','shop','story','pick','settings','hud','pause'])if($(id))$(id).hidden=true;if(cam.view&&cam.view.enabled){cam.clearViewOffset();cam.updateProjectionMatrix();}},lobby:toLobby,renderer,scene,cam});
  initBoards({toast});initAdmin({toast,toLobby,busy:()=>busyNow()});loadShared();
+ initMove(toast);
+ initSorry({toast,equip:()=>{applyGear();lobbyTitle();}});
  initSeason({equip:()=>{applyGear();lobbyTitle();},play:m=>{G.mode=m;try{localStorage.setItem('ps2_mode',m);}catch(e){}start();}});
  initTutorial(scene,{onMode:m=>{G.mode=m;try{localStorage.setItem('ps2_mode',m);}catch(e){}start();},onAgain:()=>{G.mode='tut';start();},onLobby:toLobby,
   onDone:()=>{if(SAVE.tut)return 0;SAVE.tut=1;persist();addCoins(100);return 100;}});
@@ -110,7 +114,7 @@ loadAll((g,t)=>{$('lbar').style.width=(100*g/t).toFixed(1)+'%';$('ltxt').textCon
  applyGear();
  /* the hall's shaders are built in the background from now on (the lobby has its own), so the first match starts quickly */
  {const c=new THREE.PerspectiveCamera();renderer.setRenderTarget(post?post.rt:null);renderer.compileAsync(scene,c).catch(()=>{});renderer.setRenderTarget(null);}
- $('load').hidden=true;toLobby();setTimeout(()=>{if(G.state==='lobby')offerDaily();},700);
+ $('load').hidden=true;toLobby();setTimeout(()=>{if(G.state==='lobby'){if(offerMove())return;if(!offerLetter(offerDaily))offerDaily();}},700);
  /* the LED boards behind the lobby soldier: muted video may start without a click */
  try{const v=__W.video;if(v){v.autoplay=true;const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});}}catch(e){}
  window.__ready=true;keepFiles();

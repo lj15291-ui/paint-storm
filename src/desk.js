@@ -53,7 +53,7 @@ function sum(){
   h('div.dk-3',{},share('最多人玩的模式',L,'md',modeN),share('最多人玩的地圖',L,'mp',mapN),share('最多人用的槍',L,'g',gunN)),
   h('div.dk-2',{},h('div.dk-box',{},h('b.dk-h',{t:'現在在玩的人'}),D.on.length?h('div.dk-list',{},D.on.slice(0,30).map(o=>h('div.dk-li',{},h('span',{},who(o.n),h('small',{},h('span',{t:doing(o)}),h('span',{t:o.dv==='phone'?'用手機':'用電腦'}))),stop(o)))):h('p.dk-none',{t:'現在沒有人開著遊戲'})),
    h('div.dk-box',{},h('b.dk-h',{t:'伺服器'}),h('dl.dk-sys',{},
-    h('dt',{t:'資料存在'}),h('dd'+(up&&S.ok!==false?'.ok':'.warn'),{t:up?(S.ok===false?'雲端資料庫：存不進去！':'雲端資料庫：正常'):'只在這台主機：重新部署就會不見'}),h('dt',{t:'上次存檔'}),h('dd',{t:S.at?ago(S.at):'開機後還沒有'}),h('dt',{t:'資料大小'}),h('dd',{t:num(S.kb)+' KB'}),h('dt',{t:'已經開機'}),h('dd',{t:long(S.up)}),h('dt',{t:'今天輸錯密碼'}),h('dd',{t:`${num(t.pw)} 次`})))),
+    h('dt',{t:'資料存在'}),h('dd'+(up&&S.ok!==false?'.ok':'.warn'),{t:up?(S.ok===false?'雲端資料庫：存不進去！':'雲端資料庫：正常'):'只在這台主機：重新部署就會不見'}),h('dt',{t:'上次存檔'}),h('dd',{t:S.at?ago(S.at):'開機後還沒有'}),h('dt',{t:'資料大小'}),h('dd',{t:num(S.kb)+' KB'}),...(S.tr?[h('dt',{t:'這個月的流量'}),h('dd'+(S.tr.b<S.tr.of/2?'.ok':'.warn'),{t:`${num(Math.round(S.tr.b/1e6))} MB（上限 5000 MB）`})]:[]),h('dt',{t:'已經開機'}),h('dd',{t:long(S.up)}),h('dt',{t:'今天輸錯密碼'}),h('dd',{t:`${num(t.pw)} 次`})))),
   table];}
 
 /* ---------- 玩家 ---------- */
