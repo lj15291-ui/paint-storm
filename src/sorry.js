@@ -5,7 +5,7 @@ import {SAVE,persist} from './meta.js';
 import {sfx} from './sound.js';
 const $=id=>document.getElementById(id),END=Date.UTC(2026,11,31,16);/* 1 January 2027, 00:00 in Taipei */
 let H=null,vet=false,after=null;
-const mine=()=>(SAVE.own.outfit||[]).includes('storm'),was=()=>vet||SAVE.t0<END&&(SAVE.t0===1||SAVE.st.m>0);/* somebody new reads it after the first match */
+const mine=()=>(SAVE.own.outfit||[]).includes('storm'),was=()=>vet||SAVE.t0<END&&(SAVE.t0===1||SAVE.st.m>0||Date.now()<END&&/github\.io$/i.test(location.hostname));/* on the copy everybody's save is new, so while the server is down everybody there reads it at once; elsewhere somebody new reads it after the first match */
 export const sawBefore=()=>{vet=true;};
 export function offerLetter(then){if(mine()||!was())return false;after=then;$('sryGo').hidden=false;$('sryOk').hidden=true;$('sorry').hidden=false;$('sorry').querySelector('.sry-t').scrollTop=0;return true;}
 const close=()=>{$('sorry').hidden=true;const f=after;after=null;if(f)f();};
