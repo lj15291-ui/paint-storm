@@ -14,7 +14,7 @@ const HALLM=/^(bk_|hv_)/,GEARM=/^(ar_(std|lite|plate|heavy)|mk_(?!shot$|xmas$)\w
 const LIST=['bk_tri','bk_cyl','bk_mat','bk_bean','bk_can','bk_board','bk_pole','mk_std','pod'];
 const IMGS=[['wall_col','assets/wall_col.jpg'],['wall_emi','assets/wall_emi.jpg'],['net','assets/net.png'],['turf_col','assets/turf_col.webp'],['turf_nrm','assets/turf_nrm.webp']];
 /* expected sizes for the progress bar when the server sends no Content-Length */
-const EXPECT={bk_tri_l:0.48e6,bk_cyl_l:0.451e6,bk_mat_l:0.521e6,bk_bean_l:0.504e6,bk_can_l:0.52e6,bk_board_l:0.453e6,bk_pole_l:0.0808e6,mk_std:3.22e6,mk_std_l:0.747e6,pod:0.658e6,soldier:0.717e6,wall_col:0.111e6,wall_emi:0.0256e6,net:0.257e6,turf_col:0.139e6,turf_nrm:0.966e6};
+const EXPECT={bk_tri_l:0.361e6,bk_cyl_l:0.339e6,bk_mat_l:0.392e6,bk_bean_l:0.379e6,bk_can_l:0.391e6,bk_board_l:0.34e6,bk_pole_l:0.0612e6,mk_std:2.41e6,mk_std_l:0.561e6,pod:0.494e6,soldier:0.717e6,wall_col:0.111e6,wall_emi:0.0256e6,net:0.257e6,turf_col:0.139e6,turf_nrm:0.966e6};
 
 /* a dropped connection ("Failed to fetch") is tried again a few times, waiting a little longer each time, before giving up */
 export async function fetchRetry(url){let err;for(let a=0;a<4;a++){try{const r=await fetch(url);if(r.ok)return r;err=new Error(url+' '+r.status);if(r.status===404)break;}catch(e){err=e;}await new Promise(r=>setTimeout(r,[500,1200,2500,0][a]));}throw err;}
@@ -35,25 +35,22 @@ async function fetchOnce(url,name,onBytes){
  onBytes(name,got,got);return out.buffer;
 }
 
-/* the file keeps its geometry as base64 inside the JSON; some hosts refuse to fetch data: URLs, so repack it as a GLB in memory
-   (header + JSON chunk + binary chunk). The pictures are taken out and handed to PICS, which decodes them itself */
-const bytes=s=>{if(Uint8Array.fromBase64)return Uint8Array.fromBase64(s);const raw=atob(s),b=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)b[i]=raw.charCodeAt(i);return b;};
-function toGLB(j){
- const b=j.buffers[0],bin=bytes(b.uri.slice(b.uri.indexOf(',')+1));
- delete b.uri;b.byteLength=bin.length;j.images=[];
- const js=new TextEncoder().encode(JSON.stringify(j));
- const jl=(js.length+3)&~3,bl=(bin.length+3)&~3,out=new Uint8Array(12+8+jl+8+bl),dv=new DataView(out.buffer);
- dv.setUint32(0,0x46546C67,true);dv.setUint32(4,2,true);dv.setUint32(8,out.length,true);
- dv.setUint32(12,jl,true);dv.setUint32(16,0x4E4F534A,true);out.fill(0x20,20,20+jl);out.set(js,20);
- const o=20+jl;dv.setUint32(o,bl,true);dv.setUint32(o+4,0x004E4942,true);out.set(bin,o+8);
- return out.buffer;
+/* a model file is a GLB. Its pictures come out here and go to PICS, which decodes them itself; the geometry goes on as a GLB of its own */
+function openGLB(buf){
+ const dv=new DataView(buf),jl=dv.getUint32(12,true);if(dv.getUint32(0,true)!==0x46546C67)throw new Error('not a model');
+ const j=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,jl))),B=28+jl,V=j.bufferViews;let end=j.buffers[0].byteLength;
+ const im=(j.images||[]).map(q=>{const v=V[q.bufferView],o=v.byteOffset||0;end=Math.min(end,o);return {name:q.name,blob:new Blob([new Uint8Array(buf,B+o,v.byteLength)],{type:q.mimeType})};});
+ if(im.length)V.length=Math.min(...j.images.map(q=>q.bufferView));/* the pictures are the last ones */
+ j.images=[];j.buffers[0].byteLength=end;const js=new TextEncoder().encode(JSON.stringify(j)),sl=(js.length+3)&~3,bl=(end+3)&~3,out=new Uint8Array(28+sl+bl),w=new DataView(out.buffer);
+ w.setUint32(0,0x46546C67,true);w.setUint32(4,2,true);w.setUint32(8,out.length,true);w.setUint32(12,sl,true);w.setUint32(16,0x4E4F534A,true);out.fill(0x20,20,20+sl);out.set(js,20);
+ w.setUint32(20+sl,bl,true);w.setUint32(24+sl,0x004E4942,true);out.set(new Uint8Array(buf,B,end),28+sl);return {im,glb:out.buffer};
 }
 
 const RAW={premultiplyAlpha:'none',colorSpaceConversion:'none'};
 /* a model's own pictures; on low quality at half size (a quarter of the memory) */
 const PICS=im=>p=>({name:'PICS',loadTexture:i=>{const q=im[p.json.textures[i].source];if(!q)return null;return q.t=q.t||(async()=>{let b=await createImageBitmap(q.blob,RAW);if(LOWQ&&q.name!=='osn'&&b.width>256)b=await createImageBitmap(b,{...RAW,resizeWidth:b.width>>1,resizeHeight:b.height>>1,resizeQuality:'high'});
  const t=new THREE.Texture(b);t.flipY=false;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.needsUpdate=true;return single(t,q.blob,RAW);})();}});
-const parse=async(file,onBytes)=>{const buf=await fetchBuf('assets/'+file+'.json',file,onBytes),j=JSON.parse(new TextDecoder().decode(buf)),im=(j.images||[]).map(q=>({name:q.name,blob:new Blob([bytes(q.b64)],{type:q.mimeType})})),l=new GLTFLoader();l.register(PICS(im));return l.parseAsync(toGLB(j),'assets/');};
+const parse=async(file,onBytes)=>{const {im,glb}=openGLB(await fetchBuf('assets/'+file+'.glb',file,onBytes)),l=new GLTFLoader();l.register(PICS(im));return l.parseAsync(glb,'assets/');};
 /* what is still on its way */
 const PEND=new Set();export const track=p=>{PEND.add(p);const d=()=>PEND.delete(p);p.then(d,d);return p;};
 /* waits until everything asked for has arrived, ms at most; on(0..1): how far */
