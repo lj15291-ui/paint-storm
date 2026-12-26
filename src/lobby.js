@@ -29,7 +29,7 @@ let _cam=null;
 /* the game's own mode comes first, then the season's */
 const top=k=>k==='dye'?2:MODES[k].sea?1:0,shut=k=>!Object.hasOwn(MODES,k)||MODES[k].hidden||MODES[k].sea&&MODES[k].sea!==(season()||{}).id;/* a season's mode is there while the season is */
 export function initLobby(scene,{onPlay,onResume,onLobby,onQuality,qname,shadows}){
- G.mode=store.get('ps2_mode','arcade');if(shut(G.mode))G.mode='arcade';
+ G.mode=store.get('ps2_mode','arcade');if(shut(G.mode))G.mode=(season()||{}).mode||'arcade';
  G.diff=+store.get('ps2_diff','1');if(!DIFFS[G.diff])G.diff=1;
  G.side=store.get('ps2_side','team')==='giant'?'giant':'team';
  show=new Body(0,scene);scene.add(show.root);show.setVisible(false);if(season()&&season().hat)show.setHat(true);window.__show=show;
@@ -90,7 +90,7 @@ export function showLobby(){
  G.state='lobby';
  /* a story chapter or the training range may have changed the rules: back to the player's own choice */
  G.story=null;G.winAt=null;
- G.mode=store.get('ps2_mode','arcade');if(shut(G.mode))G.mode='arcade';
+ G.mode=store.get('ps2_mode','arcade');if(shut(G.mode))G.mode=(season()||{}).mode||'arcade';
  G.diff=+store.get('ps2_diff','1');if(!DIFFS[G.diff])G.diff=1;
  for(const id of ['hud','pause','result','pick','settings','story','tend'])$(id).hidden=true;
  $('lobby').hidden=false;show.setVisible(true);spin=0;spinV=0;paint();seaBadge();

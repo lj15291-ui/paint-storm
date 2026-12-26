@@ -496,3 +496,6 @@ body.tea .xcap.string{height:74px;top:calc(env(safe-area-inset-top) - 14px)}body
 /* a holiday's present */
 .evt{width:min(430px,94vw);text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;overflow:hidden}.evt-h{align-self:stretch;margin:-16px -20px 4px;height:clamp(110px,24vh,190px);background:var(--kv) center 25%/cover}.evt b{font-size:26px;font-weight:900}.evt p{margin:0;line-height:1.6;color:#d5deee}#evtG{display:flex;gap:26px;font:italic 800 28px/1 var(--num)}#evtG .ic{margin-right:6px}.evt .big{align-self:stretch}
 @media (prefers-reduced-motion:reduce){.fmk img,#fcar.go{animation:none}}
+
+/* a title worn under the game's name: the little hint moves down */
+@media (min-width:481px){.lb-top:has(#lbTitle:not([hidden]))~.lb-drag{margin-top:27px}}

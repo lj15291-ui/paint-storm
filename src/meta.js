@@ -4,6 +4,7 @@
    as it was and is back as soon as that mode is switched off */
 const admPass=()=>{try{const t=JSON.parse(localStorage.getItem('ps2_adm')||'null');return !!t&&typeof t.t==='string'&&t.e>Date.now();}catch(e){return false;}};
 export const ADM=admPass();
+export const PREVIEW='';/* a season to open in without choosing one */
 const MINE='ps2_save',KEY=ADM?'ps2_save_adm':MINE,DAILY=[50,60,70,80,100,120,200];
 export const GUNS=[
  {id:'std',model:'mk_std',name:'標準款',price:0,rof:1,spr:1,mag:75,spd:1,rng:26,far:4,zero:15,desc:'比賽標準槍，各項均衡，新手最好上手。有效射程 26 公尺，再遠子彈會慢慢往下掉。'},

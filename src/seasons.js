@@ -1,6 +1,6 @@
 /* the year's theme seasons, one after the other: when each is on and everything that is its own. A season opens and closes by itself on its
    day. The day comes from the web server that sends the game, so a device with a wrong clock sees what everybody else sees. */
-import {ADM} from './meta.js';
+import {ADM,PREVIEW} from './meta.js';
 const ls=k=>{try{return localStorage.getItem(k);}catch(e){return null;}};
 /* unit: what is collected; body: its class on the page (colours, see ui.css); cap: the strip lying on buttons [file, width, height, where its edge is];
    lob: the lobby's picture and light (lobbybg.js); title: the one from the box; wear: what computer players put on now and then, looks: their markers */
@@ -20,7 +20,7 @@ export const today=()=>Date.now()+off;
 /* midnight in Taiwan, wherever the player is */
 const day=s=>Date.parse(s+'T00:00:00+08:00');
 /* in the mode that opens everything, any season can be looked at before its time */
-const forced=()=>ADM||/^(127\.0\.0\.1|localhost)$/.test(location.hostname)?ls('ps2_sea'):null;
+const forced=()=>ADM||/^(127\.0\.0\.1|localhost)$/.test(location.hostname)?(v=>v==='date'?null:v||PREVIEW||null)(ls('ps2_sea')):null;
 export const season=()=>{const f=forced();if(f)return SEASONS.find(s=>s.id===f)||null;const t=today();return SEASONS.find(s=>t>=day(s.from)&&t<day(s.to))||null;};
 export const daysLeft=s=>Math.max(1,Math.ceil((day(s.to)-Math.max(today(),day(s.from)))/864e5));
 export const seasonMode=m=>{const s=season();return !!s&&s.mode===m;};

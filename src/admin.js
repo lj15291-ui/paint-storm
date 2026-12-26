@@ -2,7 +2,7 @@
    banned. The passwords are checked by the server (server.js, "the two passwords") and are nowhere in these files: all that is kept here is the
    signed pass the server gives for a right one */
 import {sawBefore} from './sorry.js';
-import {ADM,SAVE,GUNS,ARMORS,LOOKS,persist} from './meta.js';
+import {ADM,SAVE,GUNS,ARMORS,LOOKS,persist,PREVIEW} from './meta.js';
 import {SKINS,CHARMS} from './cosmetics.js';
 import {OUTFITS} from './outfit.js';
 import {PERM} from './titles.js';
@@ -42,7 +42,7 @@ function paint(){
  el.innerHTML=!ADM?form('a','管理員密碼','輸入後，槍、造型、稱號和劇情全部解鎖')
   :(admPass()?line('管理員模式','全部解鎖了。關掉以後，你原本的進度會回來','admOff','關掉')+(dk?line('創作者後台','看數據、封禁玩家。關掉這個分頁就會自動鎖上','deskGo','打開後台'):form('c','創作者密碼','可以看後台數據、封禁玩家')):line('管理員模式','這個版本一直是全部解鎖的','admOff','')) ;
  /* any season can be looked at before its time */
- if(ADM){let v='';try{v=localStorage.getItem('ps2_sea')||'';}catch(e){}el.insertAdjacentHTML('beforeend',`<div class="st-r adm-f"><span class="st-l">預覽主題季<small>提前看還沒開始的季節，只有你看得到</small></span><span class="adm-in"><select id="admSea" class="st-sel"><option value="">照日期</option>${SEASONS.map(q=>`<option value="${q.id}"${q.id===v?' selected':''}>${q.n}</option>`).join('')}</select></span></div>`);
+ if(ADM){let v='';try{v=localStorage.getItem('ps2_sea')||PREVIEW;}catch(e){}el.insertAdjacentHTML('beforeend',`<div class="st-r adm-f"><span class="st-l">預覽主題季<small>提前看還沒開始的季節，只有你看得到</small></span><span class="adm-in"><select id="admSea" class="st-sel"><option value="date">照日期</option>${SEASONS.map(q=>`<option value="${q.id}"${q.id===v?' selected':''}>${q.n}</option>`).join('')}</select></span></div>`);
   $('admSea').onchange=e=>{try{e.target.value?localStorage.setItem('ps2_sea',e.target.value):localStorage.removeItem('ps2_sea');}catch(x){}location.reload();};}
  el.insertAdjacentHTML('beforeend','<p class="adm-n" role="status"></p>');
  if(ADM&&!admPass())$('admOff').remove();else if($('admOff'))$('admOff').onclick=()=>switchTo(null);
