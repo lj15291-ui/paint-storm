@@ -162,7 +162,7 @@ function ban(id,days,why,name){const X=DB.x||(DB.x={}),r=DB.p[id]||{},now=Date.n
 function desk(){const now=Date.now(),all=Object.values(DB.p),name=id=>(DB.p[id]||{}).n||'玩家';day();
  return {at:now,today:dayOf(now),
   on:[...SEEN].filter(([,q])=>now-q.t<36e4).sort((a,b)=>b[1].t-a[1].t).slice(0,200).map(([id,q])=>({h:hid(id),n:name(id),g:id[0]==='g'?1:0,dv:q.dv,md:q.md,mp:q.mp,t:q.t})),
-  rooms:[...rooms.values()].slice(0,100).map(r=>({c:r.code,at:r.at,p:[...r.peers.values()].map(q=>({h:q.who?hid(q.who.id):'',n:q.nm||'玩家',host:q.pid===0?1:0}))})),
+  rooms:[...rooms.values()].slice(0,100).map(r=>({c:r.code,at:r.at,k:r.n||r.peers.size,p:[...r.peers.values()].map(q=>({h:q.who?hid(q.who.id):'',n:q.nm||'玩家',host:q.pid===0?1:0}))})),
   days:Object.entries(DB.d).sort((a,b)=>a[0]<b[0]?-1:1).slice(-30).map(([d,v])=>({d,...v})),
   tot:{all:all.length,played:all.filter(r=>r.m>0).length,m:all.reduce((a,r)=>a+(r.m|0),0)},
   bans:Object.entries(DB.x||{}).filter(([,b])=>!b.of&&!(b.u&&b.u<now)).sort((a,b)=>b[1].at-a[1].at).map(([id,b])=>({h:hid(id),n:b.n,g:id[0]==='g'?1:0,u:b.u,w:b.w,at:b.at})),
@@ -260,7 +260,8 @@ async function enter(sock,m){
  const w=await ready()?await who(m):null,b=w&&!may(m.dk,'c')?banOf(w):null;if(sock.destroyed)return;if(b)return send(sock,{t:'error',m:'ban',u:b.u,w:b.w});sock.who=w;sock.nm=clean(m.n,12)||'玩家';
  if(m.t==='create'){
   if(rooms.size>=600&&!sock.room)return send(sock,{t:'error',m:'busy'});
-  leave(sock);const c=code(),r={code:c,peers:new Map(),at:Date.now()};rooms.set(c,r);
+  const wish=/^[A-Z]{4}$/.test(m.code||'')?m.code:'';if(wish&&rooms.has(wish)&&rooms.get(wish)!==sock.room)return send(sock,{t:'error',m:'taken'});/* the host's browser has chosen the code already */
+  leave(sock);const c=wish||code(),r={code:c,peers:new Map(),at:Date.now()};rooms.set(c,r);
   sock.room=r;sock.pid=0;r.peers.set(0,sock);send(sock,{t:'created',code:c,id:0});return;
  }
  leave(sock);const r=rooms.get(String(m.code||'').slice(0,8).toUpperCase());
@@ -279,6 +280,7 @@ function handle(sock,txt){
  if(!m||typeof m!=='object')return;
  if(m.t==='ping'){send(sock,{t:'pong'});return;}
  if(m.t==='create'||m.t==='join'){const n=Date.now();if(n-(sock.jt||0)<700)return send(sock,{t:'error',m:'slow'});sock.jt=n;enter(sock,m).catch(e=>console.log('enter',e.message));return;}
+ if(m.t==='n'&&sock.room&&sock.pid===0){sock.room.n=Math.max(1,Math.min(MAX,m.n|0));return;}/* how many are in the room, those on direct lines too */
  if(m.t==='msg'&&sock.room&&m.d&&typeof m.d==='object'){
   const r=sock.room,o={t:'msg',from:sock.pid,d:m.d};
   if(m.to==='all'){for(const s of r.peers.values())if(s!==sock)send(s,o);}

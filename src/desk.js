@@ -66,7 +66,7 @@ function people(){
    h('span.a',{},p.b?h('button.dk-un',{type:'button',t:'解除',onclick:()=>free(p)}):stop(p))))):h('p.dk-none',{t:q?'沒有這個人':'還沒有玩家'})];}
 
 /* ---------- 房間, 封禁 ---------- */
-const rooms=()=>D.rooms.length?D.rooms.map(r=>h('div.dk-box',{},h('div.dk-rh',{},h('b',{t:r.c,translate:false}),h('small',{t:`開了 ${long((D.at-r.at)/1e3)}`}),h('small',{t:`${r.p.length} 個人`})),h('div.dk-list',{},r.p.map(p=>h('div.dk-li',{},h('span',{},who(p.n),p.host?h('small',{t:'房主'}):null),stop(p)))))):[h('p.dk-none.big0',{t:'現在沒有人開房間'})];
+const rooms=()=>D.rooms.length?D.rooms.map(r=>h('div.dk-box',{},h('div.dk-rh',{},h('b',{t:r.c,translate:false}),h('small',{t:`開了 ${long((D.at-r.at)/1e3)}`}),h('small',{t:`${r.k||r.p.length} 個人`})),h('div.dk-list',{},r.p.map(p=>h('div.dk-li',{},h('span',{},who(p.n),p.host?h('small',{t:'房主'}):null),stop(p)))))):[h('p.dk-none.big0',{t:'現在沒有人開房間'})];
 const bans=()=>D.bans.length?[h('div.dk-list',{},D.bans.map(b=>h('div.dk-li.tall',{},h('span',{},who(b.n),h('small',{},h('span',{t:b.u?`到 ${clock(b.u)}`:'永久'}),h('span',{t:b.g?'Google 帳號':'沒登入'}),h('span',{t:`${ago(b.at)}封的`})),b.w?h('em',{t:b.w,translate:false}):null),h('button.dk-un',{type:'button',t:'解除',onclick:()=>free(b)}))))]:[h('p.dk-none.big0',{t:'沒有人被封禁'})];
 /* how long, why, sure? */
 function ask(p){

@@ -1,4 +1,5 @@
 /* Paint Storm, new engine: start-up, quality settings, render loop */
+import {keepFiles} from './keep.js';
 import './lang.js';
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
@@ -112,7 +113,7 @@ loadAll((g,t)=>{$('lbar').style.width=(100*g/t).toFixed(1)+'%';$('ltxt').textCon
  $('load').hidden=true;toLobby();setTimeout(()=>{if(G.state==='lobby')offerDaily();},700);
  /* the LED boards behind the lobby soldier: muted video may start without a click */
  try{const v=__W.video;if(v){v.autoplay=true;const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});}}catch(e){}
- window.__ready=true;
+ window.__ready=true;keepFiles();
  /* sharper normal maps and the near meshes download in the background; play does not wait for them */
  streamGate(()=>G.state==='play',renderer);setTimeout(()=>streamDetail(qname,[gear().gun.model]).then(()=>{window.__detail=true;}),400);
 }).catch(showErr);

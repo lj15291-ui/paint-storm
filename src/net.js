@@ -1,5 +1,5 @@
-/* online play with friends. The host's browser runs the match (bots, hits, rounds, flags); the small server only passes
-   messages. Each friend takes over a bot's place: their browser moves their own player and sends where they are and the
+/* online play with friends. The host's browser runs the match (bots, hits, rounds, flags); the players' browsers talk to it
+   directly (p2p.js). Each friend takes over a bot's place: their browser moves their own player and sends where they are and the
    shots they fire; the host fires those shots for real, decides every hit, and sends everyone the state 20 times a second
    with the shots, hits, outs and round events since the last one. */
 import * as THREE from 'three';
@@ -21,6 +21,7 @@ import {S,saveSettings} from './settings.js';
 import {NAME} from './lang.js';
 import {ident} from './boards.js';
 import {deskPass,showBan} from './admin.js';
+import {P2P,openRoom,joinRoom} from './p2p.js';
 
 const $=id=>document.getElementById(id);
 const OK_MODES=['dye','elim','ctf','arcade','snow'];
@@ -54,22 +55,14 @@ function okSnap(s){if(!Array.isArray(s.f)||s.f.length>60)return null;
  return {f,fl,cw:idOf(s.cw,f.length),tm:num(s.tm,0,9999),sc:[num(sc[0],0,9999),num(sc[1],0,9999)],rd:num(s.rd,1,99,1),it:num(s.it,0,30),cd:s.cd==null?null:num(s.cd,0,9),fx:arr(s.fx).slice(0,120).filter(x=>Array.isArray(x)&&x.slice(0,7).every(Number.isFinite)),ev:arr(s.ev).slice(0,160).filter(e=>e&&typeof e==='object')};}
 
 /* ---------- connection ---------- */
-/* the game page and the room server share one address (the Render site); a preview page cannot reach it */
-const onServer=()=>!!location.host&&!/claude|anthropic|usercontent|github\.io|localhost:87/i.test(location.host);
-const wsURL=()=>(location.protocol==='https:'?'wss://':'ws://')+location.host;
-function send(d,to){if(NET.ws&&NET.ws.readyState===1)NET.ws.send(JSON.stringify({t:'msg',to:to===undefined?'all':to,d}));}
-function open(url){
- return new Promise((res,rej)=>{
-  let ws;try{ws=new WebSocket(url);}catch(e){rej(e);return;}
-  const to=setTimeout(()=>{try{ws.close();}catch(e){}rej(new Error('timeout'));},75000);/* a sleeping free server takes up to a minute to wake */
-  ws.onopen=()=>{clearTimeout(to);NET.ws=ws;ws.onmessage=onMsg;ws.onclose=()=>{if(NET.ws===ws)leave(true);};
-   clearInterval(NET.ka);NET.ka=setInterval(()=>{try{if(ws.readyState===1)ws.send('{"t":"ping"}');}catch(e){}},15000);res(ws);};
-  ws.onerror=()=>{clearTimeout(to);rej(new Error('connect'));};
- });
-}
+/* everywhere but in the preview, which is not allowed to reach anybody */
+const onServer=()=>!!location.host&&!/claude|anthropic|usercontent|localhost:87/i.test(location.host);
+/* the game's own server: the page's own address, or the known one when the page is the copy on GitHub */
+P2P.relay=!onServer()?null:/github\.io$/i.test(location.host)?'wss://paint-storm.onrender.com':(location.protocol==='https:'?'wss://':'ws://')+location.host;
+function send(d,to){if(NET.ws&&NET.ws.readyState===1)NET.ws.send({t:'msg',to:to===undefined?'all':to,d});}
+function hook(ws){NET.ws=ws;ws.onmessage=onMsg;ws.onclose=()=>{if(NET.ws===ws)leave(true);};}
 export function leave(remote){
  const was=NET.on,playing=NET.inMatch;
- clearInterval(NET.ka);
  try{if(NET.ws){const w=NET.ws;NET.ws=null;w.onclose=null;w.close();}}catch(e){}
  Object.assign(NET,{on:false,role:null,id:-1,code:'',peers:[],loads:{},gs:{},snap:null,me:-1,names:{},slots:[0,'ai','ai','ai','ai','ai','ai','ai','ai','ai'],sel:-1});
  matchDone();
@@ -77,8 +70,7 @@ export function leave(remote){
  info();
 }
 function onMsg(e){
- let m;try{m=JSON.parse(e.data);}catch(x){return;}
- if(!m||typeof m!=='object')return;
+ const m=e.obj;if(!m||typeof m!=='object')return;
  if(m.t==='created'){Object.assign(NET,{on:true,role:'host',id:0,code:m.code,peers:[0]});note('');info();}
  else if(m.t==='joined'){Object.assign(NET,{on:true,role:'guest',id:m.id,code:m.code,peers:m.peers});note('');info();sendLoad();}
  else if(m.t==='peer+'){if(!NET.peers.includes(m.id))NET.peers.push(m.id);info();shareCfg();}
@@ -354,14 +346,15 @@ export function initNet(ui){
  NET.name=S.nick||'';
  const connect=async first=>{
   if(NET.busy)return;
-  if(!onServer()){note('連線要在遊戲網站上玩（paint-storm.onrender.com），這個預覽頁連不出去。');return;}
+  if(!onServer()){note('連線要在遊戲網站上玩（lj15291-ui.github.io/paint-storm），這個預覽頁連不出去。');return;}
   NET.name=nm($('netName').value);$('netName').value=NET.name;S.nick=NET.name;saveSettings();
-  NET.busy=true;note('連線中…免費主機睡著時要 30～60 秒才會醒來，請稍等');
-  try{if(NET.on)leave(false);await open(wsURL());NET.ws.send(JSON.stringify({...first,...ident(),n:NET.name,dk:deskPass()||undefined}));setTimeout(shareCfg,300);}
-  catch(e){note('連不上伺服器，再按一次試試（主機可能剛醒來）');}
+  NET.busy=true;note('連線中…');
+  const who={...ident(),n:NET.name,dk:deskPass()||undefined},tell=()=>note('換另一條路試試…最多要等 1 分鐘');
+  try{if(NET.on)leave(false);hook(first.t==='create'?await openRoom(who,tell):await joinRoom(first.code,who,tell));setTimeout(shareCfg,300);}
+  catch(e){if(e.more&&e.more.m==='ban')onMsg({obj:{...e.more,t:'error'}});else note(e.message==='wall'?'找到房間了，但你們的網路不讓兩台電腦直接連。換家裡的 Wi-Fi 或手機熱點再試試':e.message==='no_room'?'找不到這個房間碼：請確認房主還開著遊戲，4 個字母沒打錯':e.message==='full'?'房間滿了（最多 10 人）':'現在連不上，可能是這裡的網路擋住了。換一個網路再試試');}
   NET.busy=false;
  };
- $('navNet').onclick=()=>{NET.name=S.nick||NET.name;$('netName').value=NET.name;info();if(!onServer())note('連線要在遊戲網站上玩（paint-storm.onrender.com），這個預覽頁連不出去。');$('net').hidden=false;sendLoad();};
+ $('navNet').onclick=()=>{NET.name=S.nick||NET.name;$('netName').value=NET.name;info();if(!onServer())note('連線要在遊戲網站上玩（lj15291-ui.github.io/paint-storm），這個預覽頁連不出去。');$('net').hidden=false;sendLoad();};
  $('netDone').onclick=()=>{$('net').hidden=true;};
  $('netCreate').onclick=()=>connect({t:'create'});
  $('netJoin').onclick=()=>{const c=$('netCode').value.trim().toUpperCase();if(c.length!==4){note('請輸入 4 個字母的房間碼');return;}connect({t:'join',code:c});};

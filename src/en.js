@@ -219,9 +219,11 @@ Esc 暫停|Esc pause
 房主正在分隊，等房主按開戰。|The host is making the teams. Wait for the start.
 已複製，貼給同學！|Copied, send it to your friends!
 等房主開戰|Waiting for the host
-連線要在遊戲網站上玩（paint-storm.onrender.com），這個預覽頁連不出去。|Online play only works on the game's website (paint-storm.onrender.com), not on this preview page.
-連線中…免費主機睡著時要 30～60 秒才會醒來，請稍等|Connecting… the free server may need 30 to 60 seconds to wake up, please wait
-連不上伺服器，再按一次試試（主機可能剛醒來）|Could not reach the server. Try once more (it may have just woken up).
+連線要在遊戲網站上玩（lj15291-ui.github.io/paint-storm），這個預覽頁連不出去。|Online play only works on the game's website (lj15291-ui.github.io/paint-storm), not on this preview page.
+連線中…|Connecting…
+換另一條路試試…最多要等 1 分鐘|Trying another way… this can take up to a minute
+找到房間了，但你們的網路不讓兩台電腦直接連。換家裡的 Wi-Fi 或手機熱點再試試|The room is there, but your networks do not let the two computers connect. Try home Wi-Fi or a phone hotspot
+現在連不上，可能是這裡的網路擋住了。換一個網路再試試|Cannot connect right now. This network may be blocking it. Try a different network
 請輸入 4 個字母的房間碼|Please type the 4-letter room code
 語言 Language|Language
 暱稱|Nickname
