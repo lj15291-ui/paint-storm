@@ -84,6 +84,9 @@ export const sfx={
  tick(n){tone(n<=3?1320:990,n<=3?1320:990,.05,.1,'square');},
  win(){for(const [f,k,d] of [[523,0,.18],[659,.12,.18],[784,.24,.2],[1047,.36,.6],[784,.36,.6]])tone(f,f,d,.15,'triangle',k,true);},
  lose(){for(const [f,k,d] of [[392,0,.22],[349,.18,.22],[294,.36,.6]])tone(f,f*.985,d,.15,'triangle',k,true);},
+ /* a pearl picked up (a soft round pop, higher with each one you carry); a pearl falling into the cup */
+ pearl(P,n=1){const to=P?at(P,3,18):master;if(!to)return;const f=300*Math.pow(1.12,n);tone(f,f*1.9,.09,P?.09:.17,'sine',0,false,to);tone(f*2.5,f*3,.05,P?.03:.06,'triangle',.05,false,to);},
+ plop(P){const to=P?at(P,5,34):master;if(!to)return;tone(420,150,.11,P?.12:.2,'sine',0,false,to);noise(.13,900,380,P?.07:.12,'bandpass',.9,false,to,.03);tone(230,520,.09,P?.05:.09,'sine',.09,false,to);},
  flag(good){if(good){tone(660,660,.1,.16,'square');tone(990,990,.2,.14,'square',.1,true);}else{tone(440,440,.14,.16,'square');tone(330,330,.24,.16,'square',.14,true);}},
  freeze(P){const to=P?at(P,8,60):master;if(!to)return;noise(.22,5200,1800,.4,'bandpass',1.4,true,to);for(const [f,d] of [[2637,0],[3136,.05],[3951,.1]])tone(f,f*.98,.3,.1,'sine',d,true,to);tone(180,70,.16,.3,'triangle',0,false,to);},
  /* somebody changes colour: a big wet splash and a slide up */

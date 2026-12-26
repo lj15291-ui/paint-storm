@@ -27,7 +27,12 @@ export const SKINS=[
  {id:'x2',n:'聖誕包裝紙',rar:1,sea:'xmas26',price:0,pat:'wrap',base:0xb5162a,acc:0xffd34a,m:.2,r:.4},
  {id:'x3',n:'薑餅屋',rar:1,sea:'xmas26',price:0,pat:'ginger',base:0x8a4f24,acc:0xfdf6ea,m:0,r:.75},
  {id:'x4',n:'雪夜星光',rar:2,sea:'xmas26',price:0,pat:'flake',base:0x0d2147,acc:0xbfe4ff,emis:.9,m:.5,r:.3},
- {id:'x5',n:'北極光',rar:3,sea:'xmas26',price:0,pat:'aurora',base:0x06142a,acc:0xffffff,emis:.9,m:.6,r:.25}
+ {id:'x5',n:'北極光',rar:3,sea:'xmas26',price:0,pat:'aurora',base:0x06142a,acc:0xffffff,emis:.9,m:.6,r:.25},
+ {id:'t1',n:'黑糖虎紋',rar:0,sea:'tea27',price:0,pat:'tiger',base:0xf1dfc2,acc:0x4a2008,m:.05,r:.32},
+ {id:'t2',n:'滿滿珍珠',rar:1,sea:'tea27',price:0,pat:'boba',base:0xc99565,acc:0x140a06,m:.05,r:.2},
+ {id:'t3',n:'抹茶拿鐵',rar:1,sea:'tea27',price:0,pat:'latte',base:0x7f9a3c,acc:0xf6f2dc,m:.05,r:.35},
+ {id:'t4',n:'芋頭霓虹',rar:2,sea:'tea27',price:0,pat:'taro',base:0x4b2f78,acc:0xe7b6ff,emis:.9,m:.35,r:.3},
+ {id:'t5',n:'流心黑糖',rar:3,sea:'tea27',price:0,pat:'syrup',base:0x150a06,acc:0xffa63a,emis:1,m:.35,r:.16}
 ];
 export const CHARMS=[
  {n:'不掛吊飾',rar:0,price:0,id:'none'},
@@ -46,7 +51,13 @@ export const CHARMS=[
  {n:'小雪人',rar:1,sea:'xmas26',price:0,id:'snowman'},
  {n:'迷你聖誕樹',rar:2,sea:'xmas26',price:0,id:'tree'},
  {n:'小麋鹿',rar:2,sea:'xmas26',price:0,id:'deer'},
- {n:'水晶雪球',rar:3,sea:'xmas26',price:0,id:'flake'}
+ {n:'水晶雪球',rar:3,sea:'xmas26',price:0,id:'flake'},
+ {n:'微笑珍珠',rar:0,sea:'tea27',price:0,id:'pearl'},
+ {n:'焦糖布丁',rar:0,sea:'tea27',price:0,id:'pudding'},
+ {n:'雪克杯',rar:1,sea:'tea27',price:0,id:'shaker'},
+ {n:'鯛魚燒',rar:1,sea:'tea27',price:0,id:'taiyaki'},
+ {n:'迷你珍奶',rar:2,sea:'tea27',price:0,id:'boba'},
+ {n:'珍奶招財貓',rar:3,sea:'tea27',price:0,id:'teacat'}
 ];
 export const skinOf=id=>SKINS.find(s=>s.id===id)||SKINS[0],charmOf=id=>CHARMS.find(c=>c.id===id)||CHARMS[0];
 
@@ -103,6 +114,19 @@ function skinTexOf(sk){
   g.fillStyle='rgba(255,255,255,.18)';for(let k=-N;k<N*2;k+=64){g.beginPath();g.moveTo(k,0);g.lineTo(k+16,0);g.lineTo(k+16-N,N);g.lineTo(k-N,N);g.closePath();g.fill();}
   for(let i=0;i<60;i++){g.fillStyle='rgba(255,255,255,'+(.4+rn()*.6)+')';g.beginPath();g.arc(rn()*N,rn()*N,.6+rn()*1.5,0,7);g.fill();}
   eg.drawImage(c,0,0);
+ }else if(pat==='tiger'){/* brown sugar running down a cup of milk */
+  for(let i=0;i<13;i++){let x=i/13*N+rn()*8;const w=5+rn()*11,L=N*(.35+rn()*.65),y0=rn()*N;wrap((ox,oy)=>{const q=g.createLinearGradient(0,y0+oy,0,y0+oy+L);q.addColorStop(0,'rgba(74,32,8,.95)');q.addColorStop(.6,'rgba(122,60,20,.8)');q.addColorStop(1,'rgba(150,84,36,0)');g.fillStyle=q;g.beginPath();g.moveTo(x+ox-w/2,y0+oy);for(let k=0;k<=12;k++)g.lineTo(x+ox-w/2*(1-k/14)+Math.sin(k*.9+i)*5,y0+oy+L*k/12);for(let k=12;k>=0;k--)g.lineTo(x+ox+w/2*(1-k/14)+Math.sin(k*.9+i+.5)*5,y0+oy+L*k/12);g.fill();});}
+ }else if(pat==='boba'){
+  for(let i=0;i<26;i++){const x=rn()*N,y=rn()*N,r=22+rn()*34;wrap((ox,oy)=>{const q=g.createRadialGradient(x+ox,y+oy,0,x+ox,y+oy,r);q.addColorStop(0,'rgba(240,210,170,.4)');q.addColorStop(1,'rgba(240,210,170,0)');g.fillStyle=q;g.fillRect(x+ox-r,y+oy-r,2*r,2*r);});}
+  const T=[];for(let i=0;i<400&&T.length<44;i++){const x=rn()*N,y=rn()*N,r=10+rn()*7;let ok=true;for(const t of T){const dx=Math.min(Math.abs(t[0]-x),N-Math.abs(t[0]-x)),dy=Math.min(Math.abs(t[1]-y),N-Math.abs(t[1]-y));if(Math.hypot(dx,dy)<t[2]+r+3){ok=false;break;}}if(ok)T.push([x,y,r]);}
+  for(const [x,y,r] of T)wrap((ox,oy)=>{const q=g.createRadialGradient(x+ox-r*.35,y+oy-r*.4,r*.1,x+ox,y+oy,r);q.addColorStop(0,'#6a4632');q.addColorStop(.35,'#24130b');q.addColorStop(1,'#0d0604');g.fillStyle=q;g.beginPath();g.arc(x+ox,y+oy,r,0,7);g.fill();g.fillStyle='rgba(255,255,255,.85)';g.beginPath();g.ellipse(x+ox-r*.38,y+oy-r*.42,r*.22,r*.13,-.6,0,7);g.fill();});
+ }else if(pat==='latte'){/* green tea and milk running into each other */
+  const D=g.getImageData(0,0,N,N),d=D.data,W=6.2832/N;for(let y=0;y<N;y++)for(let x=0;x<N;x++){const u=x*W,v=y*W,p=Math.sin(u*2+1.6*Math.sin(v*2+1)+.8*Math.sin(u+v*3)),q=Math.sin(v*3+1.9*Math.sin(u*2+2)+p*1.1),k=Math.max(0,Math.min(1,.5+.62*q)),f=k*k*(3-2*k),i=(y*N+x)*4;d[i]=112+f*134;d[i+1]=140+f*102;d[i+2]=48+f*172;}g.putImageData(D,0,0);
+ }else if(pat==='taro'){
+  const cs=['150,96,220','96,60,170','214,150,240'];for(let i=0;i<10;i++){const x=rn()*N,y=rn()*N,r=40+rn()*60,cl=cs[i%3];wrap((ox,oy)=>{const q=g.createRadialGradient(x+ox,y+oy,0,x+ox,y+oy,r);q.addColorStop(0,'rgba('+cl+',.6)');q.addColorStop(1,'rgba('+cl+',0)');g.fillStyle=q;g.fillRect(x+ox-r,y+oy-r,2*r,2*r);});}
+  for(let i=0;i<26;i++){const x=rn()*N,y=rn()*N,r=4+rn()*9;for(const ctx of [g,eg])wrap((ox,oy)=>{ctx.strokeStyle=ctx===g?'#f0ccff':'#d79aff';ctx.lineWidth=2.4;ctx.beginPath();ctx.arc(x+ox,y+oy,r,0,7);ctx.stroke();if(i%3===0){ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();ctx.arc(x+ox,y+oy,r*.42,0,7);ctx.fill();}});}
+ }else if(pat==='syrup'){/* thick black syrup with hot caramel shining through */
+  const D=g.getImageData(0,0,N,N),d=D.data,E=eg.getImageData(0,0,N,N),e2=E.data,W=6.2832/N;for(let y=0;y<N;y++)for(let x=0;x<N;x++){const u=x*W,v=y*W,p=Math.sin(u*2+2*Math.sin(v+1)+1.2*Math.sin(u*3-v*2)),q=Math.sin(v*2+2.2*Math.sin(u*2+.6)+p*1.3),k=Math.max(0,1-Math.abs(q)/.30),f=k*k,i=(y*N+x)*4;d[i]=21+f*234;d[i+1]=10+f*150;d[i+2]=6+f*42;e2[i]=f*255;e2[i+1]=f*128;e2[i+2]=f*26;}g.putImageData(D,0,0);eg.putImageData(E,0,0);
  }else if(pat==='candy'){
   for(let k=-N;k<N*2;k+=64){const st=(w,o,c)=>{g.fillStyle=c;g.beginPath();g.moveTo(k+o,0);g.lineTo(k+o+w,0);g.lineTo(k+o+w-N,N);g.lineTo(k+o-N,N);g.closePath();g.fill();};st(26,0,A);st(5,34,A);st(4,52,'#2f8f4e');}
  }else if(pat==='wrap'){
@@ -167,7 +191,8 @@ const std=(c,r,m,o)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalne
 const _q=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_p=new THREE.Vector3(),_e=new THREE.Euler();
 /* every charm is a real model made for it (work/charms, Blender) with its own eye to hang by: [model, height in metres, glow] */
 const CM={dice:['ch_dice',.058],ball:['ch_ball',.056],chili:['ch_chili',.064],coin:['ch_coin',.054],star:['ch_star',.066,.22],skull:['ch_skull',.056],crown:['ch_crown',.054],
- candy:['ch_candy',.064],orna:['ch_sock',.064],gift:['ch_gift',.058],ginger:['ch_ginger',.062],bell:['ch_bell',.057],snowman:['ch_snowman',.064],tree:['ch_tree',.064],deer:['ch_deer',.064],flake:['ch_globe',.064]};
+ candy:['ch_candy',.064],orna:['ch_sock',.064],gift:['ch_gift',.058],ginger:['ch_ginger',.062],bell:['ch_bell',.057],snowman:['ch_snowman',.064],tree:['ch_tree',.064],deer:['ch_deer',.064],flake:['ch_globe',.064],
+ pearl:['ch_pearl',.058],pudding:['ch_pudding',.058],shaker:['ch_shaker',.066],taiyaki:['ch_taiyaki',.056],boba:['ch_boba',.07],teacat:['ch_teacat',.07]};
 /* the glass of the snow globe: clear in the middle, bright towards its rim, with the light's reflections on it */
 let GLASS=null;const glass=()=>{if(!GLASS){GLASS=std(0xeaf6ff,.03,0,{transparent:true,envMapIntensity:1.6,depthWrite:false});GLASS.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>','#include <opaque_fragment>\n{float f=pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);vec3 s=reflectedLight.directSpecular+reflectedLight.indirectSpecular;gl_FragColor=vec4(mix(s,vec3(.62,.78,.92),f*.45),clamp(.03+f*.62+dot(s,vec3(.4)),0.,1.));}');};GLASS.customProgramCacheKey=()=>'glass';}return GLASS;};
 const LINK=[];/* one oval link of the chain, for near and far */

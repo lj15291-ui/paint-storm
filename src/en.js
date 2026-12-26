@@ -496,9 +496,59 @@ Google 帳號|Google account
 新|NEW
 裝備中|Equipped
 已擁有|Owned
-聖誕寶箱|Christmas box
+季節寶箱|Season box
 打開寶箱|Open the box
 裝備|Equip
+珍珠奶茶季|Bubble Tea
+珍珠大作戰|Pearl Rush
+5v5 · 珍奶季限定|5v5 · Bubble Tea only
+把對手打出局，他就會掉一顆大珍珠；場地中間也會滾出珍珠。跑過去就能撿起來，最多帶 5 顆，帶回自己的大杯子倒進去才算分。被打出局，身上的珍珠會全部掉出來。先裝滿 50 顆的隊伍獲勝，最後 30 秒每顆算兩顆。|Everyone you take out drops a big pearl, and more roll out in the middle. Run over them to pick them up (5 at most) and pour them into your own giant cup to score. Get hit and you drop them all. First side with 50 wins; in the last 30 seconds each counts double.
+撿珍珠，倒進自己的大杯子|Grab pearls and pour them into your cup
+最後 30 秒！每顆珍珠算兩顆|Last 30 seconds! Every pearl counts double
+最後 30 秒！每顆算兩顆|Last 30 seconds! Double points
+把珍珠倒進杯子|poured pearls into the cup
+滿了，快回杯子|Full! Back to your cup
+帶回自己的杯子|Take them to your cup
+先裝滿|First to
+顆 · 你的杯子還差|pearls · yours still needs
+顆 ·|pearls ·
+每顆算兩顆|double points
+· 你的杯子還差|· yours still needs
+顆|more
+珍珠|Pearls
+倒進珍珠|Pearls poured
+珍奶英雄|Bubble Tea Hero
+珍珠奶茶季限定造型：奶蓋頭盔插著吸管、珍珠彈帶、焦糖肩甲、紙杯護腕，背上還背著一整桶珍奶。紅隊穿紅的，藍隊會變成藍色。只改外觀。|Only in the Bubble Tea season: a milk foam helmet with a straw, a belt of pearls, caramel shoulder armor, paper cup wrist guards and a whole tank of bubble tea on the back. Red for the red side, blue for the blue side. Looks only.
+黑糖珍奶槍|Brown Sugar Blaster
+彈斗是一整杯珍珠奶茶，氣瓶也是，吸管就是槍管。開槍時奶茶會噴出來，漆彈後面跟著珍珠。數值和原本的標準款一模一樣。|The hopper is a whole cup of bubble tea, so is the tank, and the straw is the barrel. It spits milk tea, and pearls follow every ball. Same numbers as the Standard.
+奶蓋連發|Milk Foam Rapid
+紅白吸管粗槍管，焦糖從槍身流下來，上面插著一大杯珍奶。開槍時會噴奶蓋。數值和原本的霓虹速射一模一樣。|A fat red and white straw for a barrel, caramel running down the body and a big bubble tea on top. It spits milk foam. Same numbers as the Neon Rapid.
+黑糖虎紋|Tiger Sugar
+滿滿珍珠|Full of Pearls
+抹茶拿鐵|Matcha Latte
+芋頭霓虹|Taro Neon
+流心黑糖|Molten Sugar
+微笑珍珠|Smiling Pearl
+焦糖布丁|Caramel Pudding
+雪克杯|Tea Shaker
+鯛魚燒|Taiyaki
+迷你珍奶|Mini Bubble Tea
+珍奶招財貓|Lucky Tea Cat
+珍奶大王|Bubble Tea King
+2027 珍珠奶茶季的寶箱開到|From the box of the 2027 Bubble Tea season
+打完比賽就會拿到珍珠，玩珍珠大作戰拿比較多。|Every match gives you pearls, Pearl Rush gives more.
+玩珍珠大作戰|Play Pearl Rush
+去開珍珠奶茶季寶箱|Open the Bubble Tea box
+去開聖誕季寶箱|Open the Christmas box
+寒假開始了！|Winter break is here!
+放假就來打一場。這份禮物送給每一位玩家。|Time off means time for a match. This present is for every player.
+收下|Take it
+紅隊的杯子裝滿了|The red cup is full
+藍隊的杯子裝滿了|The blue cup is full
+這個模式不能連線：選染色大戰、淘汰賽、奪旗賽、街機或季節模式|This mode does not work online: pick Dye War, Elimination, Capture the Flag, Arcade or the season mode
+預覽主題季|Preview a season
+提前看還沒開始的季節，只有你看得到|See a season before it starts, only you can
+照日期|By date
 去開聖誕寶箱|Open the Christmas box
 購買|Buy
 換回原本的樣子，才看得到槍皮|Go back to the original look to see gun skins
@@ -874,6 +924,7 @@ export const P=[
 [/^(.+)：(這裡有人|去這裡) (\d+m)$/,'~1: @2 $3'],[/^(這裡有人|去這裡) (\d+m)$/,'@1 $2'],
 [/^(.+) (你當巨人。)$/,'@1 You are the giant.'],[/^(.+) 你是 10 人隊的一員。$/,'@1 You are one of the team of ten.'],
 [/^1 淘汰$/,'1 elim'],[/^1 奪旗$/,'1 flag'],[/^(\d+) 淘汰$/,'$1 elims'],[/^(\d+) 奪旗$/,'$1 flags'],
+[/^\+(\d+) 珍珠$/,'+$1 pearls'],[/^珍珠 (\d+ : \d+)$/,'Pearls $1'],[/^倒進珍珠 (\d+) 顆$/,'$1 pearls poured'],[/^(\d+) 珍珠$/,'$1 pearls'],[/^倒進杯子 (\d+m)$/,'Pour here $1'],[/^珍珠 \+(\d+)$/,'pearls +$1'],[/^收到：金幣 (\d+)、(.+)$/,'You got $1 coins, @2'],[/^(雪花|珍珠) (\d+)$/,'$2 @1'],[/^新的主題季開始了！上一季剩下的 (\d+) 個換成了 (\d+) 金幣$/,'A new season is here! The $1 you had left became $2 coins'],
 [/^回合 (.+)$/,'Rounds $1'],[/^淘汰 (\d+ : \d+)$/,'Elims $1'],[/^淘汰 (\d+) 人$/,'$1 taken out'],[/^奪旗 (\d+) 次$/,'$1 captures'],
 [/^故事獎勵 (.+)$/,'Story reward $1'],
 [/^電腦從這場學到了一些大家的打法（已經看過 (\d+) 場）$/,'The bots learned a few things from this match (they have watched $1 so far)'],

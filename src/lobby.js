@@ -6,12 +6,14 @@ import {HZ} from './world.js';
 import {ARTS} from './arts.js';
 import {initStage,stageStep,stageOff} from './lobbybg.js';
 import {settingsOpen} from './settings.js';
-import {season,badge as seaBadge} from './season.js';
+import {badge as seaBadge} from './season.js';
+import {season} from './seasons.js';
+import {FEST} from './fest.js';
 import {outfitShow} from './outfit.js';
 import {MAPS,mapsFor} from './world.js';
 /* mode cards: wide scene art behind, gold emblem on the left, name and tag over the dark side */
-const MIMG={dye:'dye',snow:'snow',official:'elim',ctf:'ctf',arcade:'arcade',giant:'giant'};
-export const modeEmb=art=>`<img class="emb" src="assets/ui/emb_${art==='official'?'elim':/^(ctf|arcade|snow|giant|story|train|dye)$/.test(art)?art:'elim'}.webp" alt="">`;
+const MIMG={...Object.fromEntries(Object.keys(FEST).map(k=>[k,k])),dye:'dye',snow:'snow',official:'elim',ctf:'ctf',arcade:'arcade',giant:'giant'};
+export const modeEmb=art=>`<img class="emb" src="assets/ui/emb_${art==='official'?'elim':FEST[art]||/^(ctf|arcade|snow|giant|story|train|dye)$/.test(art)?art:'elim'}.webp" alt="">`;
 export function modeCard(m){return `<span class="mbg" style="background-image:url(assets/ui/mode_${MIMG[m.art]||'elim'}.webp)"></span>${modeEmb(m.art)}<span class="mt"><b>${m.name}</b><small>${m.tag}</small></span>`;}
 import {A} from './assets.js';
 import {newBag,emptyBag,forView} from './gfx.js';
@@ -25,15 +27,15 @@ let show=null,shown={x:-.25,z:HZ-1.7,yaw:0,vx:0,vz:0,cr:0,pitch:0,alive:true,aim
 
 let _cam=null;
 /* the game's own mode comes first, then the season's */
-const top=k=>k==='dye'?2:k==='snow'?1:0;
+const top=k=>k==='dye'?2:MODES[k].sea?1:0,shut=k=>!Object.hasOwn(MODES,k)||MODES[k].hidden||MODES[k].sea&&MODES[k].sea!==(season()||{}).id;/* a season's mode is there while the season is */
 export function initLobby(scene,{onPlay,onResume,onLobby,onQuality,qname,shadows}){
- G.mode=store.get('ps2_mode','arcade');if(!Object.hasOwn(MODES,G.mode)||MODES[G.mode].hidden||G.mode==='snow'&&!season())G.mode='arcade';
+ G.mode=store.get('ps2_mode','arcade');if(shut(G.mode))G.mode='arcade';
  G.diff=+store.get('ps2_diff','1');if(!DIFFS[G.diff])G.diff=1;
  G.side=store.get('ps2_side','team')==='giant'?'giant':'team';
- show=new Body(0,scene);scene.add(show.root);show.setVisible(false);if(season())show.setHat(true);window.__show=show;
+ show=new Body(0,scene);scene.add(show.root);show.setVisible(false);if(season()&&season().hat)show.setHat(true);window.__show=show;
  buildStand(scene);initStage(scene,shown.x,shown.z,shadows);
  /* mode list in the picker */
- $('modes').innerHTML=Object.entries(MODES).filter(([k,m])=>!m.hidden&&(k!=='snow'||season())).sort((a,b)=>top(b[0])-top(a[0])).map(([k,m])=>`<button data-m="${k}" class="mc mc-${m.art}">${modeCard(m)}</button>`).join('');
+ $('modes').innerHTML=Object.entries(MODES).filter(([k])=>!shut(k)).sort((a,b)=>top(b[0])-top(a[0])).map(([k,m])=>`<button data-m="${k}" class="mc mc-${m.art}">${modeCard(m)}</button>`).join('');
  $('diff').innerHTML=DIFFS.map((d,i)=>`<button data-d="${i}">${d.name}</button>`).join('');
  for(const b of $('modes').children)b.onclick=()=>{G.mode=b.dataset.m;store.set('ps2_mode',G.mode);paint();};
  /* while a match loads or runs, the lobby's and the picker's buttons do nothing (a late key or click must not change its rules) */
@@ -88,7 +90,7 @@ export function showLobby(){
  G.state='lobby';
  /* a story chapter or the training range may have changed the rules: back to the player's own choice */
  G.story=null;G.winAt=null;
- G.mode=store.get('ps2_mode','arcade');if(!Object.hasOwn(MODES,G.mode)||MODES[G.mode].hidden||G.mode==='snow'&&!season())G.mode='arcade';
+ G.mode=store.get('ps2_mode','arcade');if(shut(G.mode))G.mode='arcade';
  G.diff=+store.get('ps2_diff','1');if(!DIFFS[G.diff])G.diff=1;
  for(const id of ['hud','pause','result','pick','settings','story','tend'])$(id).hidden=true;
  $('lobby').hidden=false;show.setVisible(true);spin=0;spinV=0;paint();seaBadge();
@@ -96,7 +98,7 @@ export function showLobby(){
 /* the lobby soldier's marker: the one being looked at in the shop, else the one equipped */
 export function setShowGun(g){if(g&&A[g.model])show.setGun(g.model,g.gripL);}
 export function setShowLook(skin,charm){show.setLook(skin,charm);}
-export function setShowFit(id){show.setOutfit(id||'none',0,'hi').then(()=>{if(season())show.setHat(!show.fit);});}
+export function setShowFit(id){show.setOutfit(id||'none',0,'hi').then(()=>{if(season()&&season().hat)show.setHat(!show.fit);});}
 export function setShowArmor(model){show.setArmor(model,'hi');}/* the one soldier you look at closely: always the finest armour mesh */
 /* ---------- the shop: the item looked at turns big in the panel's own view (a small second renderer), and the soldier
    stands on the right under a ring light, holding that marker / wearing that armour ---------- */
@@ -184,10 +186,10 @@ export function showResult(r,ex={}){
  $('resK').textContent=(ex.story?ex.story.title+' · ':'')+(ex.story?'':m.name+' · ')+DIFFS[G.diff].name;
  const t=$('resT');t.textContent=r.win>0?'勝利':r.win<0?'落敗':'平手';t.className=r.win>0?'win':r.win<0?'lose':'';if(r.rank){t.textContent=r.rank===1?'冠軍！':`第 ${r.rank} 名`;t.className=r.rank===1?'win':'';}
  $('resWhy').textContent=r.why;
- const sc=r.mode==='elim'||r.mode==='ctf'||r.mode==='snow'?`回合 ${r.score[0]} : ${r.score[1]}`:r.mode==='arcade'?`淘汰 ${r.score[0]} : ${r.score[1]}`:'';
+ const sc=r.mode==='elim'||r.mode==='ctf'||r.mode==='snow'?`回合 ${r.score[0]} : ${r.score[1]}`:r.mode==='arcade'?`淘汰 ${r.score[0]} : ${r.score[1]}`:FEST[r.mode]?`${FEST[r.mode].unit} ${r.score[0]} : ${r.score[1]}`:'';
  $('resS').innerHTML=(sc?`<div class="res-sc"><b class="r">紅隊</b> ${sc} <b class="b">藍隊</b></div>`:'')+
-  (r.mode==='dye'?`<div class="res-st"><span><b>${r.stats.elims}</b>染到</span><span><b>${r.stats.saves|0}</b>洗回</span><span><b>${r.stats.deaths|0}</b>被染</span><span><b>${r.pts}</b>分數</span></div>`+`<div class="res-top">${r.top.map((q,i)=>`<div class="${q.team?'b':'r'}${q.me?' me':''}"><em>${i+1}</em><b>${esc(q.name)}</b><span>${q.p} 分</span></div>`).join('')}</div>`:`<div class="res-st"><span><b>${r.stats.elims}</b>淘汰</span><span><b>${r.stats.heads|0}</b>爆頭</span><span><b>${r.stats.shots?Math.min(100,Math.round(100*r.stats.hits/r.stats.shots)):0}%</b>命中率</span>${r.mode==='ctf'?`<span><b>${r.stats.caps}</b>奪旗</span>`:r.mode==='snow'?`<span><b>${r.stats.saves|0}</b>救隊友</span>`:`<span><b>${r.stats.far?Math.round(r.stats.far)+'m':'–'}</b>最遠淘汰</span>`}</div>`)+
-  (r.mvp?`<div class="res-mvp ${r.mvp.team?'b':'r'}"><em>MVP</em><b>${esc(r.mvp.name)}</b><span>${r.mvp.k+' 淘汰'+(r.mvp.c?' · '+r.mvp.c+' 奪旗':'')}</span></div>`:'');
+  (r.mode==='dye'?`<div class="res-st"><span><b>${r.stats.elims}</b>染到</span><span><b>${r.stats.saves|0}</b>洗回</span><span><b>${r.stats.deaths|0}</b>被染</span><span><b>${r.pts}</b>分數</span></div>`+`<div class="res-top">${r.top.map((q,i)=>`<div class="${q.team?'b':'r'}${q.me?' me':''}"><em>${i+1}</em><b>${esc(q.name)}</b><span>${q.p} 分</span></div>`).join('')}</div>`:`<div class="res-st"><span><b>${r.stats.elims}</b>淘汰</span><span><b>${r.stats.heads|0}</b>爆頭</span><span><b>${r.stats.shots?Math.min(100,Math.round(100*r.stats.hits/r.stats.shots)):0}%</b>命中率</span>${r.mode==='ctf'?`<span><b>${r.stats.caps}</b>奪旗</span>`:r.fest?`<span><b>${r.fest.n}</b>${r.fest.t}</span>`:r.mode==='snow'?`<span><b>${r.stats.saves|0}</b>救隊友</span>`:`<span><b>${r.stats.far?Math.round(r.stats.far)+'m':'–'}</b>最遠淘汰</span>`}</div>`)+
+  (r.mvp?`<div class="res-mvp ${r.mvp.team?'b':'r'}"><em>MVP</em><b>${esc(r.mvp.name)}</b><span>${r.mvp.k+' 淘汰'+(r.mvp.c?' · '+r.mvp.c+' '+(FEST[r.mode]?FEST[r.mode].unit:'奪旗'):'')}</span></div>`:'');
  /* coins: the match, plus a story chapter's stars */
  const rows=(ex.coins?ex.coins.rows:[]).slice();if(ex.story&&ex.story.gain)rows.push([`故事獎勵 ${'★'.repeat(ex.story.stars)}`,ex.story.gain]);
  const tot=rows.reduce((a,b)=>a+b[1],0);
@@ -195,7 +197,7 @@ export function showResult(r,ex={}){
  if(ex.titles&&ex.titles.length)$('resC').innerHTML+=ex.titles.map(t=>`<div class="row2 ttl"><span>獲得永久稱號 <b>${t.n}</b></span><span>${t.d}</span></div>`).join('');
  if(r.stats.mt)$('resS').innerHTML+=`<div class="res-mt">本場稱號 <b>${r.stats.mt}</b></div>`;
  if(r.learnN)$('resS').innerHTML+=`<div class="res-ai">電腦從這場學到了一些大家的打法（已經看過 ${r.learnN} 場）</div>`;
- if(r.flakes)$('resC').innerHTML+=`<div class="row2 flk"><span>聖誕季雪花</span><span><i class="fl"></i>+${r.flakes}</span></div>`;
+ if(r.flakes)$('resC').innerHTML+=`<div class="row2 flk"><span>${(season()||{}).n||''} · ${(season()||{}).unit||''}</span><span><i class="fl"></i>+${r.flakes}</span></div>`;
  const st=ex.story;$('resStory').hidden=!st;
  if(st)$('resStory').innerHTML=(r.win>0?`<div class="st">${'★'.repeat(st.stars)}${'☆'.repeat(3-st.stars)}</div>`:'')+`<ul class="goals">${(r.mis||[]).map(([t,ok])=>`<li class="${ok?'ok':''}">${ok?'✓':'○'} ${t}</li>`).join('')}</ul>`;
  $('resNext').hidden=!(st&&st.next!=null);$('again').textContent=st?(r.win>0?'再挑戰':'再試一次'):'再來一局';

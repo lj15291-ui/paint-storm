@@ -10,7 +10,7 @@ export const A={};/* loaded assets by name */
 /* models with a light version (NAME_l.json): a mesh of a few thousand triangles with the look of the fine one baked onto it.
    things of the hall: the light version is what is drawn; the fine one only comes close by, on high quality.
    what people wear and hold: [fine, light, far], the far one has its colours in its corners and no pictures */
-const HALLM=/^(bk_|hv_)/,GEARM=/^(ar_(std|lite|plate|heavy)|mk_(std|rapid|tact|heavy|snp|train))$/;
+const HALLM=/^(bk_|hv_)/,GEARM=/^(ar_(std|lite|plate|heavy)|mk_(?!shot$|xmas$)\w+)$/;
 const LIST=['bk_tri','bk_cyl','bk_mat','bk_bean','bk_can','bk_board','bk_pole','mk_std','pod'];
 const IMGS=[['wall_col','assets/wall_col.jpg'],['wall_emi','assets/wall_emi.jpg'],['net','assets/net.png'],['turf_col','assets/turf_col.webp'],['turf_nrm','assets/turf_nrm.webp']];
 /* expected sizes for the progress bar when the server sends no Content-Length */

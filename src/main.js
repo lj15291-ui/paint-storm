@@ -21,7 +21,8 @@ import {initGame,step,G,startMatch,clearField,mapChanged,trialPaint} from './gam
 import {initLobby,showLobby,hideLobby,lobbyStep,showPause,hidePause,showResult,setShowGun,setShowLook,setShowFit,setShowArmor,setStandItem,setShopping,toast} from './lobby.js';
 import {SAVE,ADM,persist,addCoins,gear,matchReward,MIGRATED,GUNS} from './meta.js';
 import {initShop,openShop,offerDaily} from './shop.js';
-import {initSeason,seasonReward,season} from './season.js';
+import {initSeason,seasonReward,season,leftOver,offerEvent} from './season.js';
+import {FEST,festLoad} from './fest.js';
 import {initStory,openStory,startChapter,storyOver} from './story.js';
 import {cineStep,cineOff} from './cine.js';
 import {missionOff} from './mission.js';
@@ -95,7 +96,7 @@ loadAll((g,t)=>{$('lbar').style.width=(100*g/t).toFixed(1)+'%';$('ltxt').textCon
   {const one=learn();if(one)sendShared(one);r.learnN=one?brainN():0;}
   /* a friendly match in an online room (friends on both sides) gives no coins, titles or leaderboard points:
      only rooms where every player is on the same team (together against the computer) count */
-  r.sec=(performance.now()-playT)/1000;
+  r.sec=(performance.now()-playT)/1000;if(FEST[r.mode])r.fest=FEST[r.mode].award(r);
   if(G.friendly){lbSubmit(r,true);showResult(r,{coins:{rows:[['友誼賽：不計金幣、稱號和排行榜',0]],total:0},friendly:1});return;}
   const coins=matchReward(r),titles=checkPerm(r,{diff:G.diff,gun:gear().gun.id,side:G.side,team:G.player.team});lbSubmit(r);lobbyTitle();r.flakes=seasonReward(r);if(titles.length)sfx.title&&sfx.title();
   if(G.story)storyOver(r,info=>showResult(r,{coins,story:info,titles}));else showResult(r,{coins,titles});};
@@ -114,7 +115,7 @@ loadAll((g,t)=>{$('lbar').style.width=(100*g/t).toFixed(1)+'%';$('ltxt').textCon
  applyGear();
  /* the hall's shaders are built in the background from now on (the lobby has its own), so the first match starts quickly */
  {const c=new THREE.PerspectiveCamera();renderer.setRenderTarget(post?post.rt:null);renderer.compileAsync(scene,c).catch(()=>{});renderer.setRenderTarget(null);}
- $('load').hidden=true;toLobby();setTimeout(()=>{if(G.state==='lobby'){if(offerMove())return;if(!offerLetter(offerDaily))offerDaily();}},700);
+ $('load').hidden=true;toLobby();setTimeout(()=>{if(G.state==='lobby'){{const n=leftOver();if(n)toast('新的主題季開始了！上一季剩下的 '+n+' 個換成了 '+n*2+' 金幣',6000);}if(offerMove())return;const daily=()=>{if(!offerEvent(toast))offerDaily();};if(!offerLetter(daily))daily();}},700);
  /* the LED boards behind the lobby soldier: muted video may start without a click */
  try{const v=__W.video;if(v){v.autoplay=true;const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});}}catch(e){}
  window.__ready=true;keepFiles();
@@ -163,7 +164,7 @@ export async function useMap(id){
 const mapFor=()=>{if(G.mode==='tut')return 'arena';if(G.story)return MAPS[G.story.map]?G.story.map:'arena';const L=mapsFor(G.mode);return L.includes(G.mapPick)?G.mapPick:G.mapPick==='rnd'?L[Math.floor(Math.random()*L.length)]:G.mode==='snow'?'snow':'arena';};
 /* a second press on 開戰 while the first one is still loading does nothing */
 let starting=0;const twice=()=>{if(starting&&performance.now()-starting<40000)return true;starting=performance.now();return false;};
-function start(now){if(now)starting=performance.now();else if(twice())return;audioOn();lock();/* while the click still counts */const id=mapFor(),x=G.mode==='snow'&&!XM.ready;if(hasMap(id)&&!x){useMap(id);startNow();}else (x?xmasWait():Promise.resolve()).then(()=>useMap(id)).then(startNow);}
+function start(now){if(now)starting=performance.now();else if(twice())return;audioOn();lock();/* while the click still counts */const id=mapFor(),x=G.mode==='snow'&&!XM.ready,y=!!FEST[G.mode];if(hasMap(id)&&!x&&!y){useMap(id);startNow();}else (x?xmasWait():y?Promise.race([festLoad(G.mode),nap(8000)]):Promise.resolve()).then(()=>useMap(id)).then(startNow);}
 /* the season's trees, presents and snowman, at most a few seconds (what is missing then is made in code) */
 const xmasWait=()=>{const b=$('mload');if(!XM.ready)b.hidden=false;return Promise.race([loadXmas(),new Promise(r=>setTimeout(r,8000))]).then(()=>{b.hidden=true;});};
 function startNow(){dressXmas(G.mode==='snow'&&G.map==='arena');G.friendly=false;G.lineup=null;try{const v=__W.video;if(v){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});}}catch(e){}
@@ -175,7 +176,7 @@ addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button'
 let playT=0;/* when this match began */
 function uiPlay(){playT=performance.now();audioOn();surface(G.mode==='snow'||G.map==='snow'?'snow':G.map==='arena'?'arena':'forest');ambience(G.map);for(const id of ['result','daily','net','shop','story','pick','settings'])if($(id))$(id).hidden=true;hideLobby();hidePause();if(cam.view&&cam.view.enabled){cam.clearViewOffset();cam.updateProjectionMatrix();}$('hud').hidden=false;G.state='play';if(!mouse.locked)lock();}
 /* hosting a room: everyone's gear loaded, the match built, friends put in bots' places, then they get the roster */
-async function startNet(){if(twice())return;try{if(!(await hostPrepare()))return;G.story=null;if(G.mode==='snow')await xmasWait();await useMap(mapFor());G.winAt=null;G.gear=gear();dressXmas(G.mode==='snow'&&G.map==='arena');startMatch();hostStarted();if(await begin())uiPlay();}finally{starting=0;}}
+async function startNet(){if(twice())return;try{if(!(await hostPrepare()))return;G.story=null;if(G.mode==='snow')await xmasWait();await Promise.race([festLoad(G.mode),nap(8000)]);await useMap(mapFor());G.winAt=null;G.gear=gear();dressXmas(G.mode==='snow'&&G.map==='arena');startMatch();hostStarted();if(await begin())uiPlay();}finally{starting=0;}}
 function pause(){if(G.state!=='play')return;G.state='pause';showPause();}
 function resume(){hidePause();G.state='play';lock();}
 function toLobby(){going++;starting=0;$('mload').hidden=true;try{document.exitPointerLock();}catch(e){}cineOff();missionOff();if(G.story&&G.story.lent)setTimeout(applyGear,0);watchStop();ambience(null);if(G.net)matchDone();leaveTutorial();clearField();showLobby();$('tutNew').hidden=!!SAVE.tut;if(newQ)setTimeout(()=>{if(newQ&&!busyNow())location.reload();},400);}

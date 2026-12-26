@@ -38,11 +38,14 @@ function stepFx(dt){
  mesh.visible=n>0;const g=mesh.geometry;g.attributes.iP.needsUpdate=g.attributes.iA.needsUpdate=g.attributes.iC.needsUpdate=true;
 }
 const R=()=>Math.random()-.5,COL=[[1,.78,.25],[1,1,1],[1,.16,.2],[.25,1,.45],[.45,.8,1]],STEAM=[.86,.9,.97],_a=new THREE.Vector3();
+const TEA=[[.93,.82,.64],[.06,.035,.02],[.98,.95,.88],[.72,.38,.1],[.05,.03,.018]];/* milk tea, pearl, foam, caramel, pearl */
 const ICE=[[1,1,1],[.72,.9,1],[.5,.78,1],[1,1,1],[1,.42,.5]];
 /* one shot. fx 'train': steam out of the chimney, sparks and a crystal ring at the muzzle; 'snow': a puff of powder snow and crystals.
    gun: the marker as it stands in the world; fp: the one in your own hands (v: how you are moving) */
 export function gunShot(fx,gun,mz,dir,fp,v){
  const e=fp?0:EAR.distanceTo(mz);if(e>28)return;const vx=v?v.x*.85:0,vz=v?v.z*.85:0,m=gun.children[0],w=fp?1:0;
+ if(fx==='tea'){/* a gulp of milk tea out of the straw, with a pearl or two in it */for(let i=0;i<(e>9?1:3);i++){const k=.8+Math.random()*1.4;emit(0,mz.x+dir.x*.03,mz.y+dir.y*.03,mz.z+dir.z*.03,vx+dir.x*k+R()*.35,dir.y*k+R()*.3,vz+dir.z*k+R()*.35,.2+Math.random()*.18,.025,.09+Math.random()*.05,.6,TEA[i%2?2:0],1.4,2.2,w);}
+  if(e<9)for(let i=0;i<4;i++){const k=1+Math.random()*2;emit(0,mz.x,mz.y,mz.z,vx+dir.x*k+R()*1.1,dir.y*k+R()*1.1+.35,vz+dir.z*k+R()*1.1,.34+Math.random()*.25,.022,.016,1,TEA[i%2?1:3],4.5,1,w);}return;}
  if(fx==='snow'){for(let i=0;i<(e>9?1:3);i++){const k=.7+Math.random()*1.3;emit(0,mz.x+dir.x*.03,mz.y+dir.y*.03,mz.z+dir.z*.03,vx+dir.x*k+R()*.35,dir.y*k+R()*.3,vz+dir.z*k+R()*.35,.26+Math.random()*.22,.03,.12+Math.random()*.06,.5,ICE[0],.6,2.4,w);}
   if(e<9)for(let i=0;i<5;i++){const k=.9+Math.random()*2;emit(2,mz.x,mz.y,mz.z,vx+dir.x*k+R()*1.2,dir.y*k+R()*1.2+.25,vz+dir.z*k+R()*1.2,.3+Math.random()*.3,.032,.014,1,ICE[i],1.4,1.8,w);}return;}
  _a.copy(CHIMNEY);m.localToWorld(_a);const far=e>9;
@@ -53,8 +56,9 @@ export function gunShot(fx,gun,mz,dir,fp,v){
  for(let i=0;i<4;i++){const k=1.2+Math.random()*1.8;emit(1,mz.x,mz.y,mz.z,vx+dir.x*k+R()*1.3,dir.y*k+R()*1.3+.2,vz+dir.z*k+R()*1.3,.2+Math.random()*.2,.034,.008,1,COL[i%4],1.5,2,fp?1:0);}
 }
 /* a glitter trail behind the ball */
-function trail(b,p0){const d=EAR.distanceTo(b.p);if(d>40)return;const C=b.fx==='snow'?ICE:COL,n=d<14?3:1,k=1+Math.min(2,d/14);for(let i=0;i<n;i++){const u=Math.random();b.gn=(b.gn|0)+1;emit(C===ICE||!(b.gn%3)?2:1,p0.x+(b.p.x-p0.x)*u+R()*.03,p0.y+(b.p.y-p0.y)*u+R()*.03,p0.z+(b.p.z-p0.z)*u+R()*.03,R()*.3,R()*.3,R()*.3,.28+Math.random()*.3,.045*k,.012*k,.9,C[b.gn%5],.5,1);}}
+function trail(b,p0){const d=EAR.distanceTo(b.p);if(d>40)return;if(b.fx==='tea'){const k=1+Math.min(2,d/14);for(let i=0;i<(d<14?2:1);i++){const u=Math.random();b.gn=(b.gn|0)+1;emit(0,p0.x+(b.p.x-p0.x)*u+R()*.04,p0.y+(b.p.y-p0.y)*u+R()*.04,p0.z+(b.p.z-p0.z)*u+R()*.04,R()*.3,R()*.2,R()*.3,.3+Math.random()*.25,.034*k,.02*k,.95,TEA[b.gn%5],2.6,1);}return;}const C=b.fx==='snow'?ICE:COL,n=d<14?3:1,k=1+Math.min(2,d/14);for(let i=0;i<n;i++){const u=Math.random();b.gn=(b.gn|0)+1;emit(C===ICE||!(b.gn%3)?2:1,p0.x+(b.p.x-p0.x)*u+R()*.03,p0.y+(b.p.y-p0.y)*u+R()*.03,p0.z+(b.p.z-p0.z)*u+R()*.03,R()*.3,R()*.3,R()*.3,.28+Math.random()*.3,.045*k,.012*k,.9,C[b.gn%5],.5,1);}}
 /* where it lands: a little shower of stars and snow crystals */
-function land(b,P,dir){const d=EAR.distanceTo(P);if(d>36)return;const sn=b.fx==='snow',C=sn?ICE:COL,n=d<16?9:4,k=1+Math.min(1.6,d/16);if(sn)for(let i=0;i<(d<16?4:2);i++)emit(0,P.x-dir.x*.07,P.y-dir.y*.07,P.z-dir.z*.07,-dir.x*.8+R()*1.6,-dir.y*.8+R()+.5,-dir.z*.8+R()*1.6,.4+Math.random()*.3,.08*k,.34*k,.5,ICE[0],1.2,2.4);
+function land(b,P,dir){const d=EAR.distanceTo(P);if(d>36)return;if(b.fx==='tea'){const k=1+Math.min(1.6,d/16);for(let i=0;i<(d<16?3:1);i++)emit(0,P.x-dir.x*.07,P.y-dir.y*.07,P.z-dir.z*.07,-dir.x*.8+R()*1.4,-dir.y*.8+R()+.5,-dir.z*.8+R()*1.4,.35+Math.random()*.25,.06*k,.26*k,.5,TEA[0],1.6,2.4);
+ for(let i=0;i<(d<16?10:4);i++)emit(0,P.x-dir.x*.06,P.y-dir.y*.06,P.z-dir.z*.06,-dir.x*1.3+R()*3.2,-dir.y*1.3+R()*2.6+1.5,-dir.z*1.3+R()*3.2,.5+Math.random()*.4,.05*k,.034*k,1,TEA[i%3?1:2],8,.8);return;}const sn=b.fx==='snow',C=sn?ICE:COL,n=d<16?9:4,k=1+Math.min(1.6,d/16);if(sn)for(let i=0;i<(d<16?4:2);i++)emit(0,P.x-dir.x*.07,P.y-dir.y*.07,P.z-dir.z*.07,-dir.x*.8+R()*1.6,-dir.y*.8+R()+.5,-dir.z*.8+R()*1.6,.4+Math.random()*.3,.08*k,.34*k,.5,ICE[0],1.2,2.4);
  emit(3,P.x-dir.x*.05,P.y-dir.y*.05,P.z-dir.z*.05,0,0,0,.2,.05*k,.42*k,.6,C[0]);
  for(let i=0;i<n;i++)emit(sn?2:i%2+1,P.x-dir.x*.06,P.y-dir.y*.06,P.z-dir.z*.06,-dir.x*1.3+R()*3.2,-dir.y*1.3+R()*3+1.1,-dir.z*1.3+R()*3.2,.35+Math.random()*.4,.07*k,.02*k,1,C[i%5],5,1.6);}

@@ -5,6 +5,7 @@ import {HX,HZ,OBS} from './layout.js';
 import {blocked} from './physics.js';
 import {blobURL,TEAM_COL} from './paint.js';
 
+import {fest} from './fest.js';
 const $=id=>document.getElementById(id);
 const CSS=t=>t===0?'#ff4d86':'#3cc4ff';
 export const hex=c=>'#'+(c>>>0).toString(16).padStart(6,'0').slice(-6);
@@ -49,6 +50,7 @@ function radar(dt,T){
  const c=Math.cos(W.yaw),s=Math.sin(W.yaw),to=(x,zz)=>{const dx=x-W.x,dz=zz-W.z;return [(dx*c-dz*s)*z,(dx*s+dz*c)*z];};
  const edge=(p,m)=>{const d=Math.hypot(p[0],p[1]),M=R-m;if(d>M){p[0]*=M/d;p[1]*=M/d;return true;}return false;};
  if(G.mode==='ctf'&&G.flags)for(const F of G.flags){const p=to(F.pos.x,F.pos.z);edge(p,12);g.fillStyle=CSS(F.team);g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(p[0]-3,p[1]+9);g.lineTo(p[0]-3,p[1]-9);g.lineTo(p[0]+9,p[1]-4);g.lineTo(p[0]-3,p[1]+1);g.fill();g.stroke();}
+ {const M=fest();if(M&&M.radar)for(const q of M.radar()){const p=to(q.x,q.z);if(edge(p,q.r+3)&&!q.k)continue;g.fillStyle=q.c;g.strokeStyle=q.k?'#fff':'#ffd98a';g.lineWidth=q.k?3:2;g.beginPath();g.arc(p[0],p[1],q.r,0,7);g.fill();g.stroke();}}
  for(const q of PINGS){if(q.team!==P.team)continue;const p=to(q.x,q.z);edge(p,10);const r=6+((T*1.6)%1)*12;g.strokeStyle=q.kind==='foe'?'#ff5a4d':'#ffd23f';g.lineWidth=3;g.globalAlpha=1-((T*1.6)%1);g.beginPath();g.arc(p[0],p[1],r,0,7);g.stroke();g.globalAlpha=1;g.fillStyle=g.strokeStyle;g.beginPath();g.arc(p[0],p[1],4,0,7);g.fill();}
  for(const f of G.fighters){if(!f.alive||f===W)continue;
   if(f.team===P.team){const p=to(f.x,f.z);const far=edge(p,9);g.save();g.translate(p[0],p[1]);g.rotate(W.yaw-f.yaw);g.globalAlpha=far?.5:1;g.fillStyle=CSS(f.team);g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(0,-10);g.lineTo(7,7);g.lineTo(0,3);g.lineTo(-7,7);g.closePath();g.fill();g.stroke();g.restore();}
@@ -108,9 +110,9 @@ let tapBoard=false,boardT=0,boardKey='';
 function board(dt,held){
  const el=$('sbd');if(!el)return;const on=(held||tapBoard)&&G.state==='play';if(el.hidden===on){el.hidden=!on;document.body.classList.toggle('boardon',on);}if(!on){boardKey='';return;}
  boardT-=dt;if(boardT>0&&boardKey)return;boardT=.4;
- const ctf=G.mode==='ctf',dy=G.mode==='dye',row=f=>{const s=f.st||{};return `<tr class="${f.isPlayer?'me':''}${f.alive?'':' out'}"><td><i style="background:${CSS(f.team)}"></i>${esc(f.name||'')}${f.isPlayer||f.net!=null&&f.net>=0||f.htag?'<em>玩家</em>':''}</td><td>${s.k|0}</td><td>${s.d|0}</td><td>${dy?s.c|0:s.h|0}</td>${ctf?`<td>${s.c|0}</td>`:dy?`<td>${Math.floor(f.pts||0)}</td>`:''}</tr>`;};
+ const FM=fest(),ctf=G.mode==='ctf'||!!FM&&!!FM.unit,dy=G.mode==='dye',row=f=>{const s=f.st||{};return `<tr class="${f.isPlayer?'me':''}${f.alive?'':' out'}"><td><i style="background:${CSS(f.team)}"></i>${esc(f.name||'')}${f.isPlayer||f.net!=null&&f.net>=0||f.htag?'<em>玩家</em>':''}</td><td>${s.k|0}</td><td>${s.d|0}</td><td>${dy?s.c|0:s.h|0}</td>${ctf?`<td>${s.c|0}</td>`:dy?`<td>${Math.floor(f.pts||0)}</td>`:''}</tr>`;};
  const tab=t=>{const L=G.fighters.filter(f=>f.team===t).sort((a,b)=>((b.st||{}).k|0)-((a.st||{}).k|0)||((a.st||{}).d|0)-((b.st||{}).d|0));
-  return `<div class="sbt ${t?'b':'r'}"><h4>${t?'藍隊':'紅隊'}<b>${G.score[t]}</b></h4><table><tr><th>名字</th><th>淘汰</th><th>出局</th><th>爆頭</th>${ctf?'<th>奪旗</th>':''}</tr>${L.map(row).join('')}</table></div>`;};
+  return `<div class="sbt ${t?'b':'r'}"><h4>${t?'藍隊':'紅隊'}<b>${G.score[t]}</b></h4><table><tr><th>名字</th><th>淘汰</th><th>出局</th><th>爆頭</th>${ctf?`<th>${FM?FM.unit:'奪旗'}</th>`:''}</tr>${L.map(row).join('')}</table></div>`;};
  const half=q=>{const A=G.fighters.slice().sort((a,b)=>(b.pts||0)-(a.pts||0)),n=Math.ceil(A.length/2),o=q?n:0,L=A.slice(o,o+n);return `<div class="sbt pl"><h4>第 ${o+1} – ${o+L.length} 名</h4><table><tr><th>名字</th><th>染到</th><th>被染</th><th>洗回</th><th>分數</th></tr>${L.map(row).join('')}</table></div>`;};
  const h=`<div class="sbh">${esc(G.boardTitle?G.boardTitle():'')}</div><div class="sbw">${dy?half(0)+half(1):tab(0)+tab(1)}</div>`;if(h!==boardKey){boardKey=h;el.innerHTML=h;}
 }

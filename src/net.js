@@ -8,6 +8,7 @@ import {G,HOOK,MODES,countdown,mvp,showPing,obeyPing,spawn,msg,feed,bodyOf,dab,n
 import {startDye,stepDye,changeSide,dyeResult} from './dye.js';
 import {fire,updatePaint,resetPaint,setBallSize,setWind,WIND,TEAM_COL} from './paint.js';
 import {clearHud} from './hudx.js';
+import {FEST,fest,festStart,festStep,festLoad} from './fest.js';
 import {freeze,stepSnow,thaw,clearSnow,SNOW_COL} from './snow.js';
 import {sfx} from './sound.js';
 import {gunShot} from './gunfx.js';
@@ -24,7 +25,7 @@ import {deskPass,showBan} from './admin.js';
 import {P2P,openRoom,joinRoom} from './p2p.js';
 
 const $=id=>document.getElementById(id);
-const OK_MODES=['dye','elim','ctf','arcade','snow'];
+const OK_MODES=['dye','elim','ctf','arcade','snow',...Object.keys(FEST)];
 export const NET={names:{},on:false,role:null,id:-1,ws:null,code:'',peers:[],loads:{},name:'',slots:[0,'ai','ai','ai','ai','ai','ai','ai','ai','ai'],sel:-1,ff:true,gs:{},fx:[],ev:[],tickAt:0,sendAt:0,busy:false,snap:null,shots:[],me:-1,inMatch:false};
 const host=()=>NET.on&&NET.role==='host',guest=()=>NET.on&&NET.role==='guest';
 /* friendly fire: the host switches it for the whole room (and the game remembers it for the next one) */
@@ -52,7 +53,7 @@ const spot=d=>({x:num(d.x,-HX,HX),y:num(d.y,0,3),z:num(d.z,-HZ,HZ),yaw:num(d.yaw
 function okSnap(s){if(!Array.isArray(s.f)||s.f.length>60)return null;
  const f=s.f.map(a=>{a=arr(a);return [num(a[0],-HX,HX),num(a[1],0,4),num(a[2],-HZ,HZ),num(a[3],-1e6,1e6),num(a[4],-1.6,1.6),num(a[5],0,1),num(a[6],-12,12),num(a[7],-12,12),a[8]?1:0,a[9]?1:0,num(a[10],0,4),num(a[11],0,1),a[12]?1:0,num(a[13],-1,99,-1),a[14]?1:0,num(a[15],0,100,100),a[16]?1:0,num(a[17],0,999)|0,num(a[18],0,99999)];});
  const fl=Array.isArray(s.fl)?s.fl.slice(0,2).map(a=>{a=arr(a);return [num(a[0],0,2),idOf(a[1],f.length),num(a[2],-HX,HX),num(a[3],-HZ,HZ)];}):null,sc=arr(s.sc);
- return {f,fl,cw:idOf(s.cw,f.length),tm:num(s.tm,0,9999),sc:[num(sc[0],0,9999),num(sc[1],0,9999)],rd:num(s.rd,1,99,1),it:num(s.it,0,30),cd:s.cd==null?null:num(s.cd,0,9),fx:arr(s.fx).slice(0,120).filter(x=>Array.isArray(x)&&x.slice(0,7).every(Number.isFinite)),ev:arr(s.ev).slice(0,160).filter(e=>e&&typeof e==='object')};}
+ return {f,fl,xf:s.xf&&typeof s.xf==='object'?s.xf:null,cw:idOf(s.cw,f.length),tm:num(s.tm,0,9999),sc:[num(sc[0],0,9999),num(sc[1],0,9999)],rd:num(s.rd,1,99,1),it:num(s.it,0,30),cd:s.cd==null?null:num(s.cd,0,9),fx:arr(s.fx).slice(0,120).filter(x=>Array.isArray(x)&&x.slice(0,7).every(Number.isFinite)),ev:arr(s.ev).slice(0,160).filter(e=>e&&typeof e==='object')};}
 
 /* ---------- connection ---------- */
 /* everywhere but in the preview, which is not allowed to reach anybody */
@@ -109,7 +110,7 @@ const humansOn=t=>NET.slots.slice(t*5,t*5+5).filter(v=>typeof v==='number').leng
 const friendly=()=>humansOn(0)>0&&humansOn(1)>0;
 /* before 開戰: everyone's marker and armour loaded */
 export async function hostPrepare(){
- if(!OK_MODES.includes(G.mode)){UI.toast&&UI.toast('連線目前支援：染色大戰、淘汰賽、奪旗賽、街機、雪人大作戰');return false;}
+ if(!OK_MODES.includes(G.mode)){UI.toast&&UI.toast('這個模式不能連線：選染色大戰、淘汰賽、奪旗賽、街機或季節模式');return false;}
  fixSlots();
  for(const t of [0,1])if(!NET.slots.slice(t*5,t*5+5).some(v=>v!=null)){UI.toast&&UI.toast((t?'藍隊':'紅隊')+'一個人都沒有：放個人或電腦進去');return false;}
  const ps=[];for(const L of Object.values(NET.loads)){ps.push(loadLight(L.gun).catch(()=>{}),loadModel(L.arm).catch(()=>{}));}
@@ -174,7 +175,7 @@ function tick(dt){
  NET.tickAt+=dt;if(NET.tickAt<.05)return;NET.tickAt=0;
  const f=G.fighters.map(f=>[r2(f.x),r2(f.y||0),r2(f.z),r3(f.yaw),r2(f.pitch),r2(f.cr||0),r2(f.vx||0),r2(f.vz||0),f.alive?1:0,f.aiming||f.ads>.5?1:0,r2(f.reload||0),r2(f.rlFrac||0),f.slide>0?1:0,f.frozen?r2(f.thaw||0):-1,f.lh?1:0,...(G.mode==='dye'?[r2(f.hp),f.team,f.st?f.st.c|0:0,Math.round(f.pts||0)]:[])]);
  const fl=G.mode==='ctf'?G.flags.map(F=>[F.state==='home'?0:F.state==='carried'?1:2,F.carrier?F.carrier.id:-1,r2(F.pos.x),r2(F.pos.z)]):null;
- send({t:'s',f,fl,cw:G.mode==='dye'?G.crown:undefined,tm:r2(G.time),sc:G.score,rd:G.round,it:r2(G.inter),cd:r2(G.cd||0),fx:NET.fx,ev:NET.ev});
+ send({t:'s',f,fl,xf:fest()?fest().pack():undefined,cw:G.mode==='dye'?G.crown:undefined,tm:r2(G.time),sc:G.score,rd:G.round,it:r2(G.inter),cd:r2(G.cd||0),fx:NET.fx,ev:NET.ev});
  NET.fx=[];NET.ev=[];
 }
 
@@ -185,7 +186,7 @@ async function guestStart(d){
   roster:d.roster.map((R,i)=>{R=R&&typeof R==='object'?R:{};const k=kit(R);return {team:R.team?1:0,slot:num(R.slot,0,59,i)|0,n:num(R.n,1,60,5)|0,name:R.net===-1?NAME(k.name||'電腦'):k.name||'玩家',title:k.title,gun:R.gun?k.gun:null,gripL:R.gun?k.gripL:null,arm:R.arm?k.arm:null,net:R.net==null?-1:idOf(R.net,10),sk:k.sk,ch:k.ch,of:k.of};})};
  note('房主開戰了，載入中…');
  const ps=[];for(const R of d.roster){if(R.gun)ps.push(loadLight(R.gun).catch(()=>{}));if(R.arm)ps.push(loadModel(R.arm).catch(()=>{}));}
- await Promise.all(ps);if(UI.useMap)await UI.useMap(d.map||'arena');
+ ps.push(festLoad(d.mode));await Promise.all(ps);if(UI.useMap)await UI.useMap(d.map||'arena');
  resetPaint();clearSnow();setBallSize(d.mode==='snow'?2.1:1);
  if(d.wd)setWind(d.wd[0],d.wd[1]);else setWind(0,0);
  G.mode=d.mode;G.duel=!!d.duel;G.friendly=!!d.fr;G.ff=d.ff;G.lineup=null;G.diff=d.diff;G.net={guest:true};G.gear=gear();
@@ -201,7 +202,7 @@ async function guestStart(d){
  G.fighters=list;G.score=[0,0];G.round=1;G.inter=0;G.over=null;G.stats=newStats();G.lives=15;clearHud();
  for(const F of G.flags){F.state='home';F.carrier=null;F.g.visible=G.mode==='ctf';F.ring.visible=G.mode==='ctf';}
  NET.me=d.me;NET.snap=null;NET.shots=[];NET.inMatch=true;NET.overT=0;
- P.arms.setTeam(P.team);startDye();installGuest();newRound();
+ P.arms.setTeam(P.team);startDye();festStart(list);installGuest();newRound();
  feed(MODES[G.mode].name+' 開始！','#ffd23f',true);ffSay();note('');
  UI.startUI&&UI.startUI();
 }
@@ -217,7 +218,7 @@ function onSnap(s){
  if(!NET.inMatch)return;
  NET.snap=s;
  G.time=s.tm;G.score=s.sc;G.inter=s.it;if(s.cd!=null&&(s.cd>0||G.cd>0)){G.cd=s.cd;if(!(G.cd>0))countdown();}
- for(const e of s.ev)event(e);
+ for(const e of s.ev)event(e);if(s.xf&&fest())fest().unpack(s.xf,num);
  for(const x of s.fx){if(x[0]===NET.me)continue;const f=G.fighters[x[0]];if(!f)continue;
   {const o=new THREE.Vector3(x[1],x[2],x[3]),d=new THREE.Vector3(x[4],x[5],x[6]);lookShot(f,fire(f.team,f.id,o,d,null,balNo(x[7]),f.col),o,d);}f.shotAt=G.time;
   sfx.shoot(.62,gunId(balNo(x[7])),{x:x[1],y:x[2],z:x[3]});}
@@ -237,7 +238,7 @@ function event(e){
  else if(e.k==='p'){const q=e.q;if(q&&typeof q==='object'&&q.team===P.team&&q.by!==P.id&&Number.isFinite(q.x)&&Number.isFinite(q.z))showPing({kind:q.kind==='foe'?'foe':'go',x:num(q.x,-HX,HX),z:num(q.z,-HZ,HZ),e:idOf(q.e,60),team:q.team,by:idOf(q.by,60),name:nm(q.name)});}
  else if(e.k==='e'){if(!V)return;V.alive=false;V.rt=0;V.hp=0;if(G.mode==='snow'){V.x=num(e.x,-HX,HX,V.x);V.z=num(e.z,-HZ,HZ,V.z);freeze(V);}if(V.st)V.st.d++;if(A&&A.st&&A.team!==V.team){A.st.k++;if(e.h)A.st.h++;}
   if(A===P){if(A.team===V.team)teamKill(V);else playerKill(V,e.h);}if(V===P)playerDied();clutchCheck();
-  if(V===P)msg(G.mode==='snow'?'你變成雪人了！等隊友來救':G.mode==='arcade'?'你被淘汰了':'你被淘汰了，觀戰中','#ff6b7a',2.4);}
+  if(V===P)msg(G.mode==='snow'?'你變成雪人了！等隊友來救':G.mode==='arcade'||fest()?'你被淘汰了':'你被淘汰了，觀戰中','#ff6b7a',2.4);}
  else if(e.k==='f')feed(plain(e.html),hue(e.col)||undefined,true);
  else if(e.k==='r'){G.round=num(e.n,1,99,1)|0;if(G.round>1)newRound();}
  else if(e.k==='re'){const w=e.w===0||e.w===1?e.w:-1;roundStats(w);const tn=w===0?'紅隊':'藍隊';msg(w<0?'這回合平手':tn+' 贏下第 '+G.round+' 回合',w<0?'#fff':w===0?'#ff6b7a':'#5cc0ff',2.6);}
@@ -265,7 +266,7 @@ function guestStep(dt){
  /* my own snowman: the host says when I am free */
  if(P.frozen&&s&&s.f[NET.me]){const a=s.f[NET.me];if(a[13]>=0)P.thaw=a[13];if(a[8]&&P.fz>.5)thaw(P,null);}
  stepPlayer(P,dt);
- if(G.mode==='ctf')stepFlags(dt);if(G.mode==='snow')stepSnow(dt,false);
+ if(G.mode==='ctf')stepFlags(dt);if(G.mode==='snow')stepSnow(dt,false);festStep(dt,false);
  updatePaint(dt,G.fighters.map(bodyOf),()=>{});/* the host decides hits; here a ball that meets a body just ends */
  for(const f of G.fighters)if(f.s){const vis=f.alive||f.rt<2.5&&!f.frozen;f.s.setVisible(vis);if(vis)f.s.update(dt,f,G.cam);}
  hud(dt);

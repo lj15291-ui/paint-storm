@@ -4,7 +4,8 @@
 import {GUNS,ARMORS,LOOKS,lookOf,lookOn,dressed,gunOf,SAVE,persist,addCoins,onCoins,dailyInfo,claimDaily} from './meta.js';
 import {sfx} from './sound.js';
 import {loadModel} from './assets.js';
-import {season,openSeason} from './season.js';
+import {openSeason} from './season.js';
+import {season} from './seasons.js';
 import {SKINS,CHARMS,RAR,skinUrl} from './cosmetics.js';
 import {OUTFITS,loadOutfit} from './outfit.js';
 /* the marker's own shape is the first of the looks: it takes a look off again */
@@ -30,7 +31,7 @@ function stats(it){
 }
 const about=it=>kind==='look'&&it.id==='none'?`把「${gunOf(SAVE.eq.gun).name}」換回原本的樣子，才看得到槍皮。`:kind==='skin'?'套在你現在用的漆彈槍上。只改外觀，不影響數值。':kind==='charm'?'掛在漆彈槍上，跑步和轉身會跟著晃。只改外觀。':it.desc;
 const card=(k,it)=>{const o=owns(k,it.id),on=isOn(k,it);
- return `<button class="it${kind===k&&sel[k]===it.id?' on':''}" data-k="${k}" data-id="${it.id}"${cos(k)?` style="--rc:${RAR[it.rar].c}"`:''}>${k==='skin'?`<i class="sw" style="${it.id==='none'?'':`background-image:url(${skinUrl(it)})`}"></i>`:''}<b>${nameOf(it)}${it.isNew&&!o?'<i class="nw">新</i>':''}</b><small>${k==='look'&&it.gun?`<span class="fg">${gunOf(it.gun).name}</span> `:''}${on?'<span class="eq">裝備中</span>':o?'已擁有':it.sea?'<i class="ic chest"></i>聖誕寶箱':`<span class="c">${it.price}</span>`}</small></button>`;};
+ return `<button class="it${kind===k&&sel[k]===it.id?' on':''}" data-k="${k}" data-id="${it.id}"${cos(k)?` style="--rc:${RAR[it.rar].c}"`:''}>${k==='skin'?`<i class="sw" style="${it.id==='none'?'':`background-image:url(${skinUrl(it)})`}"></i>`:''}<b>${nameOf(it)}${it.isNew&&!o?'<i class="nw">新</i>':''}</b><small>${k==='look'&&it.gun?`<span class="fg">${gunOf(it.gun).name}</span> `:''}${on?'<span class="eq">裝備中</span>':o?'已擁有':it.sea?'<i class="ic chest"></i>季節寶箱':`<span class="c">${it.price}</span>`}</small></button>`;};
 function paint(){
  const L=$('shList'),y=L.scrollTop;L.classList.toggle('sm',cos(kind));L.classList.toggle('parts',tab==='skin');
  for(const b of document.querySelectorAll('#shTabs button'))b.classList.toggle('on',b.dataset.t===tab);
@@ -41,7 +42,7 @@ function paint(){
  const go=$('shGo');go.className='big';go.disabled=false;$('shNote').textContent='';
  if(isOn(kind,it)){go.textContent='裝備中';go.disabled=true;go.className='big alt';}
  else if(o)go.textContent='裝備';
- else if(it.sea)go.innerHTML='<i class="ic chest"></i>去開聖誕寶箱';
+ else if(it.sea)go.innerHTML='<i class="ic chest"></i>去開'+(season()||{}).n+'寶箱';
  else{go.innerHTML=`購買 <span class="c">${it.price}</span>`;go.disabled=SAVE.coins<it.price;if(go.disabled)$('shNote').textContent=`還差 ${it.price-SAVE.coins} 金幣：打比賽、故事模式和每日登入都能賺。`;}
  go.onclick=()=>{
   if(!o){if(it.sea){closeShop();openSeason();return;}if(SAVE.coins<it.price)return;addCoins(-it.price);SAVE.own[kind].push(it.id);H.toast(`買下了 ${nameOf(it)}！`);}

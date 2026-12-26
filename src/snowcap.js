@@ -1,7 +1,7 @@
 /* Painted snow that lies on a button or a panel.
    The strip (assets/ui/x_snow.webp, it repeats sideways) is laid column by column along the real upper edge of the thing: round corners,
    slanted sides. It gets thinner toward both ends and rests on the corners, so it never floats beside the shape. Drawn once for each size. */
-const SRC='assets/ui/x_snow.webp',SW=1034,SH=165,LINE=50/SH;/* LINE: where in the strip the edge of the thing lies */
+let SRC='assets/ui/x_snow.webp',SW=1034,SH=165,LINE=50/SH;/* LINE: where in the strip the edge of the thing lies. Every season has a strip of its own (snow, milk foam …) */
 let img=null;const waiting=[];
 function strip(f){if(img&&img.complete&&img.naturalWidth)return f();waiting.push(f);if(img)return;img=new Image();img.crossOrigin='anonymous';img.onload=()=>{for(const g of waiting.splice(0))g();};img.src=SRC;}
 /* the upper edge seen from above: how far below the top it is at each place. w,h size, r corner, k slant (sideways per px down, 0 = upright) */
@@ -12,7 +12,8 @@ function edge(w,h,r,k,step){const P=[],X=(x,y)=>x+(h/2-y)*k,put=(x,y)=>P.push([X
  for(let i=0;i+1<P.length;i++){let [a,b]=[P[i],P[i+1]];if(b[0]<a[0])[a,b]=[b,a];for(let q=Math.max(0,Math.ceil((a[0]-L)/step-.5));q<n&&L+(q+.5)*step<=b[0];q++){const x=L+(q+.5)*step,y=a[1]+(b[1]-a[1])*(b[0]>a[0]?(x-a[0])/(b[0]-a[0]):0);if(y<Y[q])Y[q]=y;}}
  for(let q=1;q<n;q++)if(Y[q]>1e8)Y[q]=Y[q-1];for(let q=n-2;q>=0;q--)if(Y[q]>1e8)Y[q]=Y[q+1];return {L,R,n,Y};}
 /* el: the thing; size: height of the strip on a big and on a low window; r: corner; slant: degrees like skewX; host: put the picture there instead (el scrolls or cuts) */
-export function snowcap(el,{size=[27,20],r=0,slant=0,host=null}={}){
+export function snowcap(el,{size=[27,20],r=0,slant=0,host=null,strip:st=null}={}){
+ if(st&&!img){SRC='assets/ui/'+st[0]+'.webp';SW=st[1];SH=st[2];LINE=st[3]/SH;}
  const c=document.createElement('canvas'),k=Math.tan(slant*Math.PI/180),off=Math.random()*SW;c.className='snowcap';c.setAttribute('aria-hidden','true');let was='';
  const lay=()=>{const w=el.offsetWidth,h=el.offsetHeight;if(!w||!h)return;const H=Math.round(Math.min(innerHeight<=520?size[1]:size[0],h*.4)),R=r||parseFloat(getComputedStyle(el).borderTopLeftRadius)||0,d=Math.min(3,Math.max(2,(devicePixelRatio||1)*(w<420?1.5:1)));
   const up=Math.ceil(H*LINE)+2,dn=Math.ceil(H*(1-LINE)+R)+3,E=edge(w,h,R,k,1/d),x0=Math.floor(E.L)-1;

@@ -29,6 +29,7 @@ export const PERM=[
  {id:'perfect',n:'完美演出',d:'地獄難度淘汰賽 3:0 獲勝，而且一次都沒被淘汰',hard:1,ok:(r,c)=>c.diff===2&&r.mode==='elim'&&r.win>0&&r.score[c.team]>=3&&!r.score[1-c.team]&&!(r.stats.deaths|0)},
  {id:'giantH',n:'巨人終結者',d:'地獄難度當巨人，打贏 10 個人',hard:1,ok:(r,c)=>c.diff===2&&r.mode==='giant'&&c.side==='giant'&&r.win>0},
  {id:'santa',n:'聖誕老人',d:'2026 聖誕季的寶箱開到',ok:()=>false},
+ {id:'teaking',n:'珍奶大王',d:'2027 珍珠奶茶季的寶箱開到',ok:()=>false},
  {id:'hs300',n:'爆頭之神',d:'累積爆頭 300 次',hard:1,ok:(r,c,S)=>(S.h|0)>=300},
  {id:'w100',n:'百戰百勝',d:'累積勝利 100 場',hard:1,ok:(r,c,S)=>S.w>=100},
  {id:'k1000',n:'千人斬',d:'累積淘汰 1000 人',hard:1,ok:(r,c,S)=>S.k>=1000},

@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import {A,lodObject,modelBounds,loadModel,onHD} from './assets.js';
 import {sunShadows,stillChanged,shadowOnly,mergePlaced,copies,turned} from './gfx.js';
 import {HX,HZ,BUNKERS,OBS} from './layout.js';
-import {season} from './season.js';
+import {season} from './seasons.js';
+import {FEST} from './fest.js';
 import {SN} from './snowfeet.js';
 
 export const HALL={X:HX+4,Z:HZ+5,H:10};
@@ -49,7 +50,7 @@ function netTex(){
    game reads (W.bunkers for paint, OBS for walking, sight and the computer players) and the light. Both fields are the same size. */
 export const MAPS={arena:{name:'室內漆彈館',tag:'充氣掩體 · 人工草皮'},forest:{name:'野外樹林',tag:'木頭掩體 · 視線多變'},snow:{name:'聖誕雪林',tag:'季節限定 · 傍晚下雪',season:1}};
 /* the fields a mode can be played on now (the snowy wood only while the Christmas season runs) */
-export const mapsFor=mode=>mode==='snow'?['snow','arena']:season()?['arena','forest','snow']:['arena','forest'];
+export const mapsFor=mode=>mode==='snow'?['snow','arena']:FEST[mode]&&FEST[mode].maps?FEST[mode].maps:['arena','forest',...((season()||{}).maps||[])];
 const PLACE={};let LIGHT=null,SCN=null,QQ=null;W.map='arena';
 export function setMap(id){
  const P=PLACE[id];if(!P)return false;if(W.map===id&&P.on)return true;

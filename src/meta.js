@@ -17,7 +17,9 @@ export const GUNS=[
    i = its number in the list + 1, which is what an online room sends with a shot */
 /* whole-gun looks: another model for one marker, with its own attack effects; the numbers stay the marker's own */
 export const LOOKS=[{id:'xmas',gun:'std',model:'mk_xmas',n:'聖誕雪球槍',rar:3,sea:'xmas26',fx:'snow',desc:'糖果手杖槍管，加上裡面真的會下雪的雪花球彈斗。開槍時會噴出雪花。數值和原本的標準款一模一樣。'},
- {id:'train',gun:'tact',model:'mk_train',n:'聖誕特快',rar:3,sea:'xmas26',fx:'train',desc:'一整列聖誕小火車！開槍時煙囪會噴蒸汽、車輪會轉，漆彈拖著星光和雪花飛出去。數值和原本的戰術長槍一模一樣。'}];
+ {id:'train',gun:'tact',model:'mk_train',n:'聖誕特快',rar:3,sea:'xmas26',fx:'train',desc:'一整列聖誕小火車！開槍時煙囪會噴蒸汽、車輪會轉，漆彈拖著星光和雪花飛出去。數值和原本的戰術長槍一模一樣。'},
+ {id:'tea',gun:'std',model:'mk_tea',n:'黑糖珍奶槍',rar:3,sea:'tea27',fx:'tea',desc:'彈斗是一整杯珍珠奶茶，氣瓶也是，吸管就是槍管。開槍時奶茶會噴出來，漆彈後面跟著珍珠。數值和原本的標準款一模一樣。'},
+ {id:'boba',gun:'rapid',model:'mk_boba',n:'奶蓋連發',rar:3,sea:'tea27',fx:'tea',desc:'紅白吸管粗槍管，焦糖從槍身流下來，上面插著一大杯珍奶。開槍時會噴奶蓋。數值和原本的霓虹速射一模一樣。'}];
 export const lookOf=id=>LOOKS.find(l=>l.id===id)||null;
 /* a marker the way you have it: with its look, if one is on */
 const DR={};export function dressed(g,look){const l=lookOf(look);if(!l||!g||l.gun!==g.id)return g;return DR[l.id]=DR[l.id]||{...g,model:l.model,look:l.id,fx:l.fx};}
@@ -100,6 +102,7 @@ export function matchReward(r){
  if(r.mode==='dye'){if(r.rank<=3)rows.push([r.rank===1?'冠軍':`第 ${r.rank} 名`,[50,30,15][r.rank-1]]);}
  else if(r.win>0)rows.push(['勝利',40]);else if(r.win===0)rows.push(['平手',15]);
  if(r.stats.elims)rows.push([`${r.mode==='dye'?'染到':'淘汰'} ${r.stats.elims} 人`,r.stats.elims*5]);
+ if(r.fest&&r.fest.n)rows.push([r.fest.row,Math.min(60,r.fest.n*r.fest.pay)]);
  if(r.stats.caps)rows.push([`奪旗 ${r.stats.caps} 次`,r.stats.caps*10]);
  if(r.mode==='dye'&&r.stats.saves)rows.push([`洗回隊友 ${r.stats.saves} 次`,r.stats.saves*3]);
  const total=rows.reduce((a,b)=>a+b[1],0);

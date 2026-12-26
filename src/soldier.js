@@ -2,7 +2,7 @@
    crouch, slide, fall), used unchanged, plus:
    - Body: a computer player's body (updates less often when far away or behind the camera)
    - FPArms: the player's own forearms and hands holding the marker in first person */
-import {wear,outfitOf,hatOnly,coolOf} from './outfit.js';
+import {wear,outfitOf,hatOnly,coolOf,HUE} from './outfit.js';
 import {SN} from './snowfeet.js';
 import * as THREE from 'three';
 import {ray,cut,posed,HIT} from './rays.js';
@@ -209,7 +209,7 @@ function ik2Arm(AB,a,b,c,T,pole){
 const GRIP_R=[0,-.14,.082],GRIP_L=[0,-.12,-.14];/* left grip height is tuned below (TUNE.glY) *//* grip points on the marker, same as the game */
 const TANK_END=[0,-.22,.48];/* back of the air tank: this end sits against the chest */
 /* markers with a shoulder stock rest the stock's butt there instead (measured from the model: the very back, 1 cm in) */
-const REAR_END={mk_tact:[0,-.16,.265],mk_train:[0,-.16,.265],mk_heavy:[0,-.22,.41],mk_snp:[0,-.245,.475],mk_shot:[0,-.155,.285]};/* tact / heavy: their foregrips are far forward, so the marker rides further back (stock deeper in the shoulder) for the left hand to reach them */
+const REAR_END={mk_boba:[0,-.06,.235],mk_tact:[0,-.16,.265],mk_train:[0,-.16,.265],mk_heavy:[0,-.22,.41],mk_snp:[0,-.245,.475],mk_shot:[0,-.155,.285]};/* tact / heavy: their foregrips are far forward, so the marker rides further back (stock deeper in the shoulder) for the left hand to reach them */
 /* carried across the chest the left hand is near anyway: there the long ones ride further out, their tank clear of the ribs */
 const CARRY_END={mk_tact:[0,-.16,.377],mk_train:[0,-.16,.377],mk_shot:[0,-.22,.44]};
 const PAD_K=.6,_pa=new THREE.Vector3(),_pq=new THREE.Quaternion();window.__REAR=REAR_END;const rearEnd=g=>REAR_END[g.userData.model]||TANK_END;
@@ -256,7 +256,7 @@ function gripPath(C,y,z0,r,left){if(left){const k='L'+y+'|'+z0;C.gp=C.gp||{};ret
 const RH={w:[.030,-.128,.175],turn:.1,tilt:.15,roll:0},RH0=[0,.003,.105,.024],RHM={mk_rapid:[.002,.002,.108,.025],mk_tact:[-.003,-.001,.100,.024],mk_train:[-.002,-.002,.103,.024],mk_snp:[.021,.028,.125,.024],mk_heavy:[.003,-.003,.110,.024]};window.__RH=RH;
 /* the left hand on an upright front grip, the same way round: the palm on the left, the fingers across the front, the thumb round the back.
    Per marker: front and back of the grip, height of the middle finger, half its width */
-const LH={x:.002,y:-.019,z:.133,turn:.1,tilt:-.2},LHM={mk_std:[-.168,-.108,-.105,.022],mk_xmas:[-.168,-.108,-.105,.022],mk_rapid:[-.184,-.120,-.125,.0235],mk_tact:[-.366,-.312,-.150,.0265],mk_train:[-.356,-.312,-.155,.017],mk_snp:[-.090,-.052,-.145,.0215],mk_heavy:[-.284,-.233,-.130,.025]};window.__LH=LH;window.__LHM=LHM;window.__TUNE=TUNE;
+const LH={x:.002,y:-.019,z:.133,turn:.1,tilt:-.2},LHM={mk_tea:[-.146,-.088,-.105,.027],mk_boba:[-.172,-.117,-.115,.024],mk_std:[-.168,-.108,-.105,.022],mk_xmas:[-.168,-.108,-.105,.022],mk_rapid:[-.184,-.120,-.125,.0235],mk_tact:[-.366,-.312,-.150,.0265],mk_train:[-.356,-.312,-.155,.017],mk_snp:[-.090,-.052,-.145,.0215],mk_heavy:[-.284,-.233,-.130,.025]};window.__LH=LH;window.__LHM=LHM;window.__TUNE=TUNE;
 /* half the thickness (local x) of the gun at a grip point */
 function gripHalf(G,C=GCELL){if(!C)return .022;const c=C.m.get((Math.round(G[2]/C.cs)+500)*1000+Math.round(G[1]/C.cs)+500);return c?(c[1]-c[0])/2:.022;}
 function inGun(lx,ly,lz,rl,C=GCELL,noGd=0){const cs=C.cs,n=Math.min(6,Math.ceil(rl/cs)),zi=Math.round(lz/cs)+500,yi=Math.round(ly/cs)+500;
@@ -296,7 +296,7 @@ function podBalls(pod,m,shift){const B=pod.userData.balls;B.count=m;_bs.set(1,1,
 /* The hopper lid. Each marker model is one solid piece, so the lid is cut out of it here: the triangles of the top skin
    inside the lid's outline become a separate part turning on a hinge at the lid's front edge. Underneath it a dark well
    (the hopper's inside, with the balls already in it) fills the opening. Outlines in the model's own space (x across, -z forward). */
-const LID={mk_std:{c:0,cx:0,cz:.08,hx:.035,hz:.026},mk_shot:{c:0,cx:0,cz:.08,hx:.035,hz:.026},mk_xmas:{c:1,make:1,cx:0,cz:-.046,r:.021,y0:.168,y1:.182,t:.008},mk_rapid:{c:1,cx:0,cz:.045,r:.055},mk_tact:{c:1,cx:0,cz:.045,r:.057},mk_train:{c:1,cx:0,cz:.045,r:.0545},mk_heavy:{c:1,cx:0,cz:.047,r:.051},mk_snp:{c:1,make:1,cx:.1265,cz:-.07,r:.026,y0:.096,y1:.118,t:.008}};/* the sniper's drum hopper has no lid of its own in the model: a feed port with a flip cap is built on top of the drum (make:1) */
+const LID={mk_tea:{c:1,cx:0,cz:-.055,r:.057},mk_boba:{c:1,cx:0,cz:-.075,r:.06},mk_std:{c:0,cx:0,cz:.08,hx:.035,hz:.026},mk_shot:{c:0,cx:0,cz:.08,hx:.035,hz:.026},mk_xmas:{c:1,make:1,cx:0,cz:-.046,r:.021,y0:.168,y1:.182,t:.008},mk_rapid:{c:1,cx:0,cz:.045,r:.055},mk_tact:{c:1,cx:0,cz:.045,r:.057},mk_train:{c:1,cx:0,cz:.045,r:.0545},mk_heavy:{c:1,cx:0,cz:.047,r:.051},mk_snp:{c:1,make:1,cx:.1265,cz:-.07,r:.026,y0:.096,y1:.118,t:.008}};/* the sniper's drum hopper has no lid of its own in the model: a feed port with a flip cap is built on top of the drum (make:1) */
 /* the player's own reload (fpReload): directions as [right, up, back] of the view, or [right, up, forward] of the marker */
 const FPH={sh:[-.19,-.35,-.1],bend:1.03,pole:[-.6,-.75,.1],wi:.09,wo:.09,
  lf:[.12,.12,.95],ln:[1,-.15,-.1],tip:[.074,.082,.038],rim:[.6,.75],side:{mk_std:.022,mk_shot:.022,mk_rapid:.01,mk_tact:.01,mk_heavy:.018,mk_snp:.012,mk_train:.004},/* side: how much further out for a wide hopper (measured, test/trlsm.js) */
@@ -437,7 +437,7 @@ function lidPoint(R,p,open,gun,out){_lp.copy(p).sub(R.info.hinge).applyAxisAngle
  return gun.localToWorld(out.copy(_lp).sub(MKG_OFF).multiplyScalar(MKG_K));}
 /* armour fit: s = metres per model unit (the models are 1 tall, front +z; the chest rig's front is -z: back),
    top = strap tops above the top of the chest, dz = forward shift of the model's centre from the chest's centre, sx/sz = extra width/depth */
-const ARMOR_FIT={ar_std:{s:.62,top:.06,dz:.0},ar_plate:{s:.62,top:.06,dz:-.025},ar_lite:{s:.6,top:.07,dz:0,back:1},ar_heavy:{s:.78,top:.12,dz:-.005,sz:1.06,pads:1},of_vest:{s:.8,top:.1,dz:.0,sx:1.1,sz:1.12},of_vcoat:{s:.82,top:.115,dz:.0,sx:1.3,sz:1.22}};
+const ARMOR_FIT={ar_std:{s:.62,top:.06,dz:.0},ar_plate:{s:.62,top:.06,dz:-.025},ar_lite:{s:.6,top:.07,dz:0,back:1},ar_heavy:{s:.78,top:.12,dz:-.005,sz:1.06,pads:1},of_vest:{s:.8,top:.1,dz:.0,sx:1.1,sz:1.12},of_vcoat:{s:.82,top:.115,dz:.0,sx:1.3,sz:1.22},of_tvest:{s:.82,top:.115,dz:.0,sx:1.3,sz:1.22}};
 /* the armour's geometry in the suit's own space, skinned to the upper and middle spine. Same for every soldier, so cached */
 const ARMOR_JOINTS=['Hips','Spine','Spine1','Spine2'];/* not the shoulders: raising the arms would drag the straps and twist the vest */
 const _armorGeo=new Map(),_armorFit=new Map();
@@ -1591,10 +1591,10 @@ function soldierMat(team,rim){const m=new THREE.MeshStandardMaterial({map:TEX.te
    the folds and seams of the suit stay, gloves, mask and boots keep their own look */
 const HANDJ=new WeakMap(),handJoints=S=>{let a=HANDJ.get(S);if(!a){a=S.bones.map(b=>/(Left|Right)Hand/.test(b.name)?1:0);HANDJ.set(S,a);}return a;};/* which joints move the hands */
 function knitMat(base,o,cool,W0,hu,HJ){const m=base.clone(),pv=base.onBeforeCompile;if(base.userData.vmd)calm(m);const M=new THREE.Matrix4().makeScale(1.8/hu,1.8/hu,1.8/hu).multiply(W0);
- m.onBeforeCompile=(s,r)=>{pv&&pv.call(m,s,r);if(s.uniforms.uRim)s.uniforms.uRim={value:.1};s.uniforms.uKn={value:o.tex};s.uniforms.uKM={value:M};s.uniforms.uKs={value:o.ks||2.5};s.uniforms.uKc={value:cool?(o.helm?2:1):0};s.uniforms.uHJ={value:HJ};s.uniforms.uGl={value:new THREE.Color(...(o.glove||(cool?[.028,.055,.15]:[.03,.11,.045])))};s.uniforms.uTk={value:o.tuck&&A[o.hide[1]]?1:0};s.uniforms.uKh={value:new THREE.Vector3(o.hide&&A[o.hide[1]||'of_boot']?o.hide[0]:-9,o.hide&&A[o.vest]?(o.helm?2:1):0,o.head===2?(A[o.helm]?2:0):o.head&&A.of_mask&&A.of_hat?1:0)};/* what the boots and the coat cover is not drawn, so nothing pokes through */
+ m.onBeforeCompile=(s,r)=>{pv&&pv.call(m,s,r);if(s.uniforms.uRim)s.uniforms.uRim={value:.1};s.uniforms.uKn={value:o.tex};s.uniforms.uKM={value:M};s.uniforms.uKs={value:o.ks||2.5};s.uniforms.uKc={value:cool?(o.hue?3:o.helm?2:1):0};s.uniforms.uHJ={value:HJ};s.uniforms.uGl={value:new THREE.Color(...(o.glove||(cool?[.028,.055,.15]:[.03,.11,.045])))};s.uniforms.uTk={value:o.tuck&&A[o.hide[1]]?1:0};s.uniforms.uKh={value:new THREE.Vector3(o.hide&&A[o.hide[1]||'of_boot']?o.hide[0]:-9,o.hide&&A[o.vest]?(o.helm?2:1):0,o.head===2?(A[o.helm]?2:0):o.head&&A.of_mask&&A.of_hat?1:0)};/* what the boots and the coat cover is not drawn, so nothing pokes through */
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform mat4 uKM;uniform vec3 uKh;uniform float uTk;uniform float uHJ['+HJ.length+'];varying vec3 vKp;varying vec3 vKn;varying float vHd;').replace('#include <begin_vertex>','#include <begin_vertex>\n vHd=dot(skinWeight,vec4(uHJ[int(skinIndex.x)],uHJ[int(skinIndex.y)],uHJ[int(skinIndex.z)],uHJ[int(skinIndex.w)]));vKp=(uKM*vec4(position,1.)).xyz;vKn=normalize(mat3(uKM)*normal);\n /* thick wool: fuller than the tight suit, but not the hands and the neck */\n {float b=smoothstep(1.53,1.46,vKp.y)*smoothstep(.34+.17*uTk,.52+.12*uTk,vKp.y)*(1.-smoothstep(.19,.215,abs(vKp.x))*smoothstep(1.25,1.17,vKp.y)*smoothstep(.84,.87,vKp.y));transformed+=normal*(b*.02/length(uKM[0].xyz));\n /* trousers tucked into the boots: drawn in towards the shin */\n if(uTk>.5){float w=smoothstep(.62,.49,vKp.y)*.17;vec2 c=vec2(sign(vKp.x)*(.262-.165*vKp.y),-.05);vec3 d=vec3(c.x-vKp.x,0.,c.y-vKp.z)*w;transformed+=(transpose(mat3(uKM))*d)/dot(uKM[0].xyz,uKM[0].xyz);}\n /* under a mask and a hat the helmet shrinks to a head with white hair */\n transformed-=normal*(min(uKh.z,1.)*smoothstep(1.52,1.56,vKp.y)*.022/length(uKM[0].xyz));}');
   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uKn;uniform float uKs;uniform float uKc;uniform vec3 uKh;varying vec3 vKp;varying vec3 vKn;varying float vHd;float gKn=0.;float gHd=0.;float gGl=0.;uniform vec3 uGl;')
-   .replace('#include <map_fragment>','#include <map_fragment>\n if(vKp.y<uKh.x||(uKh.y>.5&&vKp.y>.9&&vKp.y<1.27&&abs(vKp.x)<.2)||(uKh.y>1.5&&vKp.y>1.&&vKp.y<1.45&&abs(vKp.x)<.165)||(uKh.z>.5&&vKp.y>1.56&&vKp.z>.065)||(uKh.z>1.5&&vKp.y>1.535))discard;\n{vec3 n=pow(abs(vKn),vec3(4.));n/=(n.x+n.y+n.z);vec3 p=vKp*uKs;vec3 k=texture2D(uKn,p.zy).rgb*n.x+texture2D(uKn,p.xz).rgb*n.y+texture2D(uKn,p.xy).rgb*n.z;if(uKc>1.5)k=mix(k,vec3(k.b*.5,k.g*1.2+k.r*.2,k.r*1.35),smoothstep(.012,.07,k.r-max(k.g,k.b)));else if(uKc>.5)k=mix(k,k.bgr*vec3(1.2,1.1,1.),smoothstep(.02,.15,k.r-max(k.g,k.b)));float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));float gl=smoothstep(.35,.65,vHd);float w=smoothstep(1.55,1.5,vKp.y)*smoothstep(.13,.17,vKp.y)*(1.-gl);gKn=w;diffuseColor.rgb=mix(diffuseColor.rgb,k*clamp(.5+l*2.6,.5,1.2),w);diffuseColor.rgb=mix(diffuseColor.rgb,uGl*(1.+.25*smoothstep(.02,.1,l)),gl);gGl=gl;\n gHd=uKh.z>1.5?0.:uKh.z*smoothstep(1.53,1.555,vKp.y);if(gHd>0.){float a=atan(vKp.x,vKp.z-.03),st=.5+.5*sin(a*38.+1.8*sin(vKp.y*55.+a*3.)+.9*sin(vKp.y*130.-a*9.));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.92,.91,.89)*mix(.55,1.,st),gHd);}}')
+   .replace('#include <map_fragment>','#include <map_fragment>\n if(vKp.y<uKh.x||(uKh.y>.5&&vKp.y>.9&&vKp.y<1.27&&abs(vKp.x)<.2)||(uKh.y>1.5&&vKp.y>1.&&vKp.y<1.45&&abs(vKp.x)<.165)||(uKh.z>.5&&vKp.y>1.56&&vKp.z>.065)||(uKh.z>1.5&&vKp.y>1.535))discard;\n{vec3 n=pow(abs(vKn),vec3(4.));n/=(n.x+n.y+n.z);vec3 p=vKp*uKs;vec3 k=texture2D(uKn,p.zy).rgb*n.x+texture2D(uKn,p.xz).rgb*n.y+texture2D(uKn,p.xy).rgb*n.z;if(uKc>2.5)'+HUE('k')+'else if(uKc>1.5)k=mix(k,vec3(k.b*.5,k.g*1.2+k.r*.2,k.r*1.35),smoothstep(.012,.07,k.r-max(k.g,k.b)));else if(uKc>.5)k=mix(k,k.bgr*vec3(1.2,1.1,1.),smoothstep(.02,.15,k.r-max(k.g,k.b)));float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));float gl=smoothstep(.35,.65,vHd);float w=smoothstep(1.55,1.5,vKp.y)*smoothstep(.13,.17,vKp.y)*(1.-gl);gKn=w;diffuseColor.rgb=mix(diffuseColor.rgb,k*clamp(.5+l*2.6,.5,1.2),w);diffuseColor.rgb=mix(diffuseColor.rgb,uGl*(1.+.25*smoothstep(.02,.1,l)),gl);gGl=gl;\n gHd=uKh.z>1.5?0.:uKh.z*smoothstep(1.53,1.555,vKp.y);if(gHd>0.){float a=atan(vKp.x,vKp.z-.03),st=.5+.5*sin(a*38.+1.8*sin(vKp.y*55.+a*3.)+.9*sin(vKp.y*130.-a*9.));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.92,.91,.89)*mix(.55,1.,st),gHd);}}')
    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(mix(roughnessFactor,.92,max(gKn,gHd)),.62,gGl);').replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n metalnessFactor*=1.-max(max(gKn,gHd),gGl);').replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n if(gHd>0.)normal=normalize(mix(normal,nonPerturbedNormal,gHd));');};
  const pk=base.customProgramCacheKey?base.customProgramCacheKey():'';m.customProgramCacheKey=()=>pk+'|knit'+(base.userData.vmd?'v':'');return m;}
 /* ---------- the marker in the frame the test world's grips were tuned for ----------
@@ -1602,7 +1602,7 @@ function knitMat(base,o,cool,W0,hu,HJ){const m=base.clone(),pv=base.onBeforeComp
 const MKG_K=1.1,MKG_OFF=new THREE.Vector3(.00013,-.05419,.0133);
 export const MUZZLE=new THREE.Vector3(0,.0035,-.6153);/* muzzle in that frame */
 /* markers whose barrel ends elsewhere (the sniper's is longer and lower) */
-const MUZZLES={mk_snp:new THREE.Vector3(0,-.034,-.78)};
+const MUZZLES={mk_tea:new THREE.Vector3(0,.013,-.554),mk_boba:new THREE.Vector3(0,.016,-.423),mk_snp:new THREE.Vector3(0,-.034,-.78)};
 export const muzzleOf=model=>MUZZLES[model]||MUZZLE;
 /* the other markers (mk_rapid, mk_tact, mk_heavy) were fitted into mk_std's own frame when they were made (same pistol grip and trigger),
    so any of them can sit in the same holder */
@@ -1627,9 +1627,9 @@ const _skinMats=new Map();
 /* far away a finish is just its average colour */
 function farSkin(m0,sk){if(sk.id==='none')return m0;const k=m0.uuid+sk.id;let m=_skinMats.get(k);if(m)return m;m=m0.clone();const a=skinAvg(sk);m.roughness=sk.r==null?.4:Math.max(.25,sk.r);m.metalness=(sk.m||0)*.5;
  m.onBeforeCompile=sh=>{sh.uniforms.uAv={value:a};sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uAv;').replace('#include <color_fragment>','#include <color_fragment>\n{float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,uAv*mix(.5,1.35,smoothstep(0.,.42,l)),smoothstep(.004,.03,l));}');};m.customProgramCacheKey=()=>'farskin';_skinMats.set(k,m);return m;}
-const CHARM_AT={mk_std:[-.036,-.03,-.02],mk_rapid:[-.036,-.03,-.02],mk_tact:[-.038,-.03,-.04],mk_train:[-.0615,-.0165,.028],mk_heavy:[-.038,-.03,-.04],mk_snp:[-.04,-.045,-.02]};
+const CHARM_AT={mk_tea:[-.036,-.035,-.02],mk_boba:[-.042,-.05,.05],mk_std:[-.036,-.03,-.02],mk_rapid:[-.036,-.03,-.02],mk_tact:[-.038,-.03,-.04],mk_train:[-.0615,-.0165,.028],mk_heavy:[-.038,-.03,-.04],mk_snp:[-.04,-.045,-.02]};
 /* looks that are a whole marker of their own take no finish */
-const WHOLE=new Set(['mk_train']);
+const WHOLE=new Set(['mk_train','mk_tea','mk_boba']);
 export function dressGun(w,skin,charm,fp){
  const sk=skinOf(WHOLE.has(w.userData.model)?'none':skin),g=w.children[0];
  w.userData.inner.traverse(o=>{if(!o.isMesh||o.userData.keep)return;
