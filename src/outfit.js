@@ -24,7 +24,7 @@ export const OUTFITS=[{id:'none',n:'標準戰術服',rar:0,desc:'大家一開始
  {id:'tea',n:'珍奶英雄',rar:3,sea:'tea27',hue:1,desc:'珍珠奶茶季限定造型：奶蓋頭盔插著吸管、珍珠彈帶、焦糖肩甲、紙杯護腕，背上還背著一整桶珍奶。紅隊穿紅的，藍隊會變成藍色。只改外觀。',vest:'of_tvest',knit:'assets/tex/of_tcloth.webp',ks:2.7,hide:[.405,'of_tleg'],tuck:1,head:2,helm:'of_thelm',glove:[.6,.52,.38],parts:[
   {m:'of_thelm',b:'Head',h:.37,p:[0,1.675,.022],r:[0,0,0]},
   {m:'of_tcore',b:'Spine2',h:.44,p:[0,1.33,-.235],r:[0,Math.PI,0]},
-  {m:'of_tpad',b:'Pad',pair:1,s:[-.27,.27,.27],p:[.245,1.43,-.005],r:[0,-.5,-.35]},
+  {m:'of_tpad',b:'Pad',pair:1,s:[-.262,.275,.285],p:[.206,1.432,-.02],r:[0,-.35,-.4]},
   {m:'of_tleg',b:'Foot',pair:1,s:[.43,.51,.42],p:[.262,.25,.041],r:[0,-1.29,0],skin:['Leg',.1,.25],lean:[-.165,.14]},
   {m:'of_tarm',b:'ForeArm',pair:1,s:[.2,.205,.2],p:[.312,1.06,.005],r:[-.38,0,-.2],fp:1}]}];
 export const outfitOf=id=>OUTFITS.find(o=>o.id===id)||OUTFITS[0];

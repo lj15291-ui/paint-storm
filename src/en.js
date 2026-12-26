@@ -502,7 +502,7 @@ Google 帳號|Google account
 珍珠奶茶季|Bubble Tea
 珍珠大作戰|Pearl Rush
 5v5 · 珍奶季限定|5v5 · Bubble Tea only
-把對手打出局，他就會掉一顆大珍珠；場地中間也會滾出珍珠。跑過去就能撿起來，最多帶 5 顆，帶回自己的大杯子倒進去才算分。被打出局，身上的珍珠會全部掉出來。先裝滿 50 顆的隊伍獲勝，最後 30 秒每顆算兩顆。|Everyone you take out drops a big pearl, and more roll out in the middle. Run over them to pick them up (5 at most) and pour them into your own giant cup to score. Get hit and you drop them all. First side with 50 wins; in the last 30 seconds each counts double.
+把對手打出局，他就會掉一顆大珍珠；場地中間也會滾出珍珠。跑過去就能撿起來，最多帶 5 顆，帶回自己的大杯子倒進去才算分。被打出局，身上的珍珠會全部掉出來。打到自己人不會有珍珠，對面的杯子還會多一顆。先裝滿 50 顆的隊伍獲勝，最後 30 秒每顆算兩顆。|Everyone you take out drops a big pearl, and more roll out in the middle. Run over them to pick them up (5 at most) and pour them into your own giant cup to score. Get hit and you drop them all. Taking out a teammate earns no pearl and gives the other side one. First side with 50 wins; in the last 30 seconds each counts double.
 撿珍珠，倒進自己的大杯子|Grab pearls and pour them into your cup
 最後 30 秒！每顆珍珠算兩顆|Last 30 seconds! Every pearl counts double
 最後 30 秒！每顆算兩顆|Last 30 seconds! Double points
@@ -543,6 +543,8 @@ Google 帳號|Google account
 寒假開始了！|Winter break is here!
 放假就來打一場。這份禮物送給每一位玩家。|Time off means time for a match. This present is for every player.
 收下|Take it
+打到自己人！紅隊的杯子 +1|Teammate hit! Red cup +1
+打到自己人！藍隊的杯子 +1|Teammate hit! Blue cup +1
 紅隊的杯子裝滿了|The red cup is full
 藍隊的杯子裝滿了|The blue cup is full
 這個模式不能連線：選染色大戰、淘汰賽、奪旗賽、街機或季節模式|This mode does not work online: pick Dye War, Elimination, Capture the Flag, Arcade or the season mode

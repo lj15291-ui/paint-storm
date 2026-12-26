@@ -69,12 +69,13 @@ function dressCups(){const M=A.xs_cup;if(!M||!gp)return;const b=modelBounds('xs_
  gp.userData.cups.forEach((C,t)=>{if(C.body)return;const l=new THREE.LOD();let mt=ch[0].material;if(t){mt=mt.clone();mt.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n'+H.hue('diffuseColor.rgb'));};mt.customProgramCacheKey=()=>'cupblue';}
   ch.forEach((q,i)=>{const m=q.clone();m.material=mt;m.castShadow=false;m.receiveShadow=true;l.addLevel(m,[0,14,32][i]);});l.scale.setScalar(k);l.position.set(-(b.min.x+b.max.x)/2*k,-b.min.y*k,-(b.min.z+b.max.z)/2*k);C.g.add(l);C.body=l;});}
 const pearl={
- card:{name:'珍珠大作戰',tag:'5v5 · 珍奶季限定',art:'pearl',sea:'tea27',info:'把對手打出局，他就會掉一顆大珍珠；場地中間也會滾出珍珠。跑過去就能撿起來，最多帶 5 顆，帶回自己的大杯子倒進去才算分。被打出局，身上的珍珠會全部掉出來。先裝滿 50 顆的隊伍獲勝，最後 30 秒每顆算兩顆。'},
+ card:{name:'珍珠大作戰',tag:'5v5 · 珍奶季限定',art:'pearl',sea:'tea27',info:'把對手打出局，他就會掉一顆大珍珠；場地中間也會滾出珍珠。跑過去就能撿起來，最多帶 5 顆，帶回自己的大杯子倒進去才算分。被打出局，身上的珍珠會全部掉出來。打到自己人不會有珍珠，對面的杯子還會多一顆。先裝滿 50 顆的隊伍獲勝，最後 30 秒每顆算兩顆。'},
  time:210,goalText:'撿珍珠，倒進自己的大杯子',ev:'pearl',badge:'kcup',unit:'珍珠',maps:['arena','forest'],
  load:()=>loadModel('xs_cup').catch(()=>{}),
  start(){if(!gp)build();dressCups();P=[];pid=1;mid=1.2;pour=0;dbl=false;gp.visible=true;const u=gp.userData;for(const C of u.cups){C.heap.count=0;C.wob=0;}G.score=[0,0];lampsOn(true);},
  clear(){P=[];if(gp)gp.visible=false;lampsOn(false);},
- out(f){drop(f.x,f.z,1+(f.fc|0),T0());f.fc=0;},
+ /* by: null when it was somebody of his own side: then there is no new pearl to earn, only what he carried, and the other side's cup gets one */
+ out(f,by){const own=!by;drop(f.x,f.z,(own?0:1)+(f.fc|0),T0());f.fc=0;if(!own)return;const t=1-f.team;G.score[t]=Math.min(NEED,G.score[t]+1);this.poured({team:t});H.feed('打到自己人！'+H.tname(t)+'的杯子 +1','#ffb347');if(G.score[t]>=NEED)H.end(t,H.tname(t)+'的杯子裝滿了');},
  step(dt,host){
   const now=T0(),u=gp.userData;
   /* nobody walks through a cup */
