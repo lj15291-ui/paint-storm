@@ -77,7 +77,7 @@ async function dbLoad(){
   if(UP){const r=await fetch(UP+'/get/ps_store',{headers:{Authorization:'Bearer '+UPT}});const j=await r.json();
    if(!r.ok||j.error)throw new Error('upstash '+r.status+' '+(j.error||''));if(j.result)got=JSON.parse(j.result);}
   else if(fs.existsSync(STORE))got=JSON.parse(fs.readFileSync(STORE,'utf8'));
-  if(got){got.p=got.p||{};got.s=got.s||{};Object.assign(got.p,DB.p);Object.assign(got.s,DB.s);for(const k of ['b','b_forest','b_snow'])if(DB[k]&&!got[k])got[k]=DB[k];DB=got;}
+  if(got){got.p=got.p||{};got.s=got.s||{};Object.assign(got.p,DB.p);Object.assign(got.s,DB.s);for(const k of ['b','b_forest','b_snow','b_shop'])if(DB[k]&&!got[k])got[k]=DB[k];DB=got;}
   loaded=true;console.log('store loaded from',UP?'upstash':'disk',Object.keys(DB.p).length,'players');
  }catch(e){console.log('store load failed, retrying in 10 s:',e.message);setTimeout(dbLoad,10000);}
  DB.p=DB.p||{};DB.s=DB.s||{};
@@ -210,7 +210,7 @@ async function api(req,res,u){
    if(b.save&&typeof b.save==='object'){if(JSON.stringify(b.save).length>40000)return json(res,413,{e:'big'});DB.s[g.sub]={save:b.save,at:Date.now()};dirty=true;return json(res,200,{ok:1,s:stay(g)});}
    const s=DB.s[g.sub];return json(res,200,{save:s?s.save:null,at:s?s.at:0,name:g.name,s:stay(g)});}
   /* the shared bot brain: every finished match on the site teaches it a little (see src/brain.js) */
-  const bk={'':'b',forest:'b_forest',snow:'b_snow'}[(/[?&]m=([a-z]*)/.exec(req.url)||[,''])[1]]||'b';/* one brain per map */
+  const bk={'':'b',forest:'b_forest',snow:'b_snow',shop:'b_shop'}[(/[?&]m=([a-z]*)/.exec(req.url)||[,''])[1]]||'b';/* one brain per map */
   if(u==='/api/brain'&&req.method==='GET')return json(res,200,DB[bk]||{n:0});
   if(u==='/api/brain'&&req.method==='POST'){const b=await body(req,30000);
    const k='b:'+ipOf(req),now=Date.now();

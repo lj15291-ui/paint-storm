@@ -600,6 +600,8 @@ Google 帳號|Google account
 室內漆彈館|Indoor Arena
 充氣掩體 · 人工草皮|Inflatable bunkers · Turf
 野外樹林|Forest
+珍奶店|Bubble Tea Shop
+吧檯 · 沙發 · 廚房倉庫|Bar · Booths · Kitchen
 木頭掩體 · 視線多變|Wood · Many angles
 聖誕雪林|Christmas Forest
 季節限定 · 傍晚下雪|Season only · Snow at dusk

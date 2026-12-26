@@ -168,7 +168,7 @@ export function updatePaint(dt,bodies,onHit){
   {const fy=SN.deep*.9;if(b.p.y<=fy&&_p0.y>fy){const t=(_p0.y-fy)/(_p0.y-b.p.y)*len;if(t<best){best=t;hit={kind:'floor'};}}}
   /* boards (1.15 m) and nets: a ball reaching the field edge stops there */
   const out=!W.open&&(Math.abs(b.p.x)>HX||Math.abs(b.p.z)>HZ);/* outdoors a ball simply flies on into the trees */
-  if(!hit&&out){const hp=b.p;if(hp.y<1.15){hit={kind:'board'};best=len;}else{hit={kind:'net'};best=len;}}
+  if(!hit&&out){const hp=b.p;if(hp.y<(W.wall||1.15)){hit={kind:'board'};best=len;}else{hit={kind:'net'};best=len;}}
   if(hit){
    const P=_p0.clone().addScaledVector(_d,best);if(b.fx&&BFX.hit)BFX.hit(b,P,_d);
    if(hit.kind==='body'){_dv.copy(_d).negate();burst(P,_dv,b.col,12,2.2);onHit&&onHit(b,hit.body,hit.head,P);}

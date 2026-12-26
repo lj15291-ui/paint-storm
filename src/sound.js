@@ -38,8 +38,8 @@ function tone(f0,f1,dur,v,type='sine',delay=0,rv=false,to=master){if(!ac||!to||v
 /* how each marker sounds: crack pitch, thump pitch, crack length, how loud, hiss of gas after it */
 const GUNS={std:[3400,150,.05,1,.12],rapid:[4300,190,.035,.82,.09],tact:[3000,128,.06,1.05,.13],heavy:[2500,104,.07,1.12,.15],shot:[1500,84,.11,1.3,.2],snp:[1900,82,.13,1.35,.24],giant:[2100,80,.08,1.2,.14]};
 /* paint on the floor of each place: [filter, from, to, length, loudness] */
-const FLOOR={arena:['lowpass',900,260,.075,.3],forest:['bandpass',2400,900,.1,.34],snow:['bandpass',1850,820,.16,.36]};
-let surf='arena';export function surface(s){surf=FLOOR[s]?s:'arena';if(wet)wet.gain.value=surf==='arena'?.22:surf==='snow'?.05:.07;}
+const FLOOR={shop:['bandpass',420,190,.055,.5],arena:['lowpass',900,260,.075,.3],forest:['bandpass',2400,900,.1,.34],snow:['bandpass',1850,820,.16,.36]};
+let surf='arena';export function surface(s){surf=FLOOR[s]?s:'arena';if(wet)wet.gain.value=surf==='arena'?.22:surf==='shop'?.14:surf==='snow'?.05:.07;}
 export const sfx={
  /* a shot: the air valve's sharp crack, a low thump, a short hiss of gas; slightly different every time. P: someone else's */
  shoot(v=1,gun='std',P=null){const G=GUNS[gun]||GUNS.std,p=.92+Math.random()*.16,to=P?at(P,6,46):master;if(!to)return;v*=G[3];
@@ -56,7 +56,7 @@ export const sfx={
  slide(P){const F=surf==='snow'?[2600,800]:surf==='forest'?[1600,500]:[700,250];noise(.5,F[0],F[1],.35,'lowpass',.5,false,P?at(P):master);},
  step(v=1,P=null,n=0){const F=FLOOR[surf],k=.88+Math.random()*.24,to=P?at(P,3.2,17):master;if(!to)return;noise(F[3],F[1]*k,F[2]*k,F[4]*v,F[0],surf==='arena'?.8:.6,false,to);
   if(surf==='snow'){/* snow creaks: the crust gives way in many small cracks */for(let i=0;i<5;i++)noise(.016+Math.random()*.022,3300+Math.random()*3200,2300,.1*v*(1-i*.12),'bandpass',1.7,false,to,.01+Math.random()*.11);tone(64*k,42,.07,.13*v,'sine',0,false,to);return;}
-  tone((n%2?92:84)*k,46,.06,.16*v,'sine',0,false,to);if(surf==='forest'&&Math.random()<.4)noise(.03,5200,3000,.1*v,'highpass',.7,false,to,.02);},
+  tone((n%2?92:84)*k,46,.06,.16*v,'sine',0,false,to);if(surf==='shop')tone((n%2?210:188)*k,120,.045,.13*v,'triangle',.004,false,to);if(surf==='forest'&&Math.random()<.4)noise(.03,5200,3000,.1*v,'highpass',.7,false,to,.02);},
  land(){noise(.09,700,200,.4,'lowpass',.8,false);tone(90,45,.1,.3,'sine');},
  /* one of theirs going past your ear */
  whizz(P,k=1){const to=at(P,2.4,12);if(!to)return;noise(.13,3200,900,.5*Math.max(.25,k),'bandpass',2.2,false,to);},
@@ -116,6 +116,9 @@ export function ambience(kind){
   const bird=()=>{if(AMB.on!=='forest'||!ac)return;const p=ac.createStereoPanner?ac.createStereoPanner():null;if(p){p.pan.value=Math.random()*1.8-.9;p.connect(G);}const to=p||G,b=2300+Math.random()*2200,n=2+Math.random()*5|0,k=Math.random()<.5?1.18:.84,gap=.09+Math.random()*.1;
    for(let i=0;i<n;i++)tone(b*(1+(i%2)*.06),b*k,gap*.8,.018+Math.random()*.02,'sine',i*gap,false,to);AMB.tm=setTimeout(bird,1400+Math.random()*5200);};
   AMB.tm=setTimeout(bird,900);
+ }else if(kind==='shop'){/* fridges, a murmur of voices, a shaker or a glass now and then */
+  bed('lowpass',130,.7,.1,.05,.2);bed('bandpass',480,.9,.03,.23,.6);bed('bandpass',900,1.1,.014,.37,.7);
+  const clink=()=>{if(AMB.on!=='shop'||!ac)return;const p=ac.createStereoPanner?ac.createStereoPanner():null;if(p){p.pan.value=Math.random()*1.8-.9;p.connect(G);}const to=p||G;if(Math.random()<.4)for(let i=0;i<9;i++)noise(.05,3000,1700,.05,'bandpass',.9,false,to,i*.13);else{const f=1900+Math.random()*1500;tone(f,f*.995,.35,.018,'sine',0,false,to);tone(f*2.71,f*2.7,.2,.009,'sine',0,false,to);}AMB.tm=setTimeout(clink,2600+Math.random()*7000);};AMB.tm=setTimeout(clink,1500);
  }else{bed('lowpass',110,.7,.16,.05,.2);bed('bandpass',620,.35,.016,.09,.3);bed('bandpass',2400,.5,.004,.13,.4);
   for(const [f,v] of [[60,.012],[120,.008]]){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(G);o.start();AMB.nodes.push(o);}}
 }

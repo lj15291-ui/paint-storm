@@ -70,7 +70,7 @@ function dressCups(){const M=A.xs_cup;if(!M||!gp)return;const b=modelBounds('xs_
   ch.forEach((q,i)=>{const m=q.clone();m.material=mt;m.castShadow=false;m.receiveShadow=true;l.addLevel(m,[0,14,32][i]);});l.scale.setScalar(k);l.position.set(-(b.min.x+b.max.x)/2*k,-b.min.y*k,-(b.min.z+b.max.z)/2*k);C.g.add(l);C.body=l;});}
 const pearl={
  card:{name:'珍珠大作戰',tag:'5v5 · 珍奶季限定',art:'pearl',sea:'tea27',info:'把對手打出局，珍珠直接到你手上，他身上帶的也歸你；場地中間偶爾會滾出珍珠，跑過去就能撿。最多帶 5 顆，帶回自己的大杯子倒進去才算分。打到自己人不會有珍珠，對面的杯子還會多一顆。先裝滿 50 顆的隊伍獲勝，最後 30 秒每顆算兩顆。'},
- time:210,goalText:'打倒對手拿珍珠，倒進自己的大杯子',ev:'pearl',badge:'kcup',unit:'珍珠',maps:['arena','forest'],
+ time:210,goalText:'打倒對手拿珍珠，倒進自己的大杯子',ev:'pearl',badge:'kcup',unit:'珍珠',maps:['shop','arena','forest'],
  load:()=>loadModel('xs_cup').catch(()=>{}),
  start(){if(!gp)build();dressCups();P=[];pid=1;mid=1.2;pour=0;dbl=false;gp.visible=true;const u=gp.userData;for(const C of u.cups){C.heap.count=0;C.wob=0;}G.score=[0,0];lampsOn(true);},
  clear(){P=[];if(gp)gp.visible=false;lampsOn(false);},

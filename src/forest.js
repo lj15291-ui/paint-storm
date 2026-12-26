@@ -217,3 +217,6 @@ function make(scene,Q,T,M,snow){
  let sg=null;if(snow)SNW=makeSnow(Q.renderer,Q,{obs,shade,sun:S.sunP}).then(g=>{sg=g;grp.add(g);if(grp.visible)useSnow(g);});
  addMap(snow?'snow':'forest',{group:grp,obs,bunkers,open:true,snow,show:snow?()=>useSnow(sg):null,light:{...S,bg:null,env:null}});
 }
+
+/* the pieces the other built map (shop.js) uses too */
+export {G as boxG,C as cylG,cap as capG,uvs as scaleUV,at as mat4,merge as mergeAll,pair as drawPair,load as loadTex,board as drawBoard,hsl};

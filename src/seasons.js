@@ -22,6 +22,8 @@ const day=s=>Date.parse(s+'T00:00:00+08:00');
 /* in the mode that opens everything, any season can be looked at before its time */
 const forced=()=>ADM||/^(127\.0\.0\.1|localhost)$/.test(location.hostname)?(v=>v==='date'?null:v||PREVIEW||null)(ls('ps2_sea')):null;
 export const season=()=>{const f=forced();if(f)return SEASONS.find(s=>s.id===f)||null;const t=today();return SEASONS.find(s=>t>=day(s.from)&&t<day(s.to))||null;};
+/* open from this day on (in a season looked at before its time: as if that day had come) */
+export const since=d=>{const f=forced()&&season();return (f?day(f.from):today())>=day(d);};
 export const daysLeft=s=>Math.max(1,Math.ceil((day(s.to)-Math.max(today(),day(s.from)))/864e5));
 export const seasonMode=m=>{const s=season();return !!s&&s.mode===m;};
 /* holidays inside a season: a present for everybody who opens the game on those days, once each */

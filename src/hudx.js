@@ -24,7 +24,7 @@ const SPOT=new Map();
 export function radarMap(style){
  const k=8,w=Math.round((2*HX+2)*k),h=Math.round((2*HZ+2)*k),c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
  g.scale(k,k);g.translate(HX+1,HZ+1);
- g.fillStyle=style==='forest'?'rgba(74,96,52,.55)':'rgba(48,92,58,.5)';g.fillRect(-HX,-HZ,2*HX,2*HZ);
+ g.fillStyle=style==='forest'?'rgba(74,96,52,.55)':style==='shop'?'rgba(120,76,40,.55)':'rgba(48,92,58,.5)';g.fillRect(-HX,-HZ,2*HX,2*HZ);
  g.fillStyle='rgba(255,77,134,.16)';g.fillRect(-HX,HZ-5,2*HX,5);g.fillStyle='rgba(60,196,255,.16)';g.fillRect(-HX,-HZ,2*HX,5);
  g.strokeStyle='rgba(255,255,255,.55)';g.lineWidth=.25;g.strokeRect(-HX,-HZ,2*HX,2*HZ);
  for(const o of OBS){g.beginPath();if(o.shape==='can')g.arc(o.x,o.z,o.r,0,7);else if(o.poly){for(let i=0;i<o.poly.length;i+=2)i?g.lineTo(o.poly[i],o.poly[i+1]):g.moveTo(o.poly[i],o.poly[i+1]);g.closePath();}

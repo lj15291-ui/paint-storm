@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {A,lodObject,modelBounds,loadModel,onHD} from './assets.js';
 import {sunShadows,stillChanged,shadowOnly,mergePlaced,copies,turned} from './gfx.js';
 import {HX,HZ,BUNKERS,OBS} from './layout.js';
-import {season} from './seasons.js';
+import {season,since} from './seasons.js';
 import {FEST} from './fest.js';
 import {SN} from './snowfeet.js';
 
@@ -48,14 +48,15 @@ function netTex(){
 
 /* the places to play. Each has its own group in the scene, its own bunkers and footprints; switching swaps what the rest of the
    game reads (W.bunkers for paint, OBS for walking, sight and the computer players) and the light. Both fields are the same size. */
-export const MAPS={arena:{name:'室內漆彈館',tag:'充氣掩體 · 人工草皮'},forest:{name:'野外樹林',tag:'木頭掩體 · 視線多變'},snow:{name:'聖誕雪林',tag:'季節限定 · 傍晚下雪',season:1}};
+export const MAPS={arena:{name:'室內漆彈館',tag:'充氣掩體 · 人工草皮'},forest:{name:'野外樹林',tag:'木頭掩體 · 視線多變'},snow:{name:'聖誕雪林',tag:'季節限定 · 傍晚下雪',season:1},shop:{name:'珍奶店',tag:'吧檯 · 沙發 · 廚房倉庫',from:'2027-01-06'}};
+const open=k=>!MAPS[k].from||since(MAPS[k].from);
 /* the fields a mode can be played on now (the snowy wood only while the Christmas season runs) */
-export const mapsFor=mode=>mode==='snow'?['snow','arena']:FEST[mode]&&FEST[mode].maps?FEST[mode].maps:['arena','forest',...((season()||{}).maps||[])];
+export const mapsFor=mode=>mode==='snow'?['snow','arena']:(FEST[mode]&&FEST[mode].maps?FEST[mode].maps:['arena','forest','shop',...((season()||{}).maps||[])]).filter(open);
 const PLACE={};let LIGHT=null,SCN=null,QQ=null;W.map='arena';
 export function setMap(id){
  const P=PLACE[id];if(!P)return false;if(W.map===id&&P.on)return true;
  for(const k in PLACE){PLACE[k].on=k===id;if(PLACE[k].group!==P.group)PLACE[k].group.visible=false;}
- P.group.visible=true;OBS.length=0;for(const o of P.obs)OBS.push(o);W.bunkers=P.bunkers;W.map=id;W.open=!!P.open;if(!P.snow)SN.off();P.show&&P.show();
+ P.group.visible=true;OBS.length=0;for(const o of P.obs)OBS.push(o);W.bunkers=P.bunkers;W.map=id;W.open=!!P.open;W.wall=P.wall||0;if(!P.snow)SN.off();P.show&&P.show();
  const L=P.light;LIGHT.hemi.color.set(L.sky);LIGHT.hemi.groundColor.set(L.gnd);LIGHT.hemi.intensity=L.amb;LIGHT.sun.color.set(L.sun);LIGHT.sun.intensity=L.sunI;LIGHT.sun.position.set(...L.sunP);LIGHT.fill.color.set(L.fill);LIGHT.fill.intensity=L.fillI;LIGHT.fill.position.set(...L.fillP);
  SCN.background=L.bg;SCN.fog.color.set(L.fog[0]);SCN.fog.near=L.fog[1];SCN.fog.far=L.fog[2];if(L.env!==undefined)SCN.environment=L.env||LIGHT.env;
  stillChanged();return true;
@@ -67,7 +68,7 @@ export const otherMaps=()=>Object.values(PLACE).filter(p=>!p.on).map(p=>p.group)
 /* a map's builder registers what it made: {group, obs, bunkers, light, open (no hall: balls fly out over the edge), show} */
 export function addMap(id,p){PLACE[id]=p;}
 /* the outdoor maps are fetched and built the first time they are chosen */
-export async function loadMap(id,onProgress){if(PLACE[id])return true;const m=await import('./forest.js');await m.buildForest(SCN,QQ,onProgress,id);return !!PLACE[id];}
+export async function loadMap(id,onProgress){if(PLACE[id])return true;if(id==='shop')await (await import('./teashop.js')).buildShop(SCN,QQ,onProgress);else{const m=await import('./forest.js');await m.buildForest(SCN,QQ,onProgress,id);}return !!PLACE[id];}
 /* the hall's lights: 1 = on, near 0 = the power is out (picture darkened, lamps and screens off) */
 export function dim(r,k){r.toneMappingExposure=k;const q=k>=.97?1:Math.max(0,k-.14)*.8;if(W.lamp)W.lamp.color.set(0xfff8ec).multiplyScalar(2.2*q+.012);if(W.scr)W.scr.color.setScalar(q+.01);}
 export {canvasTex};
