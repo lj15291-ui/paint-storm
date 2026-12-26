@@ -69,20 +69,22 @@ function dressCups(){const M=A.xs_cup;if(!M||!gp)return;const b=modelBounds('xs_
  gp.userData.cups.forEach((C,t)=>{if(C.body)return;const l=new THREE.LOD();let mt=ch[0].material;if(t){mt=mt.clone();mt.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n'+H.hue('diffuseColor.rgb'));};mt.customProgramCacheKey=()=>'cupblue';}
   ch.forEach((q,i)=>{const m=q.clone();m.material=mt;m.castShadow=false;m.receiveShadow=true;l.addLevel(m,[0,14,32][i]);});l.scale.setScalar(k);l.position.set(-(b.min.x+b.max.x)/2*k,-b.min.y*k,-(b.min.z+b.max.z)/2*k);C.g.add(l);C.body=l;});}
 const pearl={
- card:{name:'珍珠大作戰',tag:'5v5 · 珍奶季限定',art:'pearl',sea:'tea27',info:'把對手打出局，他就會掉一顆大珍珠；場地中間也會滾出珍珠。跑過去就能撿起來，最多帶 5 顆，帶回自己的大杯子倒進去才算分。被打出局，身上的珍珠會全部掉出來。打到自己人不會有珍珠，對面的杯子還會多一顆。先裝滿 50 顆的隊伍獲勝，最後 30 秒每顆算兩顆。'},
- time:210,goalText:'撿珍珠，倒進自己的大杯子',ev:'pearl',badge:'kcup',unit:'珍珠',maps:['arena','forest'],
+ card:{name:'珍珠大作戰',tag:'5v5 · 珍奶季限定',art:'pearl',sea:'tea27',info:'把對手打出局，珍珠直接到你手上，他身上帶的也歸你；場地中間偶爾會滾出珍珠，跑過去就能撿。最多帶 5 顆，帶回自己的大杯子倒進去才算分。打到自己人不會有珍珠，對面的杯子還會多一顆。先裝滿 50 顆的隊伍獲勝，最後 30 秒每顆算兩顆。'},
+ time:210,goalText:'打倒對手拿珍珠，倒進自己的大杯子',ev:'pearl',badge:'kcup',unit:'珍珠',maps:['arena','forest'],
  load:()=>loadModel('xs_cup').catch(()=>{}),
  start(){if(!gp)build();dressCups();P=[];pid=1;mid=1.2;pour=0;dbl=false;gp.visible=true;const u=gp.userData;for(const C of u.cups){C.heap.count=0;C.wob=0;}G.score=[0,0];lampsOn(true);},
  clear(){P=[];if(gp)gp.visible=false;lampsOn(false);},
- /* by: null when it was somebody of his own side: then there is no new pearl to earn, only what he carried, and the other side's cup gets one */
- out(f,by){const own=!by;drop(f.x,f.z,(own?0:1)+(f.fc|0),T0());f.fc=0;if(!own)return;const t=1-f.team;G.score[t]=Math.min(NEED,G.score[t]+1);this.poured({team:t});H.feed('打到自己人！'+H.tname(t)+'的杯子 +1','#ffb347');if(G.score[t]>=NEED)H.end(t,H.tname(t)+'的杯子裝滿了');},
+ /* whoever takes an opponent out gets the pearl at once, and those he carried (five at most, the rest is gone): nothing falls on the floor, so
+    nobody else can snatch it. by: null when it was somebody of his own side: no pearl for that, and the other side's cup gets one */
+ out(f,by){const n=1+(f.fc|0);f.fc=0;if(by){const c=Math.min(PMAX,(by.fc|0)+n)-(by.fc|0);by.fc=(by.fc|0)+c;if(c>0){this.got(by);_v.set(f.x,1.1,f.z);burst(_v,UP,0x2a1409,8,2.6);if(by.isPlayer)H.msg('+'+c+' 珍珠','#ffd23f',.9);}else if(by.isPlayer)H.msg('滿了！先把珍珠倒進杯子','#ffb347',1.4);return;}
+  const t=1-f.team;G.score[t]=Math.min(NEED,G.score[t]+1);this.poured({team:t});H.feed('打到自己人！'+H.tname(t)+'的杯子 +1','#ffb347');if(G.score[t]>=NEED)H.end(t,H.tname(t)+'的杯子裝滿了');},
  step(dt,host){
   const now=T0(),u=gp.userData;
   /* nobody walks through a cup */
   for(const f of G.fighters)if(f.alive&&(f.isPlayer||host&&f.net==null))for(const [x,z] of CUP){const dx=f.x-x,dz=f.z-z,d=hyp(dx,dz),R=CR+.36;if(d<R&&d>.001){f.x=x+dx/d*R;f.z=z+dz/d*R;}}
   if(host&&live()){
    if(!dbl&&G.time<=30){dbl=true;H.feed('最後 30 秒！每顆珍珠算兩顆','#ffd23f');H.msg('最後 30 秒！每顆算兩顆','#ffd23f',2.4);sfx.whistle();}
-   mid-=dt;if(mid<=0){mid=dbl?3:4.5;let n=0;for(const q of P)if(q.m)n++;if(n<6){const a=Math.random()*6.28,r=2+Math.random()*7,p=spot(Math.cos(a)*r*1.5,Math.sin(a)*r*.7);P.push({i:pid++,x:p.x,z:p.z,x0:p.x,z0:p.z,t:now,a:0,m:1});}}
+   mid-=dt;if(mid<=0){mid=dbl?3.5:5.5;let n=0;for(const q of P)if(q.m)n++;if(n<4){const a=Math.random()*6.28,r=2+Math.random()*7,p=spot(Math.cos(a)*r*1.5,Math.sin(a)*r*.7);P.push({i:pid++,x:p.x,z:p.z,x0:p.x,z0:p.z,t:now,a:0,m:1});}}
    for(const f of G.fighters){if(!f.alive)continue;const c=CUP[f.team];
     if((f.fc|0)<PMAX)for(let i=0;i<P.length;i++){const q=P[i];if(now-q.t<.35)continue;const dx=q.x-f.x,dz=q.z-f.z;if(dx*dx+dz*dz<1.05){P.splice(i,1);f.fc=(f.fc|0)+1;this.got(f);break;}}
     if(f.fc>0&&hyp(f.x-c[0],f.z-c[1])<REACH){f.ft=(f.ft||0)-dt;if(f.ft<=0){f.ft=.13;f.fc--;if(f.st)f.st.c++;G.score[f.team]=Math.min(NEED,G.score[f.team]+(dbl?2:1));this.poured(f);if(!f.fc)H.feed(name(f)+' 把珍珠倒進杯子','#ffd9a0');
@@ -98,12 +100,20 @@ const pearl={
   carry(G.player.fc|0,'cur_tea',(G.player.fc|0)>=PMAX?'滿了，快回杯子':'帶回自己的杯子');},
  got(f){sfx.pearl(f.isPlayer?null:{x:f.x,y:1,z:f.z},f.fc|0);},
  poured(f){const c=CUP[f.team];_v.set(c[0],2.15,c[1]);burst(_v,UP,0xe9cfa4,7,2.2);sfx.plop(f.isPlayer?null:{x:c[0],y:2,z:c[1]});if(f.isPlayer){G.stats.fest=(G.stats.fest|0)+1;H.msg('+'+(dbl?2:1)+' 珍珠','#ffd23f',.8);}},
- /* a computer player: with three pearls, or a few and little time, home from cover to cover; otherwise the nearest pearl that no mate is closer to */
- goal(f){const n=f.fc|0,c=CUP[f.team],sg=f.team?-1:1,d=hyp(f.x-c[0],f.z-c[1]),ai=f.ai;
-  let best=null,bd=n?11:19;for(const q of P){const e=hyp(q.x-f.x,q.z-f.z);if(e>=bd)continue;let near=false;for(const m of G.fighters)if(m!==f&&m.alive&&m.team===f.team&&(m.fc|0)<PMAX&&hyp(q.x-m.x,q.z-m.z)<e-.4){near=true;break;}if(!near){bd=e;best=q;}}
-  const home=n>=PMAX||n>=3&&bd>5||n>0&&(d<9||G.time<26||!best||G.score[f.team]+n>=NEED);
-  if(home){if(d<15)return {x:c[0]+(f.slot%2?1:-1)*1.1,z:c[1]-sg*1.35};ai.adv={x:c[0],z:c[1]-sg*4};return null;}
-  if(best){/* somebody in the way: deal with him first, unless it is nearly under his feet */if(ai.tgt&&bd>5&&hyp(ai.tgt.x-f.x,ai.tgt.z-f.z)<17)return null;if(bd<13)return {x:best.x,z:best.z};ai.adv={x:best.x,z:best.z};}
+ /* a computer player fights first: while it sees, hears or has just been hit by somebody it plays as in any other match (cover, peeks, shots).
+    Only when it has been quiet around it for a moment it brings its pearls home or fetches one that lies near and that nobody is watching,
+    and it keeps looking left and right on the way (ai.look, game.js) */
+ goal(f){const n=f.fc|0,c=CUP[f.team],sg=f.team?-1:1,d=hyp(f.x-c[0],f.z-c[1]),ai=f.ai,now=-G.time,E=H.known(f.team),near=(x,z,r)=>E.some(e=>hyp(e.x-x,e.z-z)<r);
+  if(ai.quiet==null||ai.quiet>now)ai.quiet=now-9;/* a new match */
+  const td=ai.tgt?hyp(ai.tgt.x-f.x,ai.tgt.z-f.z):99;if(ai.tgt||ai.hurtT<1.5||near(f.x,f.z,7))ai.quiet=now;const calm=now-ai.quiet;
+  if(n&&d<5)return {x:c[0]+(f.slot%2?1:-1)*1.1,z:c[1]-sg*1.35};/* the cup is right there */
+  /* hands full and the opponent far off: away with them, from cover to cover, shooting on the way */
+  if(n>=4&&td>13&&ai.hurtT>1.5){ai.look=1;ai.adv={x:c[0],z:c[1]-sg*4};return null;}
+  if(ai.tgt||calm<(n>=3?.7:1.3))return null;
+  const late=G.time<35,home=n>=3||n>0&&(d<14||late||calm>6||G.score[f.team]+n>=NEED);
+  if(home){ai.look=1;if(d<10)return {x:c[0]+(f.slot%2?1:-1)*1.1,z:c[1]-sg*1.35};ai.adv={x:c[0],z:c[1]-sg*4};return null;}
+  let best=null,bd=ai.P&&ai.P.k==='rush'?12:8;for(const q of P){const e=hyp(q.x-f.x,q.z-f.z);if(e>=bd||near(q.x,q.z,10))continue;let mate=false;for(const m of G.fighters)if(m!==f&&m.alive&&m.team===f.team&&hyp(q.x-m.x,q.z-m.z)<e+(m.ai&&m.ai.pq===q.i?6:-.4)){mate=true;break;}if(!mate){bd=e;best=q;}}
+  ai.pq=best?best.i:0;if(best){ai.look=1;return {x:best.x,z:best.z};}
   return null;},
  line(){const p=G.player.team;return `先裝滿 <b>${NEED}</b> 顆${dbl?' · <b class="up">每顆算兩顆</b>':''} · 你的杯子還差 <b class="${p?'b':'r'}">${Math.max(0,NEED-G.score[p])}</b> 顆`;},
  marks(){const p=G.player,L=[];if((p.fc|0)>0){const c=CUP[p.team];L.push({x:c[0],y:2.9,z:c[1],img:'ic_pour',t:'倒進杯子',c:p.team?'b':'r'});}return L;},

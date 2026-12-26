@@ -502,8 +502,9 @@ Google 帳號|Google account
 珍珠奶茶季|Bubble Tea
 珍珠大作戰|Pearl Rush
 5v5 · 珍奶季限定|5v5 · Bubble Tea only
-把對手打出局，他就會掉一顆大珍珠；場地中間也會滾出珍珠。跑過去就能撿起來，最多帶 5 顆，帶回自己的大杯子倒進去才算分。被打出局，身上的珍珠會全部掉出來。打到自己人不會有珍珠，對面的杯子還會多一顆。先裝滿 50 顆的隊伍獲勝，最後 30 秒每顆算兩顆。|Everyone you take out drops a big pearl, and more roll out in the middle. Run over them to pick them up (5 at most) and pour them into your own giant cup to score. Get hit and you drop them all. Taking out a teammate earns no pearl and gives the other side one. First side with 50 wins; in the last 30 seconds each counts double.
-撿珍珠，倒進自己的大杯子|Grab pearls and pour them into your cup
+把對手打出局，珍珠直接到你手上，他身上帶的也歸你；場地中間偶爾會滾出珍珠，跑過去就能撿。最多帶 5 顆，帶回自己的大杯子倒進去才算分。打到自己人不會有珍珠，對面的杯子還會多一顆。先裝滿 50 顆的隊伍獲勝，最後 30 秒每顆算兩顆。|Take an opponent out and the pearl goes straight to you, along with the ones he carried. Now and then a pearl rolls out in the middle: run over it to pick it up. Carry 5 at most and pour them into your own giant cup to score. Taking out a teammate earns no pearl and gives the other side one. First side with 50 wins; in the last 30 seconds each counts double.
+滿了！先把珍珠倒進杯子|Full! Pour your pearls into the cup first
+打倒對手拿珍珠，倒進自己的大杯子|Knock out opponents and pour their pearls into your cup
 最後 30 秒！每顆珍珠算兩顆|Last 30 seconds! Every pearl counts double
 最後 30 秒！每顆算兩顆|Last 30 seconds! Double points
 把珍珠倒進杯子|poured pearls into the cup

@@ -102,7 +102,7 @@ export function initGame(scene,cam){
  G.player=makePlayer(scene);
  /* the 5v5 roster up front, so the first match starts without a hitch */
  for(let k=0;k<5;k++){bot(0,k);bot(1,k);}
- makeFlags(scene);initSnow(G,{thawed,known:t=>{const T=now(),o=[];for(const [id,v] of INTEL[t]){const e=G.fighters.find(q=>q.id===id);if(e&&e.alive&&e.team!==t)o.push({x:v.x,z:v.z,age:T-v.t});}return o;}});initDye(G,{turned,saved,shift:(f,t)=>{HOOK.turn&&HOOK.turn(f,null,t,1);},mark:hitMarker,end:endMatch,tname,say:t=>{msg(t,'#ffd23f',3);feed(t,'#ffd23f');}});initFest(G,{css,tname,msg,feed,end:endMatch,spawn,hue:HUE});initHud(G);radarMap(G.map);G.boardTitle=()=>MODES[G.mode]?MODES[G.mode].name+(G.mode==='giant'?'':' · '+DIFFS[G.diff].name)+(rounds()?' · 第 '+G.round+' 回合':''):'';
+ makeFlags(scene);initSnow(G,{thawed,known:t=>{const T=now(),o=[];for(const [id,v] of INTEL[t]){const e=G.fighters.find(q=>q.id===id);if(e&&e.alive&&e.team!==t)o.push({x:v.x,z:v.z,age:T-v.t});}return o;}});initDye(G,{turned,saved,shift:(f,t)=>{HOOK.turn&&HOOK.turn(f,null,t,1);},mark:hitMarker,end:endMatch,tname,say:t=>{msg(t,'#ffd23f',3);feed(t,'#ffd23f');}});initFest(G,{css,tname,msg,feed,end:endMatch,spawn,hue:HUE,known:t=>{const T=now(),o=[];for(const [id,v] of INTEL[t]){const e=G.fighters.find(q=>q.id===id);if(e&&e.alive&&e.team!==t&&T-v.t<5)o.push(v);}return o;}});initHud(G);radarMap(G.map);G.boardTitle=()=>MODES[G.mode]?MODES[G.mode].name+(G.mode==='giant'?'':' · '+DIFFS[G.diff].name)+(rounds()?' · 第 '+G.round+' 回合':''):'';
 }
 /* another map: its bunkers are in place, so work out the cover spots again */
 export function mapChanged(){buildCover();radarMap(G.map);}
@@ -541,7 +541,7 @@ export function obeyPing(q){
 
 /* ---------------- computer players: run between cover spots, peek and shoot; flag jobs in capture the flag ---------------- */
 function flagGoal(f){
- f.ai.adv=null;
+ f.ai.adv=null;f.ai.look=0;
  if(G.mode==='mis')return f.giant?null:MISSION.cur.goal(f);
  if(G.mode==='snow')return rescue(f);
  if(fest())return fest().goal?fest().goal(f):null;
@@ -829,7 +829,7 @@ function stepBot(f,dt){
  let want=f.yaw;
  if(aim){const t=aim;want=Math.atan2(-(t.x-f.x),-(t.z-f.z));const dy=(1.3-.45*t.cr)*(t.scale||1)-1.35*(f.scale||1),dist=Math.hypot(t.x-f.x,t.z-f.z);f.pitch+=(Math.atan2(dy,dist)-f.pitch)*Math.min(1,6*dt);}
  else if(ai.mem){want=Math.atan2(-(ai.mem.x-f.x),-(ai.mem.z-f.z));f.pitch*=1-Math.min(1,4*dt);}/* watch where it last saw or heard someone */
- else if(gd>.4){want=Math.atan2(-gx,-gz);f.pitch*=1-Math.min(1,4*dt);}
+ else if(gd>.4){want=Math.atan2(-gx,-gz)+(ai.look?Math.sin((G.clk||now())*2.1+f.id*1.7)*.85:0);/* on an errand: left and right as it runs */f.pitch*=1-Math.min(1,4*dt);}
  else if(f.carry&&!ai.goal.job)want=f.yaw;/* a short stop on the way home with the flag: no turning round */
  else{/* in cover: look toward where people usually come from (learned), else out toward the other side, scanning a little */
   if(!ai.gT||G.clk-ai.gT>2){ai.gT=G.clk;ai.guess=dyeing()?hunch(f):likelyFoe(f.team,f);}
