@@ -14,11 +14,11 @@ export const OUTFITS=[{id:'none',n:'標準戰術服',rar:0,desc:'大家一開始
   {m:'of_boot',b:'Foot',pair:1,h:.4,p:[.257,.196,.008],r:[0,-.913,0],skin:['Leg',.1,.25]},
   {m:'of_cuff',b:'ForeArm',pair:1,h:.17,p:[.312,1.06,.005],r:[-.38+Math.PI,0,.2],fp:1}]},
  /* the gift for the week the server stood still (sorry.js); never in a box, never for sale */
- {id:'storm',n:'風暴元老',rar:3,sea:'gift26',desc:'黑鋼護甲、閃電紋披掛，背上有一顆會發光的風暴核心。送給 2026 年 12 月伺服器停機時還在的玩家，不會再發。紅隊是紅布，藍隊是藍布。只改外觀。',vest:'of_vcoat',knit:'assets/tex/of_vcloth.webp',ks:4.6,hide:[.46,'of_vleg'],head:2,helm:'of_vhelm',glove:[.013,.013,.015],parts:[
+ {id:'storm',n:'風暴元老',rar:3,sea:'gift26',desc:'黑鋼護甲、閃電紋披掛，背上有一顆會發光的風暴核心。送給 2026 年 12 月伺服器停機時還在的玩家，不會再發。紅隊是紅布，藍隊是藍布。只改外觀。',vest:'of_vcoat',knit:'assets/tex/of_vcloth.webp',ks:4.6,hide:[.405,'of_vleg'],tuck:1,head:2,helm:'of_vhelm',glove:[.013,.013,.015],parts:[
   {m:'of_vhelm',b:'Head',h:.32,p:[0,1.655,.02],r:[0,0,0]},
   {m:'of_vcore',b:'Spine2',h:.3,p:[0,1.335,-.195],r:[0,Math.PI,0],glow:1},
   {m:'of_vpad',b:'Pad',pair:1,s:[-.35,.34,.34],p:[.245,1.425,-.005],r:[0,0,0]},
-  {m:'of_vleg',b:'Foot',pair:1,h:.5,p:[.257,.25,.008],r:[0,0,0],skin:['Leg',.1,.25]},
+  {m:'of_vleg',b:'Foot',pair:1,s:[.56,.51,.53],p:[.262,.25,.041],r:[0,.28,0],skin:['Leg',.1,.25],lean:[-.165,.14]},
   {m:'of_varm',b:'ForeArm',pair:1,s:[.2,.205,.2],p:[.312,1.06,.005],r:[-.38,0,-.2],fp:1}]}];
 export const outfitOf=id=>OUTFITS.find(o=>o.id===id)||OUTFITS[0];
 const KN=new Map();
@@ -47,7 +47,7 @@ function piece(S,p,side,cool,detail){
  const fr=ch.find(q=>q.material&&q.material.vertexColors)||null;/* the far version: colours in its corners */
  const mk=i=>{const q0=ch[Math.min(i,ch.length-1)],m=q0.clone();m.material=q0===fr?partMat(p.m,cool,fr,p.glow):mat;m.castShadow=!S.field;m.receiveShadow=true;m.userData.outfit=1;const g=new THREE.Group();g.add(m);g.children[0].position.sub(c);return g;};
  const sd=side>0?'Left':'Right';
- if(p.skin&&S.skinPiece){const w=S.hu/1.8,at=new THREE.Matrix4().compose(new THREE.Vector3(p.p[0]*side,p.p[1],p.p[2]).multiplyScalar(w),new THREE.Quaternion().setFromEuler(new THREE.Euler(p.r[0],p.r[1]*side,p.r[2]*side)),new THREE.Vector3(k*w*side,k*w,k*w)).multiply(new THREE.Matrix4().makeTranslation(-c.x,-c.y,-c.z)),sk=i=>S.skinPiece(p.m,i,at,[sd+p.b,sd+p.skin[0]],p.skin[1]*w,p.skin[2]*w,cool);
+ if(p.skin&&S.skinPiece){const w=S.hu/1.8,at=new THREE.Matrix4().compose(new THREE.Vector3(p.p[0]*side,p.p[1],p.p[2]).multiplyScalar(w),new THREE.Quaternion().setFromEuler(new THREE.Euler(p.r[0],p.r[1]*side,p.r[2]*side)),new THREE.Vector3(K[0]*w*side,K[1]*w,K[2]*w)).multiply(new THREE.Matrix4().makeTranslation(-c.x,-c.y,-c.z)),sk=i=>S.skinPiece(p.m,i,at,[sd+p.b,sd+p.skin[0]],p.skin[1]*w,p.skin[2]*w,cool,p.lean&&[p.lean[0]*side,p.lean[1]*w]);
   let q;if(detail==='hi')q=sk(0);else{q=new THREE.LOD();q.addLevel(sk(0),0);q.addLevel(sk(1),3.5);if(fr)q.addLevel(sk(2),11);}S.mesh.parent.add(q);return q;}
  let o;if(detail==='hi')o=mk(0);else{o=new THREE.LOD();o.addLevel(mk(0),0);o.addLevel(mk(1),3);o.addLevel(mk(2),11);if(S.field&&fr&&!p.pair&&p.b!=='Head'||S.field&&fr&&p.m==='of_hat')o.add(shadowOnly(mk(2)));}
  const h=new THREE.Group();h.add(o);

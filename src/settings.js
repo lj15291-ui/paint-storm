@@ -6,7 +6,7 @@ import {ACTS,setBinds,binds,rebind,canUse,label,codeOf,paintKeys} from './binds.
 import {setVolume,setAmbience} from './sound.js';
 import {setLang,LANG} from './lang.js';
 
-const KEY='ps2_set',VER='5.1.1',BUILD='12-26 10:40';
+const KEY='ps2_set',VER='5.1.2',BUILD='12-26 11:02';
 export const S={lang:0,nick:'',sens:1,inv:false,adsm:0,assist:false,af:0,bright:1,fov:75,recoil:1,shake:true,lh:0,keys:{},ff:true,sfx:.8,tbs:1,tbo:.85,fire2:true,tbl:{},touchInit:false,lobg:0,radar:true,gog:true,fps:false,amb:.7};
 const $=id=>document.getElementById(id);
 const DEF={...S};
