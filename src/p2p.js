@@ -4,7 +4,7 @@
    through, it carries the messages itself.
    To net.js a room looks like the old connection: send(obj), close(), onmessage({obj}), onclose(). */
 const HOSTS={app:'paint-storm-v1-'},rid=n=>{const A='abcdefghijkmnpqrstuvwxyz23456789',b=crypto.getRandomValues(new Uint8Array(n));let s='';for(const v of b)s+=A[v&31];return s;};
-export const P2P={intro:'wss://0.peerjs.com/peerjs?key=peerjs',ice:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}],relay:null,force:'',how:'',log:[]};
+export const P2P={intro:'wss://0.peerjs.com/peerjs?key=peerjs',ice:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}],relay:null,force:'',how:'',log:[]};
 const L=(...a)=>{P2P.log.push(a.join(' '));if(P2P.log.length>60)P2P.log.shift();};
 const MAXP=10,wait=(p,ms,e)=>new Promise((ok,no)=>{const t=setTimeout(()=>no(new Error(e||'timeout')),ms);p.then(v=>{clearTimeout(t);ok(v);},x=>{clearTimeout(t);no(x);});});
 const err=m=>new Error(m);
@@ -12,9 +12,12 @@ const code4=()=>{const A='ABCDEFGHJKLMNPQRSTUVWXYZ',b=crypto.getRandomValues(new
 export const canP2P=()=>typeof RTCPeerConnection==='function'&&P2P.force!=='relay';
 
 /* ---------- the introducer ---------- */
+/* it speaks the PeerJS way and hangs up on anything else: this is where our short notes are put into its form and back */
+const wrap=(k,d,id)=>k==='CANDIDATE'?{candidate:d.c,type:'data',connectionId:id}:{sdp:{type:k==='OFFER'?'offer':'answer',sdp:d.sdp},type:'data',connectionId:id,...(k==='OFFER'?{label:id,reliable:true,serialization:'json'}:{})};
+const unwrap=(k,p)=>k==='CANDIDATE'?{c:p.candidate}:{sdp:p.sdp&&p.sdp.sdp};
 function intro(id){return new Promise((ok,no)=>{let ws;try{ws=new WebSocket(P2P.intro+'&id='+id+'&token='+rid(10)+'&version=1.5.5');}catch(e){no(e);return;}
- const S={ws,on:null,gone:null,send(type,dst,payload){if(ws.readyState===1)ws.send(JSON.stringify({type,dst,payload}));},close(){clearInterval(S.hb);S.gone=null;try{ws.close();}catch(e){}}};let open=false;
- ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch(x){return;}if(m.type==='OPEN'){open=true;S.hb=setInterval(()=>{if(ws.readyState===1)ws.send('{"type":"HEARTBEAT"}');},5000);ok(S);}else if(m.type==='ID-TAKEN')no(err('taken'));else if(m.type==='ERROR'&&!open)no(err('intro'));else if(S.on&&m.type)S.on(m);};
+ const S={ws,on:null,gone:null,ids:new Map(),send(type,dst,d){let c=S.ids.get(dst);if(!c||type==='OFFER')S.ids.set(dst,c=c&&type!=='OFFER'?c:'dc_'+rid(11));if(ws.readyState===1)ws.send(JSON.stringify({type,payload:wrap(type,d,c),dst}));},close(){clearInterval(S.hb);S.gone=null;try{ws.close();}catch(e){}}};let open=false;
+ ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch(x){return;}if(m.type==='OPEN'){open=true;S.hb=setInterval(()=>{if(ws.readyState===1)ws.send('{"type":"HEARTBEAT"}');},5000);ok(S);}else if(m.type==='ID-TAKEN')no(err('taken'));else if(m.type==='ERROR'&&!open)no(err('intro'));else if(S.on&&m.type){const p=m.payload,k=m.type;if(k==='OFFER'||k==='ANSWER'||k==='CANDIDATE'){if(!p||typeof p!=='object'||typeof m.src!=='string')return;if(k==='OFFER'&&typeof p.connectionId==='string'){if(S.ids.size>200)S.ids.clear();S.ids.set(m.src,p.connectionId.slice(0,40));}S.on({type:k,src:m.src,payload:unwrap(k,p)});}else S.on({type:k,src:m.src});}};
  ws.onerror=()=>{if(!open)no(err('intro'));};ws.onclose=()=>{clearInterval(S.hb);if(!open)no(err('intro'));else if(S.gone)S.gone();};});}
 
 /* ---------- one direct line ---------- */
